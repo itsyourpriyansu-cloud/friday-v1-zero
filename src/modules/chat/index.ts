@@ -6,6 +6,8 @@ export type Side = 'buyer' | 'seller'
 export type Access = { side: Side; storeId: string; chatId: string }
 export type Message = { seq: number; sender: Side; body: string; at: string }
 
+/** A person cannot type faster than this. A script can. */
+const BUYER_MESSAGES_A_MINUTE = Number(process.env.BUYER_MESSAGES_A_MINUTE ?? 20)
 const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i
 export const isUuid = (v: unknown): v is string => typeof v === 'string' && UUID.test(v)
 
@@ -52,6 +54,10 @@ export async function send(who: Access, input: { clientId?: unknown; body?: unkn
   if (typeof body !== 'string' || !body.trim() || body.length > 2000 || body.includes('\0')) throw new AppError('BAD_MESSAGE', 400)
   if (draftId != null && (who.side !== 'seller' || !isUuid(draftId))) throw new AppError('BAD_DRAFT', 400)
   return withStore(who.storeId, async db => {
+    if (who.side === 'buyer') {
+      const { rows: [recent] } = await db.query(`select count(*)::int n from messages where chat_id = $1 and sender = 'buyer' and created_at > now() - interval '1 minute' and client_id <> $2`, [who.chatId, clientId])
+      if (recent.n >= BUYER_MESSAGES_A_MINUTE) throw new AppError('TOO_FAST', 429)
+    }
     const { rows } = await db.query('select * from post_message($1, $2, $3, $4, $5)', [who.chatId, who.side, clientId, body.trim(), draftId ?? null])
     return toMessage(rows[0])
   })
@@ -62,8 +68,13 @@ export const messagesAfter = (db: PoolClient, chatId: string, seq: number): Prom
   db.query('select seq, sender, body, created_at from messages where chat_id = $1 and seq > $2 order by seq limit 200', [chatId, seq])
     .then(r => r.rows.map(toMessage))
 
+/** Every chat, sorted by what the seller has to do. Longest waiting first, finished ones last. */
 export const inbox = (storeId: string) => withStore(storeId, async db => (await db.query(
-  `select c.id "chatId", u.name "buyer", coalesce(o.state, q.status) "stage", m.sender "lastSender", m.body "lastMessage", m.created_at "lastAt"
-   from chats c join customers u on u.id = c.customer_id left join orders o on o.id = c.order_id left join quotes q on q.id = c.quote_id
+  `select c.id "chatId", u.name "buyer", coalesce(o.state, q.status) "stage", m.sender "lastSender", m.body "lastMessage", m.created_at "lastAt", c.waiting_since "waitingSince",
+     case when c.waiting_since is null or d.status = 'no_reply' then 'answered' when d.status = 'ready' then 'ready' when d.status in ('waiting','working') then 'preparing'
+       when (d.status is null or d.status = 'stale') and s.auto_drafts and s.plan <> 'free' then 'preparing' else 'needs_you' end "group",
+     nullif(d.note, '') "about", case when d.status in ('needs_seller','blocked','failed') then d.reason end "why", case when d.status = 'ready' then jsonb_build_object('id', d.id, 'body', d.body) end "draft"
+   from chats c join stores s on s.id = c.store_id join customers u on u.id = c.customer_id left join orders o on o.id = c.order_id left join quotes q on q.id = c.quote_id
    left join messages m on m.chat_id = c.id and m.seq = c.last_seq
-   order by m.created_at desc nulls last limit 50`)).rows)
+   left join lateral (select id, status, note, reason, body, outcome from ai_drafts where chat_id = c.id and (for_seq = c.last_seq or for_seq is null) order by created_at desc limit 1) d on d.outcome is null
+   order by c.waiting_since is null, c.waiting_since, m.created_at desc nulls last limit 200`)).rows)

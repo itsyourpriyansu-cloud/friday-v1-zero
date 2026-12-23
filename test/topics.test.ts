@@ -1,8 +1,12 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { fold, topics } from '../src/modules/ai/topics.ts'
+import { fold } from '../src/modules/ai/text.ts'
+import { named } from '../src/modules/ai/listings.ts'
+import { REPLIES, topics } from '../src/modules/ai/topics.ts'
 import { checkAndFill } from '../src/modules/ai/checks.ts'
-import { SCENES } from './scenes.ts'
+import { ANSWERS, ITEMS, OTHER_SHOPS } from '../db/demo.ts'
+import { SHOP_TYPES, stage } from '../src/shop-types.ts'
+import { LISTINGS, SCENES } from './scenes.ts'
 
 const ask = (unanswered: string, facts = SCENES.order!) => topics({ lastSeq: 1, factsRev: 0, history: [], unanswered, facts })
 
@@ -51,4 +55,67 @@ test('small talk around a question does not stop the reply, but a complaint does
   assert.equal((await ask('Good evening andi. Inka entha ivvali? Tondara emi ledu')).note, 'balance')
   for (const t of ['I am planning my week. It has a hole', 'Kab ready hoga? Silai khul gayi hai', 'I just got back from office', 'Hope you are well. Can you reduce the price a little?'])
     assert.equal((await ask(t)).action, 'seller', t)
+})
+
+test('each shop type answers from its own details, in its own words', async () => {
+  const filled = async (shop: string, text: string) => { const r = checkAndFill((await ask(text, SCENES[shop]!)).reply, SCENES[shop]!); return r.ok ? r.body : r.reason }
+  assert.match(await filled('bakery', 'Is my cake ready?'), /being baked.*24 January/)
+  assert.match(await filled('bakery', 'Is it eggless?'), /eggless/)
+  assert.match(await filled('salon', 'When is my appointment?'), /24 January, 3:30 pm/)
+  assert.match(await filled('services', 'When will I get my logo?'), /being worked on/)
+  assert.equal(stage('boutique', 'in_progress').order_status, 'being stitched')
+  assert.equal(stage('salon', 'cancelled').order_status, 'cancelled', 'shared stages still work')
+})
+
+test('allergy and health questions always go to the seller', async () => {
+  const { sellerOnly } = await import('../src/modules/ai/checks.ts')
+  for (const t of ['My son is allergic to nuts', 'Is it gluten free?', 'Is it fine for a diabetic person?', 'My skin is burning after the facial', 'I am pregnant, is it safe?']) assert.ok(sellerOnly(t), t)
+  for (const t of ['Is it eggless?', 'How many people can eat 1 kg?', 'Do you make doughnuts?']) assert.ok(!sellerOnly(t), t)
+})
+
+test('hello beside a question it cannot read is not answered with only hello', async () => {
+  assert.equal((await ask('Hello')).action, 'reply')
+  assert.equal((await ask('Hello! Please write our wedding hashtag in gold')).action, 'seller')
+  assert.equal((await ask("Is Divya's lehenga ready?")).action, 'seller', 'a named person\'s order is private')
+})
+
+test('demo shops give every detail their shop type asks for, and nothing else', () => {
+  const same = (given: object, wanted: object, what: string) => assert.deepEqual(Object.keys(given).filter(k => !/_(hi|te)$/.test(k)).sort(), Object.keys(wanted).sort(), what)
+  same(ANSWERS, SHOP_TYPES.boutique!.answers, 'boutique answers')
+  for (const i of ITEMS) same(i.details, SHOP_TYPES.boutique!.item, i.title)
+  for (const s of OTHER_SHOPS) {
+    same(s.answers, SHOP_TYPES[s.type]!.answers, s.name)
+    for (const i of s.items) { same(i.details, SHOP_TYPES[s.type]!.item, i.title); if (i.order) same(i.order, SHOP_TYPES[s.type]!.order, i.title) }
+  }
+})
+
+const chat = async (shop: string, ...lines: string[]) => {           // buyer, seller, buyer...
+  const history = lines.map((text, i) => ({ sender: i % 2 ? 'seller' as const : 'buyer' as const, text })), facts = SCENES[shop]!
+  const a = await topics({ lastSeq: lines.length, factsRev: 0, history, unanswered: lines.at(-1)!, facts, listings: LISTINGS[shop] ?? [] }), r = checkAndFill(a.reply, { ...facts, ...a.facts })
+  return a.action !== 'reply' ? a.action : r.ok ? r.body : r.reason
+}
+
+test('answers come from the listing of the item that was named', async () => {
+  assert.match(await chat('bakery', 'How much is the butterscotch cake?'), /₹1,200 for 1 kg/)
+  assert.match(await chat('salon', 'How long does the pedicure take?'), /60 minutes/)
+  assert.match(await chat('bakery', 'How much are the brownies?', 'Fudge brownies are ₹540.', 'Do they have nuts?'), /Fudge brownies.*walnut/, '"they" is the item talked about')
+  assert.equal(await chat('bakery', 'What is the price of a 5 kg butterscotch cake?'), 'UNKNOWN_FACT', 'a size that is not sold')
+  assert.equal(await chat('bakery', 'How much for a chocolate cake with a fondant unicorn?'), 'UNKNOWN_FACT', 'extra work needs a quote')
+  assert.equal(named('Is my cake ready?', LISTINGS.bakery!), undefined, '"cake" fits many items')
+  assert.equal(named('butterscoch', LISTINGS.bakery!)?.title, 'Butterscotch cake', 'one missing letter')
+})
+
+test('the same question twice is not answered with the same sentence, and names are used once', async () => {
+  const first = await chat('bakery', 'Hi, how much is left to pay?'), second = await chat('bakery', 'Hi, how much is left to pay?', first, 'Hi, how much is left to pay?')
+  assert.match(first, /^Hi Divya! /); assert.notEqual(first, second); assert.ok(second.includes('₹1,600') && !second.includes('Divya'))
+  const welcome = await chat('bakery', 'Thank you')
+  assert.match(welcome, /Divya/)
+  assert.equal(await chat('bakery', 'Thank you', welcome, 'Thank you so much'), 'nothing', 'no endless thanking')
+})
+
+test('every way of saying it passes the safety checks', () => {
+  for (const [topic, sets] of Object.entries(REPLIES)) for (const set of sets) for (const [language, lines] of Object.entries(set)) for (const l of lines) {
+    const facts = Object.fromEntries([...l.matchAll(/\{\{(\w+)\}\}/g)].map(m => [m[1]!, 'x']))
+    assert.ok(checkAndFill(l, facts).ok, `${topic} ${language}: ${l} -> ${JSON.stringify(checkAndFill(l, facts))}`)
+  }
 })

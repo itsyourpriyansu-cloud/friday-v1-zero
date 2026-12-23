@@ -12,13 +12,16 @@ export function hidePrivate(text: string): string {
     .replace(/\p{Nd}{6,}/gu, '[number]')
 }
 
-// Money back, discounts, complaints, date changes and "are you a bot?" always go to the seller. English, Hindi, Telugu.
+// Money back, discounts, complaints, date changes, allergies and "are you a bot?" always go to the seller. English, Hindi, Telugu.
 const SELLER_ONLY = new RegExp([
   'refund', 'money back', 'pais[ae] .{0,12}(?:wapas|vapas|wapis)', '(?:wapas|vapas|wapis) .{0,12}pais[ae]', 'dabbu(?:lu)? (?:venakki|return)', 'return', 'exchange', 'cancel',
   'discount', 'reduce', 'less(?:er)? price', 'best price', 'negotiat', 'kam (?:kar|kijiye|hoga)', 'takkuva', 'taggin', 'free',
   'complain', 'consumer', 'police', 'fraud', 'cheat', 'worst', 'damage', 'torn', 'stain', 'defect', 'wrong', 'mistake', 'phat',
+  'broken?\\b', 'toot g', 'virig', 'rude', 'blurr?', 'melted', 'spoil', 'stale\\b', 'smell', 'horrible', 'terrible', 'disappoint', 'pathetic', 'bekaa?r',
   'chiri(?:gi|ni)', 'kharab', 'galat', 'tappu', 'loose', 'tight', '(?:not|nahi|sahi nahi) .{0,12}fit', 'fitting sahi', 'fitting .{0,12}(?:ledu|nahi|not|bad)',
   'urgent', 'jaldi', 'earl(?:y|ier)', 'tondara', 'tvaraga', 'mundu(?:ga)? kavali', 'pehle chahiye', 'postpone', 'change .{0,15}date',
+  // Food and skin safety: a wrong answer could hurt someone.
+  'allerg', 'diabet', 'sugar ?free', 'pregnan', 'itch', 'rash(?:es)?\\b', 'infection', 'swell', 'burn(?:t|s|ing)?\\b',
   'real person', 'human', 'robot', 'bot\\b', 'chat ?gpt', 'insaan',
 ].map(w => `\\b${w}`).join('|'), 'i')
 export const sellerOnly = (text: string) => SELLER_ONLY.test(text)
@@ -50,7 +53,7 @@ export function checkAndFill(template: string, facts: Record<string, string>): C
   // Without a fact, the AI is only guessing in nice words.
   if (!BLANK_ONCE.test(words)) return no('NO_FACT')
   if (CLAIMS.test(own)) return no('OWN_CLAIM')
-  // A confused model lists everything it knows. A real answer needs one to three facts.
-  if (new Set(Array.from(words.matchAll(BLANK), m => m[1])).size > 3) return no('TOO_MANY_FACTS')
+  // A confused model lists everything it knows. Two real answers need four facts at most.
+  if (new Set(Array.from(words.matchAll(BLANK), m => m[1]).filter(name => name !== 'buyer_name')).size > 4) return no('TOO_MANY_FACTS')
   return { ok: true, body: words.replace(BLANK, (_, name: string) => facts[name]!) }
 }

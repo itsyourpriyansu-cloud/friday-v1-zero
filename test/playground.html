@@ -10,27 +10,37 @@
   li.mine { background: #e3dcff; align-self: flex-end }
   form { display: flex; gap: 8px } input, select, button { font: inherit; padding: 8px 12px; border-radius: 8px; border: 1px solid #888; background: #fff }
   input { flex: 1; min-width: 0 } select { max-width: 100% } button { background: #4b34b3; color: #fff; border: 0; cursor: pointer }
+  .inbox { margin-top: 16px } .inbox h3 { font-size: 15px; margin: 12px 0 4px } .row { display: flex; gap: 8px; align-items: baseline; padding: 6px 0; border-top: 1px solid #eee } .row span { flex: 1; overflow-wrap: anywhere } .row button { background: #fff; color: #4b34b3; border: 1px solid #4b34b3 } small { color: #555 }
   button:disabled { opacity: .5 } .draft { margin: 12px 0; padding: 12px; border-radius: 8px; background: #fff7e0 } p { margin: 4px 0 } code { overflow-wrap: anywhere }
 </style>
 <h1>Test page: live chat and AI drafts</h1>
-<p>Made-up people. This is not the app's design. Pick a chat, write as the buyer, then ask for a draft as Kavya.</p>
+<p>Made-up people. This is not the app's design. Pick a chat, write as the buyer, then ask for a draft as the seller.</p>
+<label>Shop <select id="shop"></select></label>
 <label>Chat <select id="pick"></select></label>
+<section class="inbox"><h2>Seller's inbox</h2>
+  <p id="counts" role="status"></p>
+  <button id="sendAll" type="button">Send ticked replies</button>
+  <div id="rows"></div>
+</section>
 <div class="sides">
   <section><h2>Buyer's phone</h2><ol id="buyer" aria-live="polite" aria-label="Buyer's messages"></ol>
     <form id="buyerForm"><input aria-label="Write as the buyer" placeholder="Balance entha?" maxlength="2000" required><button>Send</button></form></section>
-  <section><h2>Kavya's phone (seller)</h2><ol id="seller" aria-live="polite" aria-label="Seller's messages"></ol>
+  <section><h2>Seller's phone</h2><ol id="seller" aria-live="polite" aria-label="Seller's messages"></ol>
     <button id="ask" type="button">Ask AI for a draft</button>
     <div class="draft" id="draft" role="status" hidden></div>
     <form id="sellerForm"><input aria-label="Write as the seller" maxlength="2000" required><button>Send</button></form></section>
 </div>
 <script type="module">
-const CHATS = /*CHATS*/[], $ = id => document.getElementById(id)
+const { chats: CHATS, shops, shop } = /*DATA*/{}, $ = id => document.getElementById(id)
 const WHY = {
   waiting: 'Waiting for the AI worker. Is it running?', working: 'The AI is writing...', needs_seller: 'This one needs you. The AI will not answer it.',
   no_reply: 'Nothing to answer. You wrote last.', blocked: 'The safety check stopped this draft. Please write it yourself.',
   failed: 'The AI is not available. Please write it yourself.', stale: 'The buyer wrote again. Ask for a new draft.',
 }
 let chat, lines = [], draft = null
+for (const [i, name] of shops.entries()) $('shop').add(new Option(name, i))
+$('shop').value = shop
+$('shop').onchange = () => { location.search = `shop=${$('shop').value}` }
 for (const [i, c] of CHATS.entries()) $('pick').add(new Option(c.label, i))
 
 function show(side, data) {
@@ -81,4 +91,39 @@ form('sellerForm', () => `/api/studio/${chat.storeId}/chats/${chat.chatId}/messa
 $('ask').onclick = () => post(`/api/studio/${chat.storeId}/chats/${chat.chatId}/drafts`, {})
 $('pick').onchange = open
 open()
+
+const WHO = { ready: 'Ready to send', needs_you: 'Needs you', preparing: 'Being prepared' }
+const KIND = { s_complaint: 'complaint', s_refund: 'refund', s_date: 'date', s_change: 'change', s_discount: 'discount', s_new: 'new order', s_private: 'private details', s_trick: 'trick' }
+let last = ''
+async function inbox() {
+  const list = await (await fetch(`/api/studio/${chat.storeId}/chats`)).json(), same = JSON.stringify(list)
+  if (same === last) return
+  last = same
+  const off = new Set([...document.querySelectorAll('#rows input:not(:checked)')].map(b => b.value))
+  $('counts').textContent = Object.entries(WHO).map(([g, name]) => `${name}: ${list.filter(c => c.group === g).length}`).join('   ')
+  $('rows').replaceChildren()
+  for (const [g, name] of Object.entries(WHO)) {
+    const some = list.filter(c => c.group === g)
+    if (!some.length) continue
+    const h = document.createElement('h3'); h.textContent = `${name} (${some.length})`; $('rows').append(h)
+    for (const c of some) {
+      const row = document.createElement('div'), text = document.createElement('span'), more = document.createElement('small'), go = document.createElement('button')
+      row.className = 'row'
+      if (c.draft) { const b = document.createElement('input'); b.type = 'checkbox'; b.value = c.draft.id; b.checked = !off.has(c.draft.id); b.style.flex = 'none'; b.ariaLabel = `Send to ${c.buyer}`; row.append(b) }
+      more.textContent = c.draft ? `Reply: ${c.draft.body}` : g === 'needs_you' ? `Why: ${KIND[c.about] ?? (c.why === 'UNKNOWN_FACT' ? `no saved detail about ${c.about}` : c.why === 'SELLER_TOPIC' ? 'money, date, health or a complaint' : 'the AI is not sure')}` : ''
+      text.append(`${c.buyer}: ${c.lastMessage}`, document.createElement('br'), more)
+      go.type = 'button'; go.textContent = 'Open'; go.onclick = () => { $('pick').value = CHATS.findIndex(x => x.chatId === c.chatId); open() }
+      row.append(text, go); $('rows').append(row)
+    }
+  }
+}
+$('sendAll').onclick = async () => {
+  const draftIds = [...document.querySelectorAll('#rows input:checked')].map(b => b.value).slice(0, 50)
+  if (!draftIds.length) return
+  const res = await fetch(`/api/studio/${chat.storeId}/drafts/send`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ draftIds }) }), done = await res.json()
+  await inbox()
+  $('counts').textContent = res.ok ? `Sent ${done.filter(d => d.sent).length}. ${done.filter(d => !d.sent).length} changed meanwhile and are being prepared again.` : done.code
+}
+inbox()
+setInterval(inbox, 3000)   // shortcut: asks every 3 seconds. The real app gets told, like the chat does
 </script></html>

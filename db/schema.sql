@@ -54,6 +54,7 @@ create table stores (
   fssai_number text check (fssai_number ~ '^[0-9]{14}$'),
   theme jsonb not null default '{}',
   facts_rev int not null default 0,                          -- goes up when a fact the AI uses changes
+  auto_drafts boolean not null default true,                 -- Pro and Ultra: replies are prepared before the seller asks
   approved_at timestamptz,                                   -- you checked their Instagram and phone
   approved_by uuid references users(id),
   release_group text not null default 'all' check (release_group in ('test','first','five','all')),
@@ -432,12 +433,14 @@ create table chats (
   order_id uuid unique references orders(id),
   last_seq int not null default 0,
   facts_rev int not null default 0,                          -- goes up when this order or quote changes
+  waiting_since timestamptz,                                 -- the buyer's oldest unanswered message
   delete_after timestamptz,
   created_at timestamptz not null default now(),
   foreign key (store_id, customer_id) references customers(store_id, id),
   unique (store_id, id),
   check (quote_id is not null or order_id is not null)
 );
+create index chats_waiting_idx on chats (store_id, waiting_since) where waiting_since is not null;
 create index chats_delete_idx on chats (delete_after) where delete_after is not null;
 
 create table messages (
@@ -464,7 +467,7 @@ create table store_answers (
 );
 
 create table ai_models (
-  id text primary key,                                       -- 'templates-v1', 'topics-v2'
+  id text primary key,                                       -- 'templates-v1', 'topics-v3'
   kind text not null check (kind in ('templates','llama','topics')),
   file_sha256 text,
   test_score jsonb,
@@ -473,7 +476,7 @@ create table ai_models (
   check (kind <> 'llama' or file_sha256 is not null)
 );
 create unique index one_model_in_use on ai_models (in_use) where in_use;
-insert into ai_models (id, kind, in_use) values ('templates-v1', 'templates', false), ('topics-v2', 'topics', true);   -- our own trained model
+insert into ai_models (id, kind, in_use) values ('templates-v1', 'templates', false), ('topics-v3', 'topics', true);   -- our own trained model
 -- The big untrained model. To go back to any row: set in_use false on the old one, then true on the other.
 insert into ai_models (id, kind, file_sha256) values ('qwen3.5-2b-prompt-3', 'llama', 'aaf42c8b7c3cab2bf3d69c355048d4a0ee9973d48f16c731c0520ee914699223');
 
@@ -492,6 +495,7 @@ create table ai_drafts (
   reason text,                                               -- why it was blocked or failed
   outcome text check (outcome in ('sent','edited','ignored')),
   report text check (report in ('wrong_fact','wrong_tone','misunderstood','other')),
+  in_bulk boolean not null default false,                    -- approved together with others
   attempts int not null default 0,
   lease_until timestamptz,
   took_ms int,
@@ -781,7 +785,7 @@ begin
   update ai_drafts set status = 'stale', outcome = case when p_sender = 'seller' then 'ignored' end
    where chat_id = p_chat and status = 'ready' and outcome is null;
 
-  update chats set last_seq = last_seq + 1 where id = p_chat;
+  update chats set last_seq = last_seq + 1, waiting_since = case when p_sender = 'buyer' then coalesce(waiting_since, now()) end where id = p_chat;
   insert into messages (chat_id, seq, store_id, sender, client_id, body)
   values (p_chat, c.last_seq + 1, c.store_id, p_sender, p_client_id, p_body) returning * into m;
   perform pg_notify('chat', p_chat::text);                   -- the ID only, never the words
@@ -795,8 +799,8 @@ begin
   return new;
 end $$;
 create trigger orders_facts after update on orders for each row
-  when ((old.state, old.total_paise, old.paid_paise, old.cash_paise, old.due_at)
-        is distinct from (new.state, new.total_paise, new.paid_paise, new.cash_paise, new.due_at))
+  when ((old.state, old.total_paise, old.paid_paise, old.cash_paise, old.due_at, old.fulfilment, old.tracking_number, old.fabric_received_at)
+        is distinct from (new.state, new.total_paise, new.paid_paise, new.cash_paise, new.due_at, new.fulfilment, new.tracking_number, new.fabric_received_at))
   execute function order_facts_changed();
 
 create function item_facts_changed() returns trigger language plpgsql as $$
@@ -805,6 +809,8 @@ begin
   return null;
 end $$;
 create trigger order_items_facts after insert or update or delete on order_items
+  for each row execute function item_facts_changed();
+create trigger measurements_facts after insert or update on measurements
   for each row execute function item_facts_changed();
 
 create function quote_facts_changed() returns trigger language plpgsql as $$
@@ -823,6 +829,10 @@ begin
   return null;
 end $$;
 create trigger store_answers_facts after insert or update or delete on store_answers
+  for each row execute function answer_facts_changed();
+create trigger offerings_facts after insert or update or delete on offerings
+  for each row execute function answer_facts_changed();
+create trigger offering_variants_facts after insert or update or delete on offering_variants
   for each row execute function answer_facts_changed();
 
 create function store_facts_changed() returns trigger language plpgsql as $$
@@ -871,6 +881,23 @@ begin
     returning d.id, d.store_id, d.chat_id, d.attempts;
 end $$;
 
+-- Asks for a draft in every chat where a buyer has waited 3 seconds and no draft fits the newest message.
+-- One draft answers a burst of messages, and a draft killed by a changed fact is made again.
+create function queue_auto_drafts() returns int
+language plpgsql security definer set search_path = public, pg_temp as $$
+declare n int;
+begin
+  insert into ai_drafts (store_id, chat_id)
+  select c.store_id, c.id from chats c join stores s on s.id = c.store_id join messages m on m.chat_id = c.id and m.seq = c.last_seq
+   where c.waiting_since is not null and s.auto_drafts and s.plan <> 'free' and s.status = 'live' and m.created_at < now() - interval '3 seconds'
+     and not exists (select from ai_drafts d where d.chat_id = c.id and (d.status in ('waiting','working')
+           or (d.status = 'failed' and d.created_at > m.created_at) or (d.for_seq = c.last_seq and d.status <> 'stale')))
+   order by c.waiting_since limit 200
+  on conflict do nothing;
+  get diagnostics n = row_count;
+  return n;
+end $$;
+
 -- Deletes ended chats. Draft results are kept for the monthly score, with every word removed.
 create function delete_old_chats() returns int
 language plpgsql security definer set search_path = public, pg_temp as $$
@@ -914,7 +941,7 @@ language sql security definer set search_path = public, pg_temp as $$
   where l.store_id = p_store and m.user_id = p_user
 $$;
 revoke execute on function find_store(text, text), pickup_address_for_buyer(text), address_for_member(uuid, uuid),
-  claim_draft(interval), delete_old_chats() from public;
+  claim_draft(interval), queue_auto_drafts(), delete_old_chats() from public;
 
 -- ═════════ Store isolation: a request can touch only the store set in app.store_id ═════════
 grant usage on schema public to app_user;

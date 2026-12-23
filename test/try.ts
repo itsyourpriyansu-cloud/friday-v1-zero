@@ -5,9 +5,9 @@ import { createInterface } from 'node:readline/promises'
 import { hidePrivate } from '../src/modules/ai/checks.ts'
 import type { Context } from '../src/modules/ai/facts.ts'
 import { think } from '../src/modules/ai/index.ts'
-import { SCENES } from './scenes.ts'
+import { LISTINGS, SCENES } from './scenes.ts'
 
-const NAMES: Record<string, string> = { order: 'Order being stitched', ready: 'Order ready for pickup', quote: 'Price already quoted', ask: 'New buyer, nothing ordered yet' }
+const NAMES: Record<string, string> = { order: 'Order being stitched', ready: 'Order ready for pickup', quote: 'Price already quoted', ask: 'New buyer, nothing ordered yet', full: 'Boutique, all shop answers saved', bakery: 'Bakery, cake being baked', salon: 'Salon, appointment booked', services: 'Freelancer, project being worked on' }
 const WHY: Record<string, string> = {
   SELLER_TOPIC: 'our rules saw a sensitive topic, so the AI was not asked', MODEL_UNSURE: 'the AI is not sure, or only you can answer this', NOTHING_TO_ANSWER: 'the buyer asked nothing',
   OWN_NUMBER: 'the AI wrote its own number', OWN_DATE: 'the AI wrote its own date or day', OWN_PRICE: 'the AI wrote its own price',
@@ -23,7 +23,7 @@ input.on('close', () => process.exit(0))
 let scene = 'order', queued = '', history: Context['history'] = []
 const help = () => {
   console.log('\nYou are the buyer. Type any message in English, Hindi or Telugu.')
-  for (const [key, name] of Object.entries(NAMES)) console.log(`  /${key.padEnd(6)} ${name}${key === scene ? colour(32, '  <- now') : ''}`)
+  for (const [key, name] of Object.entries(NAMES)) console.log(`  /${key.padEnd(8)} ${name}${key === scene ? colour(32, '  <- now') : ''}`)
   console.log('  /facts  what the AI may use    /new  forget the chat    /help    /quit\n')
 }
 help()
@@ -42,8 +42,8 @@ while (true) {
   if (hidden !== text) console.log('  Hidden from the AI :', hidden)
   const asked: Context['history'] = [...history, { sender: 'buyer', text: hidden }]
   const lastSeller = asked.findLastIndex(m => m.sender === 'seller')
-  const context: Context = { lastSeq: 1, factsRev: 0, facts: SCENES[scene]!, history: asked.slice(-12), unanswered: [...asked.slice(lastSeller + 1, -1).map(m => m.text), text].join('\n') }
-  const started = performance.now(), r = await think(context, { id: 'topics-v2', kind: 'topics' })
+  const context: Context = { lastSeq: asked.length, factsRev: 0, facts: SCENES[scene]!, listings: LISTINGS[scene] ?? [], history: asked.slice(-12), unanswered: [...asked.slice(lastSeller + 1, -1).map(m => m.text), text].join('\n') }
+  const started = performance.now(), r = await think(context, { id: 'topics-v3', kind: 'topics' })
   const took = `(${Math.ceil(performance.now() - started)} ms)`
   if (r.status === 'ready') {
     console.log('  Reply plan         :', r.template)

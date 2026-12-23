@@ -11,6 +11,7 @@ import type { Demo } from '../db/demo.ts'
 import { PORT, reset, start as startDatabase } from '../db/local.ts'
 
 const APP_URL = `postgres://app_user@127.0.0.1:${PORT}/thezeroapp_test`
+process.env.BUYER_MESSAGES_A_MINUTE = '130'                      // the speed test below writes faster than any person
 process.env.DATABASE_URL = APP_URL                               // must be set before the app is loaded
 const app = await import('../server.ts')
 const { pool } = await import('../src/db.ts')
@@ -49,7 +50,7 @@ beforeEach(() => { fakeCalls = []; fakeAnswer = () => say('Balance is {{balance}
 const useModel = async (id: string) => { await owner.query('update ai_models set in_use = false'); await owner.query('update ai_models set in_use = true where id = $1', [id]) }
 async function worker(env: Record<string, string> = {}) {
   const w = spawn(process.execPath, ['worker/index.ts'], { stdio: ['ignore', 'pipe', 'inherit'],
-    env: { ...process.env, DATABASE_URL: APP_URL, MODEL_URL: `http://127.0.0.1:${(fake.address() as AddressInfo).port}`, ...env } })
+    env: { ...process.env, AUTO_DRAFTS: '0', DATABASE_URL: APP_URL, MODEL_URL: `http://127.0.0.1:${(fake.address() as AddressInfo).port}`, ...env } })
   workers.add(w)
   await new Promise<void>(ok => w.stdout!.on('data', d => { if (String(d).includes('worker_started')) ok() }))
   return { kill: async () => { if (w.exitCode === null && w.signalCode === null) { const gone = new Promise(ok => w.once('exit', ok)); w.kill('SIGKILL'); await gone } workers.delete(w) } }
@@ -202,17 +203,29 @@ test('a draft uses real facts, appears live to the seller only, and is sent only
 })
 
 test('our own model answers in Telugu with this order\'s facts, and says which detail is missing', async () => {
-  await useModel('topics-v2')
+  await useModel('topics-v3')
   const w = await worker(), c = orderChat('in progress', 0, 2)
   await sellerSays(c, 'Cheppandi')
   await buyerSays(c, 'Inka entha kattali andi?')
   const { rows: [o] } = await owner.query('select (total_paise - paid_paise - cash_paise)::int / 100 balance from orders o join chats c on c.order_id = o.id where c.id = $1', [c.chatId])
   const d = await draftFor(c)
-  assert.deepEqual([d.status, d.body], ['ready', `Mee balance ₹${o.balance.toLocaleString('en-IN')} andi.`])
+  assert.equal(d.status, 'ready')
+  assert.match(d.body, new RegExp(`(?:Mee|Inka|Check chesanu andi,).*₹${o.balance.toLocaleString('en-IN')}.* (?:andi|undi)\\.$`))
   await sellerSays(c, d.body, d.id)
+  await call('DELETE', `/api/studio/${c.storeId}/answers/delivery`, undefined, seller())
   await buyerSays(c, 'Do you deliver at home?')
   const missing = await draftFor(c)
   assert.deepEqual([missing.status, missing.reason, missing.note], ['needs_seller', 'UNKNOWN_FACT', 'delivery'])
+  await w.kill()
+})
+
+test('a bakery, a salon and a freelancer each get drafts from their own order', async () => {
+  await useModel('topics-v3')
+  const w = await worker()
+  for (const [shop, state, want] of [[3, 'confirmed', /baking not started yet.*ready by/], [4, 'confirmed', /appointment is on .*3:30 pm/], [5, 'confirmed', /work not started yet.*ready by/]] as const) {
+    const d = await draftFor(orderChat(state, shop))
+    assert.equal(d.status, 'ready'); assert.match(d.body, want)
+  }
   await w.kill()
 })
 
@@ -384,4 +397,81 @@ test('a chat is deleted 14 days after its order ends', async () => {
   assert.equal((await owner.query('select from messages where chat_id = $1', [c.chatId])).rowCount, 0)
   assert.equal((await buyerSays(c, 'hello')).status, 404)
   await w.kill()
+})
+
+const inboxOf = async (shop: number) => (await call('GET', `/api/studio/${demo.sellers[shop]!.storeId}/chats`, undefined, seller(shop))).data as any[]
+
+test('replies prepare themselves, and many are approved together', async t => {
+  await useModel('topics-v3')
+  const w = await worker({ AUTO_DRAFTS: '1' }), shops = [3, 4, 5], began = performance.now()
+  for (const shop of shops) for (let i = 0; (await inboxOf(shop)).some(c => c.group === 'preparing'); i++) { assert.ok(i < 100, 'still preparing'); await sleep(100) }
+  t.diagnostic(`all waiting chats prepared in ${((performance.now() - began) / 1000).toFixed(1)} s`)
+  for (const shop of shops) {
+    const list = await inboxOf(shop), ready = list.filter(c => c.group === 'ready'), hard = list.filter(c => c.group === 'needs_you')
+    assert.ok(ready.length >= 6 && hard.length >= 1, `${demo.sellers[shop]!.name}: ${ready.length} ready, ${hard.length} for the seller`)
+    assert.ok(hard.every(c => !c.draft && c.why), 'a hard one has a reason and no ready text')
+    const ids = ready.map(c => c.draft.id), send = (body: unknown, who = shop) => call('POST', `/api/studio/${demo.sellers[shop]!.storeId}/drafts/send`, body, seller(who))
+    assert.equal((await send({ draftIds: ids }, 0)).status, 403, 'only this shop')
+    assert.equal((await send({ draftIds: ['x'] })).status, 400)
+    const both = await Promise.all([send({ draftIds: ids }), send({ draftIds: ids })])                   // a double tap
+    assert.ok(both.every(r => r.data.every((d: any) => d.sent)), JSON.stringify(both.map(b => b.data)))
+    const { rows } = await owner.query(`select count(*)::int n from messages where sender = 'seller' and chat_id = any($1)`, [ready.map(c => c.chatId)])
+    assert.equal(rows[0].n, ready.length, 'one message each')
+    assert.ok((await inboxOf(shop)).every(c => c.group !== 'ready'))
+  }
+  await w.kill()
+})
+
+test('a reply that is no longer true is not sent, and a new one is prepared', async () => {
+  const w = await worker({ AUTO_DRAFTS: '1' }), c = orderChat('in progress', 3), send = async (id: string) => (await call('POST', `/api/studio/${c.storeId}/drafts/send`, { draftIds: [id] }, seller(3))).data[0]
+  const ready = async () => { for (let i = 0; i < 200; i++) { const r = (await inboxOf(3)).find(x => x.chatId === c.chatId); if (r.group === 'ready') return r.draft; await sleep(50) } assert.fail('never ready') }
+  await buyerSays(c, 'How much is the butterscotch cake?')
+  const old = await ready()
+  assert.match(old.body, /₹1,200 for 1 kg/)
+  await owner.query(`update offering_variants set price_paise = 130000 where store_id = $1 and label = '1 kg' and price_paise = 120000`, [c.storeId])
+  assert.deepEqual(await send(old.id), { draftId: old.id, sent: false, reason: 'CHANGED' })
+  const now = await ready()
+  assert.match(now.body, /₹1,300 for 1 kg/)
+  await owner.query(`update ai_drafts set finished_at = now() - interval '5 hours' where id = $1`, [now.id])
+  assert.equal((await send(now.id)).sent, true, 'an old draft that is still true can be sent')
+  await w.kill()
+})
+
+test('a missing detail is listed once, and filling it lets the AI answer', async () => {
+  const w = await worker(), c = orderChat('confirmed', 4), store = demo.sellers[4]!.storeId, missing = async () => (await call('GET', `/api/studio/${store}/missing`, undefined, seller(4))).data
+  assert.deepEqual(await missing(), { answers: [], items: [] })
+  const { rows: [item] } = await owner.query(`update offerings set attributes = attributes - 'lasts_for' where store_id = $1 and title = 'Lash extensions' returning id`, [store])
+  assert.deepEqual((await missing()).items, [{ id: item.id, title: 'Lash extensions', missing: [{ key: 'lasts_for', label: 'How long it lasts' }] }])
+  await buyerSays(c, 'How long will the lash extensions last?')
+  assert.equal((await draftFor(c)).status, 'needs_seller')
+  const path = `/api/studio/${store}/items/${item.id}`
+  assert.equal((await call('PUT', `${path}/lasts_for`, { value: '4 weeks' }, seller(3))).status, 403)
+  assert.equal((await call('PUT', `${path}/secret`, { value: 'x' }, seller(4))).status, 400)
+  assert.equal((await call('PUT', `/api/studio/${store}/items/${randomUUID()}/lasts_for`, { value: 'x' }, seller(4))).status, 404)
+  assert.equal((await call('PUT', `${path}/lasts_for`, { value: '4 weeks' }, seller(4))).status, 200)
+  assert.match((await draftFor(c)).body, /Lash extensions stays good for 4 weeks/)
+  await w.kill()
+})
+
+test('private details are never even loaded for the AI', async () => {
+  const { readContext } = await import('../src/modules/ai/facts.ts'), { withStore } = await import('../src/db.ts')
+  const phones = (await owner.query('select phone from customers')).rows.map(r => r.phone)
+  let read = 0
+  for (const c of demo.chats) {
+    const context = await withStore(c.storeId, db => readContext(db, c.chatId))
+    if (!context) continue                                       // deleted by an earlier test
+    read++
+    const all = JSON.stringify(context.facts)
+    for (const bad of [...phones, 'Sensitive eyes', 'cannot have nuts', 'bust', 'Demo Street', '@example.test']) assert.ok(!all.includes(bad), bad)
+    const other = await withStore(demo.sellers.find(s => s.storeId !== c.storeId)!.storeId, db => readContext(db, c.chatId))
+    assert.equal(other, undefined, 'another shop cannot load this chat')
+  }
+  assert.ok(read > 150)
+})
+
+test('a script that floods a chat is stopped', async () => {
+  const c = demo.chats.filter(x => x.token.startsWith('demo-quote'))[60]!
+  const codes = await Promise.all(Array.from({ length: 160 }, (_, i) => buyerSays(c, `flood ${i}`).then(r => r.status)))
+  assert.ok(codes.includes(429) && codes.filter(x => x === 201).length <= 150, 'a few may pass at the same moment')
+  assert.equal((await sellerSays(c, 'Please wait')).status, 201, 'the seller is not limited')
 })

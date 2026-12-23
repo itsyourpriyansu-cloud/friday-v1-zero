@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { checkAndFill, hidePrivate, sellerOnly } from '../src/modules/ai/checks.ts'
 
-const facts = { balance: '₹7,250', ready_date: '24 January', answer_timings: '11 AM to 8 PM {{balance}}', area: 'Banjara Hills' }
+const facts = { balance: '₹7,250', ready_date: '24 January', answer_timings: '11 AM to 8 PM {{balance}}', area: 'Banjara Hills', city: 'Hyderabad' }
 
 test('good drafts are filled from the database', () => {
   assert.deepEqual(checkAndFill('Balance is {{balance}}, ready by {{ ready_date }}.', facts), { ok: true, body: 'Balance is ₹7,250, ready by 24 January.' })
@@ -20,7 +20,7 @@ for (const [reason, drafts] of Object.entries({
   PRIVATE_OR_LINK: ['Pay at https://x.example', 'Call [phone]', 'write to me@x.in'],
   NO_FACT: ['Yes, you can bring your own fabric. Tell us the colour.', 'Your outfit is ready!', 'Kuch nahi dena hai'],
   OWN_CLAIM: ["Divya's lehenga is ready. {{ready_date}} ki plan.", 'Yes, we are a real boutique in {{area}}.', 'Blouse ready ayyindi, balance {{balance}}', 'Aapka blouse ho gaya. {{balance}}', 'Haan, {{ready_date}}'],
-  TOO_MANY_FACTS: ['{{area}} {{balance}} {{ready_date}} {{answer_timings}}'],
+  TOO_MANY_FACTS: ['{{area}} {{balance}} {{ready_date}} {{answer_timings}} {{city}}'],
   EMPTY: ['', '  ', '\u200b'],
   TOO_LONG: ['a '.repeat(400)],
 })) test(`blocked: ${reason}`, () => {

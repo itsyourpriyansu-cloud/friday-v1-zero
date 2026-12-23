@@ -1,7 +1,8 @@
-// Runs beside the server. Writes AI drafts one at a time and deletes ended chats.
+// Runs beside the server. Prepares AI drafts by itself, one at a time, and deletes ended chats.
 import { listen, log, pool } from '../src/db.ts'
-import { workOnce } from '../src/modules/ai/index.ts'
+import { queueDrafts, workOnce } from '../src/modules/ai/index.ts'
 
+const AUTO = process.env.AUTO_DRAFTS !== '0'
 const LEASE_SECONDS = Number(process.env.LEASE_SECONDS ?? 90)  // must be longer than the model's time limit
 let wake = () => {}
 const stopListening = await listen('draft', () => wake(), () => wake())
@@ -19,6 +20,7 @@ while (running) {
   let worked = false
   try { worked = await workOnce(LEASE_SECONDS) } catch (err) { log('worker_error', { code: (err as { code?: string }).code, name: (err as Error).name }) }
   if (worked) continue
+  try { if (AUTO && await queueDrafts()) continue } catch (err) { log('worker_error', { code: (err as { code?: string }).code, name: (err as Error).name }) }
   let timer: NodeJS.Timeout | undefined
   await Promise.race([woken, new Promise(done => { timer = setTimeout(done, 5_000) })])
   clearTimeout(timer)

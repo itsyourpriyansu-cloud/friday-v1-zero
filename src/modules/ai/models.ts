@@ -2,7 +2,7 @@ import { AppError } from '../../db.ts'
 import type { Context } from './facts.ts'
 import { type Language, topics } from './topics.ts'
 
-export type Answer = { action: 'reply' | 'seller' | 'nothing'; reply: string; note: string }
+export type Answer = { action: 'reply' | 'seller' | 'nothing'; reply: string; note: string; /** Details from a listing, used only for this reply. */ facts?: Record<string, string> }
 export type Model = (context: Context) => Promise<Answer>
 
 // ───────── templates-v1: fixed replies chosen by keyword. The "pretend AI", and the score the real one must beat. ─────────
@@ -39,7 +39,7 @@ const templates: Model = async ({ unanswered, facts }) => {
 }
 
 // ───────── A real language model behind llama.cpp's server ─────────
-const PROMPT = `You draft replies for a boutique in India. The owner checks every draft before sending it.
+const PROMPT = `You draft replies for a small shop in India. The owner checks every draft before sending it.
 Each message lists the facts you have, as blanks. Our system replaces a blank with its real value, so {{balance}} becomes the amount.
 - If a blank answers the buyer's question, choose "reply" and write one or two short sentences using that blank. Do not worry that you cannot see its value.
 - If no blank answers it, or the buyer complains, wants money back, a lower price, a different date or any change, choose "seller" and leave the reply empty.
@@ -49,8 +49,8 @@ Each message lists the facts you have, as blanks. Our system replaces a blank wi
 
 // What each blank holds. Saved answers are described by their topic.
 const MEANING: Record<string, string> = {
-  store_name: 'name of the boutique', area: 'where the boutique is', order_status: 'what stage the order is at now', item: 'what was ordered',
-  order_total: 'full price of the order', amount_paid: 'money received so far', balance: 'money still to pay', ready_date: 'planned date it will be ready',
+  store_name: 'name of the shop', area: 'where the shop is', order_status: 'what stage the order is at now', item: 'what was ordered',
+  order_total: 'full price of the order', amount_paid: 'money received so far', balance: 'money still to pay', ready_date: 'planned date it will be ready', appointment: 'day and time of the appointment',
   quote_total: 'price of the design they asked for', quote_advance: 'advance needed to book', quote_valid_until: 'last date of the quoted price',
 }
 const describe = (facts: string[]) => facts.filter(f => !/_(?:hi|te)$/.test(f)).map(f => `{{${f}}} = ${MEANING[f] ?? `our answer about ${f.replace('answer_', '').replaceAll('_', ' ')}`}`).join('\n')

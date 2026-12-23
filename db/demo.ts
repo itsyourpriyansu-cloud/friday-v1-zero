@@ -1,9 +1,9 @@
-// Made-up boutiques, buyers, orders and chats. Same result every time, except that dates follow today.
+// Made-up shops of every type, with buyers, orders and chats. Same result every time, except that dates follow today.
 import { createHash } from 'node:crypto'
 import type { Client } from 'pg'
 
 export type Demo = {
-  sellers: { storeId: string; handle: string; session: string }[]
+  sellers: { storeId: string; handle: string; session: string; name: string; type: string }[]
   chats: { storeId: string; chatId: string; token: string; label: string }[]
 }
 
@@ -16,18 +16,88 @@ const STORES = [
   { handle: 'meher_bridal', name: 'Meher Bridal', area: 'Banjara Hills', seller: 'Meher', plan: 'free' },
   { handle: 'threads_by_isha', name: 'Threads by Isha', area: 'Kondapur', seller: 'Isha', plan: 'free' },
 ] as const
-const ANSWERS = {
-  timings: 'We are open 11 AM to 8 PM, Monday to Saturday.',
+export const ANSWERS = {
+  timings: 'We are open 11 AM to 8 PM, Monday to Saturday.', timings_hi: 'Hum somvaar se shanivaar, 11 se 8 baje tak khule hain.', timings_te: 'Somavaram nundi shanivaram varaku, 11 nundi 8 varaku open andi.',
   alterations: 'One free alteration within 15 days of pickup.',
   fabric: 'You can bring your own fabric. Please bring it at least 10 days before the outfit is needed.',
   trial: 'Trials are at the boutique, by appointment.',
+  delivery: 'We courier across India. Hyderabad is ₹100, other cities at actual cost.',
+  payment_methods: 'UPI and cards on the order page. Cash at the boutique.',
+  lead_time: 'A blouse takes about 10 days. A lehenga takes about 30 days.',
+  measurements: 'Visit us, or send a blouse that fits you well.',
+  services: 'We stitch blouses, lehengas and kids wear. We do not stitch menswear.',
+  care: 'Dry clean only.',
+  booking: 'Tap Ask for a quote on our page and send a photo.',
 }
-const ITEMS = [
-  { title: 'Bridal blouse with maggam work', price: 14500, fabric: 'buyer_brings', trial: true },
-  { title: 'Lehenga stitching', price: 9800, fabric: 'buyer_brings', trial: true },
-  { title: 'Anarkali set', price: 6200, fabric: 'included', trial: false },
-  { title: 'Kurti with embroidery', price: 2400, fabric: 'included', trial: false },
+export const ITEMS = [
+  { title: 'Bridal blouse with maggam work', price: 14500, fabric: 'buyer_brings', trial: true, about: 'Hand-done maggam work on neck and sleeves', from: true, details: { includes: 'stitching, lining and one trial', material: 'Raw silk', work: 'Maggam', sizes: 'Made to measure', days_needed: 20 } },
+  { title: 'Lehenga stitching', price: 9800, fabric: 'buyer_brings', trial: true, about: 'Full-flare lehenga stitched from your fabric', from: true, details: { includes: 'can-can layer, lining and one trial', material: 'Your own fabric', work: 'Plain or border', sizes: 'Made to measure', days_needed: 30 } },
+  { title: 'Anarkali set', price: 6200, fabric: 'included', trial: false, about: 'Floor-length anarkali with dupatta', from: false, details: { includes: 'kurta, bottom and dupatta', material: 'Georgette', work: 'Thread', sizes: 'S to XXL', days_needed: 12 } },
+  { title: 'Kurti with embroidery', price: 2400, fabric: 'included', trial: false, about: 'Daily-wear kurti with a hand-embroidered neck', from: false, details: { includes: 'kurti only', material: 'Cotton', work: 'Hand embroidery', sizes: 'S to XXL', days_needed: 7 } },
+  { title: 'Kids pattu pavadai', price: 2800, fabric: 'included', trial: false, about: 'Traditional silk skirt and blouse for girls', from: false, details: { includes: 'skirt and blouse', material: 'Art silk', work: 'Zari border', sizes: '1 to 10 years', days_needed: 8 } },
+  { title: 'Saree fall and pico', price: 250, fabric: 'buyer_brings', trial: false, about: 'Fall stitching and edge finishing', from: false, details: { includes: 'matching fall', material: 'Cotton fall', work: 'Machine finish', sizes: 'Any saree', days_needed: 2 } },
 ] as const
+// Only the first four appear in demo orders.
+const SOLD = ITEMS.slice(0, 4)
+// One shop of every other type, with everything a seller of that type must give us. The AI is practised and tested on these too.
+type Item = { title: string; about: string; price: number; from?: boolean; sizes?: [label: string, price: number][]; minutes?: number; details: Record<string, unknown>; order?: Record<string, string> }
+export const OTHER_SHOPS: { type: string; handle: string; name: string; area: string; seller: string; advance: number; kind: string; fulfilment: string; answers: Record<string, string>; items: Item[]; orderChats: string[]; quoteChats: string[] }[] = [
+  {
+    type: 'bakery', handle: 'crumb_studio', name: 'Crumb Studio', area: 'Kondapur', seller: 'Riya', advance: 50, kind: 'product', fulfilment: 'pickup',
+    answers: {
+      timings: 'Pickup is 10 AM to 7 PM, every day except Monday.', delivery: 'Pickup only, or book your own cab. We pack the cake safely.', payment_methods: 'UPI and cards on the order page.',
+      lead_time: 'Please order a custom cake at least 3 days before.', services: 'Custom cakes, cupcakes and brownies. Flavours: chocolate, butterscotch, red velvet and pineapple.',
+      care: 'Keep it in the fridge. Take it out 30 minutes before cutting.', eggless: 'All our cakes are eggless.', servings: '1 kg is enough for 8 to 10 people.',
+      trial: 'We sell a small tasting box of four flavours.', booking: 'Tap Custom cake on our page and send a photo.',
+    },
+    items: [
+      { title: 'Chocolate truffle cake, 2 kg', about: 'Dark chocolate sponge with truffle cream', price: 3200, details: { includes: 'candles, a knife and a name tag', eggless: 'yes', weight: '2 kg', serves: '16 to 20', allergens: 'milk, gluten, soy', keeps_for: '3 days in the fridge' }, order: { flavour: 'Chocolate truffle', message_on_cake: 'Happy Birthday Aarav', allergy_note: 'None told' } },
+      { title: 'Red velvet cupcakes, box of 6', about: 'Red velvet with cream cheese frosting', price: 720, details: { includes: 'a gift box', eggless: 'yes', weight: '6 pieces', serves: '6', allergens: 'milk, gluten', keeps_for: '2 days in the fridge' }, order: { flavour: 'Red velvet', message_on_cake: 'None', allergy_note: 'None told' } },
+      { title: 'Two-tier wedding cake, 4 kg', about: 'Two tiers with fresh flowers, design made for you', from: true, price: 8400, details: { includes: 'cake stand on deposit', eggless: 'yes', weight: '4 kg', serves: '35 to 40', allergens: 'milk, gluten, nuts', keeps_for: '2 days in the fridge' }, order: { flavour: 'Butterscotch', message_on_cake: 'Neha and Arjun', allergy_note: 'One guest cannot have nuts' } },
+      { title: 'Butterscotch cake', about: 'Butterscotch cream with praline crunch', price: 650, sizes: [['500 g', 650], ['1 kg', 1200], ['2 kg', 2300]], details: { includes: 'candles and a knife', eggless: 'yes', weight: '500 g, 1 kg or 2 kg', serves: '4 to 5 for each 500 g', allergens: 'milk, gluten, cashew', keeps_for: '2 days in the fridge' } },
+      { title: 'Fudge brownies, box of 9', about: 'Dense dark chocolate brownies', price: 540, details: { includes: 'a gift box', eggless: 'yes', weight: '9 pieces', serves: '9', allergens: 'milk, gluten, walnut', keeps_for: '5 days outside, 10 in the fridge' } },
+      { title: 'Pineapple cake', about: 'Fresh cream with pineapple pieces', price: 600, sizes: [['500 g', 600], ['1 kg', 1100]], details: { includes: 'candles and a knife', eggless: 'yes', weight: '500 g or 1 kg', serves: '4 to 5 for each 500 g', allergens: 'milk, gluten', keeps_for: '1 day in the fridge' } },
+    ],
+    orderChats: ['Is my cake ready?', 'Cake ka kitna paisa baaki hai?', 'Is the cake eggless?', 'How do I keep it fresh till evening?', 'My son is allergic to nuts, is it safe?', 'Naa cake eppudu ready avutundi?', 'Please write Happy Birthday Aarav on it', 'The cake was too sweet', 'What did I order?'],
+    quoteChats: ['How many people can eat from 1 kg?', 'Kitna advance dena hai?', 'Can you deliver it to my home?'],
+  },
+  {
+    type: 'salon', handle: 'glaze_atelier', name: 'Glaze Atelier', area: 'Madhapur', seller: 'Nisha', advance: 30, kind: 'service', fulfilment: 'at_studio',
+    answers: {
+      timings: 'Open 10 AM to 7 PM, closed on Tuesday.', payment_methods: 'UPI at the studio or on the booking page.', lead_time: 'Gel nails take about 90 minutes. Bridal makeup takes about 3 hours.',
+      services: 'Nails, lashes, bridal makeup and mehendi.', care: 'Use cuticle oil daily and wear gloves for washing.', travel: 'Yes, for bridal makeup. Travel is charged by distance.',
+      products: 'We use OPI gels and Huda Beauty makeup.', trial: 'A bridal makeup trial is ₹2,000 at the studio.', booking: 'Pick a free time on our page and pay the advance.',
+    },
+    items: [
+      { title: 'Gel nails with art', about: 'Gel colour with chrome or french art', price: 1800, minutes: 90, details: { includes: 'filing, base, colour and art on all nails', minutes: 90, place: 'studio', lasts_for: '3 weeks', not_for: 'Broken or infected nails' }, order: { place: 'Studio', skin_note: 'None told', look: 'Chrome french tips' } },
+      { title: 'Lash extensions', about: 'Classic or natural set, applied one by one', price: 2500, minutes: 120, details: { includes: 'lash cleanser and a brush', minutes: 120, place: 'studio', lasts_for: '3 to 4 weeks', not_for: 'Eye infection or glue allergy' }, order: { place: 'Studio', skin_note: 'Sensitive eyes', look: 'Natural set' } },
+      { title: 'Bridal makeup and draping', about: 'HD makeup, hairstyle and saree draping', from: true, price: 18000, minutes: 180, details: { includes: 'makeup, hair, draping and touch-up kit', minutes: 180, place: 'studio or venue', lasts_for: '1 day', not_for: 'Active skin infection' }, order: { place: 'Venue', skin_note: 'None told', look: 'Soft gold eyes' } },
+      { title: 'Classic pedicure', about: 'Soak, scrub, massage and polish', price: 900, minutes: 60, details: { includes: 'soak, scrub, massage and polish', minutes: 60, place: 'studio', lasts_for: '2 weeks', not_for: 'Open cuts on the feet' } },
+      { title: 'Party makeup', about: 'Makeup and a simple hairstyle', price: 3500, minutes: 75, details: { includes: 'makeup, lashes and a simple hairstyle', minutes: 75, place: 'studio', lasts_for: '8 hours', not_for: 'Active skin infection' } },
+      { title: 'Full-hand mehendi', about: 'Both hands up to the elbow, natural henna', price: 2500, minutes: 120, details: { includes: 'both hands, both sides', minutes: 120, place: 'studio or venue', lasts_for: '7 to 10 days', not_for: 'Henna allergy' } },
+    ],
+    orderChats: ['When is my appointment?', 'Studio pe kitna dena hoga?', 'How do I take care of my nails after this?', 'Can I move my appointment to Saturday?', 'Which brands do you use?', 'Naa appointment eppudu?', 'I got a rash last time, is it safe?', 'My nail broke after two days', 'What did I book?'],
+    quoteChats: ['Do you come home for bridal makeup?', 'Kitna advance dena hai?', 'Can I have a trial before my wedding?'],
+  },
+  {
+    type: 'services', handle: 'craft_by_meera', name: 'Craft by Meera', area: 'Gachibowli', seller: 'Meera', advance: 50, kind: 'project', fulfilment: 'online',
+    answers: {
+      timings: 'I reply 10 AM to 6 PM, Monday to Friday.', payment_methods: 'UPI, cards or bank transfer on the project page.', lead_time: 'A logo takes 7 days. A full brand kit takes 10 days.',
+      services: 'Logos, brand kits, product photos and reels.', delivery: 'Final files come as a download link after the balance is paid.', travel: 'Shoots anywhere in Hyderabad. Travel outside is extra.',
+      revisions: 'Two rounds of changes are included.', booking: 'Fill in the project form on our page and pay the advance.',
+    },
+    items: [
+      { title: 'Instagram brand kit', about: 'A full look for your Instagram page', price: 12000, details: { includes: 'logo, colours and 10 post designs', revisions: 2, days_needed: 10, file_types: 'PNG, PDF, Figma' }, order: { brand: 'Aara Candles', brief: 'Soft and minimal look', use: 'Instagram and boxes' } },
+      { title: 'Logo design', about: 'A new logo made from your brief', price: 6000, details: { includes: '3 ideas and 1 final logo', revisions: 2, days_needed: 7, file_types: 'PNG, SVG, PDF' }, order: { brand: 'Chai Point Corner', brief: 'Simple logo with a cup', use: 'Shop board' } },
+      { title: 'Product photo shoot, 20 photos', about: 'Studio-style product photos', price: 9000, details: { includes: '20 edited photos', revisions: 1, days_needed: 5, file_types: 'JPG' }, order: { brand: 'Loom Tales', brief: 'White background and 5 lifestyle photos', use: 'Website' } },
+      { title: 'Instagram reel editing', about: 'One reel edited from your clips', price: 1500, details: { includes: 'cuts, captions and music', revisions: 1, days_needed: 3, file_types: 'MP4' } },
+      { title: 'Menu card design', about: 'Two-side menu ready for print', price: 3500, details: { includes: 'front and back design', revisions: 2, days_needed: 5, file_types: 'PDF, PNG' } },
+      { title: 'Brand audit call, 45 minutes', about: 'A video call about your page and brand', price: 1499, minutes: 45, details: { includes: 'the call and a one-page action list', revisions: 0, days_needed: 1, file_types: 'PDF' } },
+    ],
+    orderChats: ['When will I get my logo?', 'Project ka kitna payment baaki hai?', 'How many changes can I ask for?', 'How will you send me the final files?', "I don't like the first logo", 'Logo eppudu istaru?', 'Please change the font', 'Did my advance come through?', 'Please send me a GST invoice'],
+    quoteChats: ['How long does a logo take?', 'Kitna advance dena hai?', 'Do you travel for shoots?'],
+  },
+]
 const BUYERS = ['Ananya', 'Divya', 'Sravani', 'Fatima', 'Pooja', 'Lakshmi', 'Neha', 'Harika', 'Zoya', 'Meghana']
 
 // Last buyer message in each chat. English, then Hindi and Telugu typed in English letters.
@@ -67,12 +137,12 @@ export async function seed(db: Client): Promise<Demo> {
     await db.query('insert into store_answers (store_id, topic, body) select $1, key, value from jsonb_each_text($2)', [storeId, ANSWERS])
     for (const [n, item] of ITEMS.entries()) {
       const offeringId = uuid(`${s.handle} item ${n}`)
-      await db.query(`insert into offerings (id, store_id, title, kind, is_live, starts_from_paise, fabric, needs_trial, courier_fee_paise)
-        values ($1, $2, $3, 'product', true, $4, $5, $6, 15000)`, [offeringId, storeId, item.title, item.price * 100, item.fabric, item.trial])
+      await db.query(`insert into offerings (id, store_id, title, kind, is_live, starts_from_paise, fabric, needs_trial, courier_fee_paise, attributes, description, sort_order)
+        values ($1, $2, $3, 'product', true, $4, $5, $6, 15000, $7, $8, $9)`, [offeringId, storeId, item.title, item.from ? item.price * 100 : null, item.fabric, item.trial, item.details, item.about, n])
       await db.query(`insert into offering_variants (id, store_id, offering_id, label, price_paise) values ($1, $2, $3, 'Standard', $4)`,
         [uuid(`${s.handle} variant ${n}`), storeId, offeringId, item.price * 100])
     }
-    demo.sellers.push({ storeId, handle: s.handle, session })
+    demo.sellers.push({ storeId, handle: s.handle, session, name: s.name, type: 'boutique' })
   }
   for (let i = 0; i < 40; i++) {
     const s = pick(STORES, i)
@@ -82,7 +152,7 @@ export async function seed(db: Client): Promise<Demo> {
 
   // 120 quote requests. The first 30 become orders. 60 orders in all, so 150 chats.
   for (let i = 0; i < 120; i++) {
-    const s = pick(STORES, i), item = pick(ITEMS, i >> 1), total = item.price * 100, token = `demo-quote-${i + 1}`
+    const s = pick(STORES, i), item = pick(SOLD, i >> 1), total = item.price * 100, token = `demo-quote-${i + 1}`
     await db.query(`insert into quotes (id, store_id, customer_id, brief, wanted_on, token_hash) values ($1, $2, $3, $4, current_date + $5::int, $6)`,
       [uuid(token), uuid(s.handle), uuid(`buyer ${i % 39}`), { item: item.title, notes: 'Like the photo' }, 15 + (i % 20), sha256(token)])
     if (i < 30 || i % 2) await db.query(`update quotes set status = 'sent', terms = $2, total_paise = $3, advance_paise = $4,
@@ -105,13 +175,14 @@ export async function seed(db: Client): Promise<Demo> {
       await db.query('select post_message($1, $2, $3, $4)', [chat.chatId, sender, uuid(`${chat.token} line ${n}`), body])
     }
   }
+  for (const [i, s] of OTHER_SHOPS.entries()) await otherShop(db, demo, s, STORES.length + i)
   await db.query('commit')
   return demo
 }
 
 async function order(db: Client, demo: Demo, i: number, state: string) {
   // The first 30 follow quote i, so buyer, item and store must match it.
-  const s = pick(STORES, i), item = pick(ITEMS, i >> 1), total = item.price * 100
+  const s = pick(STORES, i), item = pick(SOLD, i >> 1), total = item.price * 100
   const storeId = uuid(s.handle), token = `demo-order-${i + 1}`, id = uuid(token)
   const finished = ['handed_over', 'completed'].includes(state), day = finished ? -3 - (i % 8) : 2 + (i % 20)
   await db.query(`insert into orders (id, public_ref, store_id, customer_id, quote_id, checkout_key, access_token_hash, fulfilment, due_at,
@@ -119,8 +190,8 @@ async function order(db: Client, demo: Demo, i: number, state: string) {
     values ($1::uuid, $2, $3, $4, $5, $1::uuid::text, $6, 'pickup', current_date + $7::int + time '18:00', $8, $9, now(), 'until_cutting', true, $10, $11)`,
     [id, `TZ-DEMO${String(i + 1).padStart(2, '0')}`, storeId, uuid(`buyer ${i % 39}`), i < 30 ? uuid(`demo-quote-${i + 1}`) : null,
       sha256(token), day, total, total / 2, item.fabric === 'buyer_brings', item.trial])
-  await db.query(`insert into order_items (store_id, order_id, variant_id, title, unit_price_paise, quantity) values ($1, $2, $3, $4, $5, 1)`,
-    [storeId, id, uuid(`${s.handle} variant ${(i >> 1) % 4}`), item.title, total])
+  await db.query(`insert into order_items (store_id, order_id, variant_id, title, unit_price_paise, quantity, personalisation) values ($1, $2, $3, $4, $5, 1, $6)`,
+    [storeId, id, uuid(`${s.handle} variant ${(i >> 1) % 4}`), item.title, total, { size_source: 'Typed sizes', lining: 'Cotton', occasion: pick(['Wedding', 'Reception', 'Housewarming'], i) }])
   demo.chats.push({ storeId, chatId: '', token, label: `${pick(BUYERS, i % 39)}, ${item.title}, ${state.replace('_', ' ')}` })
 
   const bucket = await db.query(`insert into capacity_buckets (store_id, kind, starts_on, cap) values ($1, 'day', current_date + $2::int, 6)
@@ -149,5 +220,62 @@ async function order(db: Client, demo: Demo, i: number, state: string) {
     if (step === 'handed_over') await pay('balance')
     await go(step)
     if (step === state) return
+  }
+}
+
+// Nine orders, one in each important state, and three open quotes. Three buyers.
+const SHOWN = ['confirmed', 'in_progress', 'in_progress', 'ready', 'confirmed', 'confirmed', 'pending_payment', 'completed', 'in_progress']
+export async function otherShop(db: Client, demo: Demo, s: typeof OTHER_SHOPS[number], n: number) {
+  const storeId = uuid(s.handle), userId = uuid(`user ${s.handle}`), session = `demo-seller-${n + 1}`, resource = uuid(`${s.handle} chair`)
+  await db.query('insert into users (id, email, name) values ($1, $2, $3)', [userId, `${s.handle}@example.test`, s.seller])
+  await db.query(`insert into sessions values ($1, $2, now() + interval '30 days')`, [sha256(session), userId])
+  await db.query(`insert into stores (id, handle, name, vertical, status, plan, city, area_label, advance_percent, whatsapp_number, fssai_number, approved_at)
+    values ($1, $2, $3, $4, 'live', 'pro', 'Hyderabad', $5, $6, $7, $8, now())`, [storeId, s.handle, s.name, s.type, s.area, s.advance, `+91900000000${n + 1}`, s.type === 'bakery' ? '10000000000000' : null])
+  await db.query(`insert into store_members values ($1, $2, 'owner')`, [storeId, userId])
+  await db.query(`insert into payment_connections (store_id, mode, status) values ($1, 'demo', 'active')`, [storeId])
+  await db.query('insert into store_private_locations (store_id, address) values ($1, $2)', [storeId, `Plot ${n + 1}, Demo Street`])
+  await db.query('insert into store_answers (store_id, topic, body) select $1, key, value from jsonb_each_text($2)', [storeId, s.answers])
+  demo.sellers.push({ storeId, handle: s.handle, session, name: s.name, type: s.type })
+  for (const [k, item] of s.items.entries()) {
+    await db.query(`insert into offerings (id, store_id, title, kind, is_live, starts_from_paise, attributes, description, sort_order) values ($1, $2, $3, $4, true, $5, $6, $7, $8)`,
+      [uuid(`${s.handle} item ${k}`), storeId, item.title, s.kind, item.from ? item.price * 100 : null, item.details, item.about, k])
+    for (const [z, [label, price]] of (item.sizes ?? [['Standard', item.price] as [string, number]]).entries()) await db.query(`insert into offering_variants (id, store_id, offering_id, label, price_paise, duration_minutes, buffer_minutes) values ($1, $2, $3, $4, $5, $6, $7)`,
+      [uuid(`${s.handle} variant ${k}${z ? ` ${z}` : ''}`), storeId, uuid(`${s.handle} item ${k}`), label, price * 100, item.minutes ?? null, item.minutes ? 15 : 0])
+  }
+  for (let k = 0; k < 3; k++) await db.query('insert into customers (id, store_id, phone, name) values ($1, $2, $3, $4)', [uuid(`${s.handle} buyer ${k}`), storeId, `+9197${String(76500000 + n * 10 + k)}`, BUYERS[k + n]])
+
+  const chat = async (token: string, label: string, first: string) => {
+    const chatId = (await db.query(`select c.id from chats c left join quotes q on q.id = c.quote_id left join orders o on o.id = c.order_id where $1 in (q.token_hash, o.access_token_hash)`, [sha256(token)])).rows[0].id
+    await db.query(`select post_message($1, 'buyer', $2, $3)`, [chatId, uuid(`${token} line 0`), first])
+    demo.chats.push({ storeId, chatId, token, label })
+  }
+  for (const [k, first] of s.quoteChats.entries()) {
+    const item = pick(s.items.slice(0, 3), k), total = item.price * 100, token = `demo-${s.type}-quote-${k + 1}`
+    await db.query(`insert into quotes (id, store_id, customer_id, brief, wanted_on, token_hash) values ($1, $2, $3, $4, current_date + 15, $5)`, [uuid(token), storeId, uuid(`${s.handle} buyer ${k}`), { item: item.title }, sha256(token)])
+    await db.query(`update quotes set status = 'sent', terms = $2, total_paise = $3, advance_paise = $4, expires_at = now() + interval '48 hours' where id = $1`, [uuid(token), { included: item.title }, total, total * s.advance / 100])
+    await chat(token, `${BUYERS[k + n]}, quote for ${item.title}`, first)
+  }
+  for (const [k, state] of SHOWN.entries()) {
+    const item = pick(s.items.slice(0, 3), k), total = item.price * 100, advance = total * s.advance / 100, token = `demo-${s.type}-order-${k + 1}`, id = uuid(token), day = state === 'completed' ? -3 : 3 + k
+    const due = (await db.query(`insert into orders (id, public_ref, store_id, customer_id, checkout_key, access_token_hash, fulfilment, due_at, total_paise, advance_paise, cancel_cutoff_at)
+      values ($1::uuid, $2, $3, $4, $1::uuid::text, $5, $6, (current_date + $7::int + time '15:30') at time zone 'Asia/Kolkata', $8, $9, now() + interval '1 day') returning due_at`,
+      [id, `TZ-${s.type.slice(0, 3).toUpperCase()}${k + 1}`, storeId, uuid(`${s.handle} buyer ${k % 3}`), sha256(token), s.fulfilment, day, total, advance])).rows[0].due_at
+    await db.query('insert into order_items (store_id, order_id, variant_id, title, unit_price_paise, quantity, personalisation) values ($1, $2, $3, $4, $5, 1, $6)', [storeId, id, uuid(`${s.handle} variant ${k % 3}`), item.title, total, item.order ?? {}])
+    // A salon sells a time on a chair. The others sell a place in the day or month.
+    if (item.minutes) await db.query(`select hold_slot($1, $2, $3, tstzrange($4::timestamptz, $4::timestamptz + make_interval(mins => $5)), interval '5 minutes')`, [storeId, id, resource, due, item.minutes + 15])
+    else {
+      const bucket = await db.query(`insert into capacity_buckets (store_id, kind, starts_on, cap) values ($1, $2, case when $2 = 'month' then date_trunc('month', current_date + $3::int)::date else current_date + $3::int end, 20)
+        on conflict (store_id, kind, starts_on) where drop_id is null do update set cap = 20 returning id`, [storeId, s.type === 'services' ? 'month' : 'day', day])
+      await db.query(`select hold_bucket($1, $2, $3, 1, interval '5 minutes')`, [storeId, id, bucket.rows[0].id])
+    }
+    for (const step of ['advance', 'in_progress', 'ready', 'balance', 'handed_over', 'completed']) {
+      if (state === 'pending_payment') break
+      if (step === 'advance' || step === 'balance') {
+        const p = await db.query('insert into payments (store_id, order_id, purpose, amount_paise) values ($1, $2, $3, $4) returning id', [storeId, id, step, step === 'advance' ? advance : total - advance])
+        await db.query('select record_capture($1, $2)', [p.rows[0].id, `demo_${token}_${step}`])
+      } else await db.query('update orders set state = $2 where id = $1', [id, step])
+      if (step === state || (step === 'advance' && state === 'confirmed')) break
+    }
+    await chat(token, `${BUYERS[k % 3 + n]}, ${item.title}, ${state.replace('_', ' ')}`, s.orderChats[k]!)
   }
 }

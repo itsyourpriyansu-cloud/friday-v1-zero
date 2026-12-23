@@ -13,6 +13,7 @@
     "server": "node server.ts",
     "worker": "node worker/index.ts",
     "try": "node test/try.ts",
+    "try:all": "node test/sheet.ts",
     "model": "node worker/model.ts",
     "check": "tsc",
     "test": "node --test --test-concurrency=1 \"test/*.test.ts\""

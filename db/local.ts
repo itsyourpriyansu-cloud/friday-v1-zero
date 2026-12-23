@@ -45,7 +45,7 @@ if (import.meta.main) {
     if (command === 'reset') {
       const demo = await reset('thezeroapp')
       writeFileSync('.local/demo.json', JSON.stringify(demo))
-      console.log(`Ready: ${demo.sellers.length} boutiques, ${demo.chats.length} chats`)
+      console.log(`Ready: ${demo.sellers.length} shops, ${demo.chats.length} chats`)
     } else console.log(`Database running on port ${PORT}`)
   } else { console.error('Use: start, stop or reset'); process.exit(1) }
 }

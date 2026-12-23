@@ -1,35 +1,15 @@
-// topics-v2: a small model of our own. It works out WHAT the buyer asks and in which language. Our code then writes the reply.
+// topics-v3: a small model of our own. It works out WHAT the buyer asks and in which language. Our code then writes the reply.
 // Train it with: node training/train.ts
 import { existsSync, readFileSync } from 'node:fs'
 import { hidePrivate } from './checks.ts'
 import type { Answer } from './models.ts'
 import type { Context } from './facts.ts'
+import { fromListings } from './listings.ts'
+import { fold } from './text.ts'
 
 export type Language = 'en' | 'hi' | 'te'
 export const LANGUAGES: Language[] = ['en', 'hi', 'te']
 export const SIZE = 1 << 14
-
-// Hindi and Telugu letters sit in the same order in Unicode, so one table turns both into English letters.
-const VOWELS: Record<number, string> = { 5: 'a', 6: 'a', 7: 'i', 8: 'i', 9: 'u', 10: 'u', 11: 'ru', 14: 'e', 15: 'e', 16: 'ai', 17: 'o', 18: 'o', 19: 'o', 20: 'au' }
-const CONSONANTS = ['k', 'kh', 'g', 'gh', 'n', 'ch', 'ch', 'j', 'jh', 'n', 't', 'th', 'd', 'dh', 'n', 't', 'th', 'd', 'dh', 'n', 'n', 'p', 'ph', 'b', 'bh', 'm', 'y', 'r', 'r', 'l', 'l', 'l', 'v', 'sh', 'sh', 's', 'h']
-const SIGNS: Record<number, string> = { 62: 'a', 63: 'i', 64: 'i', 65: 'u', 66: 'u', 67: 'ru', 69: 'e', 70: 'e', 71: 'e', 72: 'ai', 73: 'o', 74: 'o', 75: 'o', 76: 'au', 77: '' }
-function romanise(text: string): string {
-  let out = '', open = false                                   // open: a consonant whose built-in "a" is still possible
-  for (const c of text) {
-    const code = c.codePointAt(0)!, hindi = code >= 0x900 && code < 0x980, at = hindi ? code - 0x900 : code >= 0xc00 && code < 0xc80 ? code - 0xc00 : -1
-    if (at === 60) continue                                    // the dot under Hindi letters
-    if (open && !(at in SIGNS) && (!hindi || at >= 0)) out += 'a'
-    open = at >= 21 && at <= 57
-    out += at < 0 ? c : open ? CONSONANTS[at - 21] : SIGNS[at] ?? VOWELS[at] ?? (at >= 1 && at <= 3 ? 'n' : ' ')
-  }
-  return out + (open && /[\u0c00-\u0c7f]/.test(text) ? 'a' : '')
-}
-
-/** People spell the same word many ways: baaki, baki, bakki. This makes them equal. */
-export const fold = (text: string) => romanise(text.normalize('NFC')).normalize('NFKD').toLowerCase()
-  .replace(/\[[a-z]+\]/g, ' ').replace(/[^a-z\s]/g, ' ')
-  .replace(/ee|ie/g, 'i').replace(/oo|ou/g, 'u').replace(/ph/g, 'f').replace(/w/g, 'v').replace(/z/g, 'j').replace(/([ckgtdpbs])h/g, '$1')
-  .replace(/(.)\1+/g, '$1').replace(/\s+/g, ' ').trim()
 
 /** Words, word pairs and pieces of words, as numbered slots. */
 export function features(text: string): Map<number, number> {
@@ -60,26 +40,48 @@ export function classify(text: string, model: Trained) {
   const best = chances.indexOf(Math.max(...chances))
   return {
     topic: model.topics[best]!, chance: chances[best]!, language: LANGUAGES[spoken.indexOf(Math.max(...spoken))]!,
-    seller: chances.reduce((sum, c, k) => sum + (model.topics[k]!.startsWith('s_') ? c : 0), 0),
+    // The price of something new is not the price of this buyer's order, so mixing them up counts as unsure.
+    seller: chances.reduce((sum, c, k) => sum + (model.topics[k]!.startsWith('s_') || (model.topics[k] === 'newprice' && k !== best && model.topics[best] === 'price') ? c : 0), 0),
   }
 }
 
-// ───────── The replies. {{name}} is filled from the database. The first line whose facts exist is used. ─────────
-type Lines = Record<Language, string>[]
-const saved = (topic: string): Lines => [{ en: `{{answer_${topic}}}`, hi: `{{answer_${topic}}}`, te: `{{answer_${topic}}}` }]
-const REPLIES: Record<string, Lines> = {
-  balance: [{ en: 'Your balance is {{balance}}.', hi: 'Aapka balance {{balance}} hai.', te: 'Mee balance {{balance}} andi.' }],
-  paid: [{ en: 'We have received {{amount_paid}} from you so far.', hi: 'Aapse ab tak {{amount_paid}} mila hai.', te: 'Mee nundi ippati varaku {{amount_paid}} vachindi andi.' }],
-  price: [{ en: 'The total for your order is {{order_total}}.', hi: 'Aapke order ka total {{order_total}} hai.', te: 'Mee order total {{order_total}} andi.' },
-    { en: 'The price is {{quote_total}}. The advance to book is {{quote_advance}}.', hi: 'Price {{quote_total}} hai. Book karne ke liye advance {{quote_advance}} hai.', te: 'Price {{quote_total}} andi. Book cheyadaniki advance {{quote_advance}}.' }],
-  advance: [{ en: 'The advance to book is {{quote_advance}}.', hi: 'Book karne ke liye advance {{quote_advance}} hai.', te: 'Book cheyadaniki advance {{quote_advance}} andi.' }],
-  valid: [{ en: 'This price is valid until {{quote_valid_until}}.', hi: 'Yeh price {{quote_valid_until}} tak valid hai.', te: 'Ee price {{quote_valid_until}} varaku untundi andi.' }],
-  ready: [{ en: 'Your order is {{order_status}}. We plan to have it ready by {{ready_date}}.', hi: 'Aapka order abhi {{order_status}}. Hamara plan {{ready_date}} tak ready karne ka hai.', te: 'Mee order ippudu {{order_status}}. {{ready_date}} ki ready cheyalani plan andi.' },
-    { en: 'Your order is {{order_status}}.', hi: 'Aapka order {{order_status}}.', te: 'Mee order {{order_status}} andi.' }],
-  area: [{ en: 'We are in {{area}}.', hi: 'Hum {{area}} mein hain.', te: 'Memu {{area}} lo unnamu andi.' }],
-  item: [{ en: 'Your order is for: {{item}}.', hi: 'Aapka order hai: {{item}}.', te: 'Mee order: {{item}} andi.' }],
-  hello: [{ en: 'Hello! This is {{store_name}}. How can we help you?', hi: 'Namaste! {{store_name}} se. Bataiye, kaise madad karein?', te: 'Namaskaram andi! {{store_name}} nundi. Cheppandi, ela help cheyagalam?' }],
+// ───────── The replies. {{name}} is filled from the database. ─────────
+// The first set whose facts exist is used. Inside a set, each line says the same thing in another way, so a chat does not sound like a machine.
+type Lines = Record<Language, string[]>[]
+const saved = (topic: string): Lines => [{ en: [`{{answer_${topic}}}`, `Sharing it again: {{answer_${topic}}}`], hi: [`{{answer_${topic}}}`, `Ek baar phir: {{answer_${topic}}}`], te: [`{{answer_${topic}}}`, `Malli cheptunnanu andi: {{answer_${topic}}}`] }]
+export const REPLIES: Record<string, Lines> = {
+  balance: [{ en: ['Your full payment of {{settled}} has reached us, so there is no balance.', 'All settled, we have your full {{settled}}.'], hi: ['Aapka poora {{settled}} mil chuka hai, koi balance nahi hai.'], te: ['Mee motham {{settled}} maaku andindi, inka balance emi ledu andi.'] },
+    { en: ['Your balance is {{balance}}.', 'You have {{balance}} left to pay.', 'Just checked, {{balance}} is still to be paid.'],
+    hi: ['Aapka balance {{balance}} hai.', 'Abhi {{balance}} dena baaki hai.', 'Check kiya, {{balance}} baaki hai.'],
+    te: ['Mee balance {{balance}} andi.', 'Inka {{balance}} ivvali andi.', 'Check chesanu andi, {{balance}} baaki undi.'] }],
+  paid: [{ en: ['We have received {{amount_paid}} from you so far. The last payment was {{last_payment}}.', 'So far {{amount_paid}} has reached us, the latest was {{last_payment}}.'],
+    hi: ['Aapse ab tak {{amount_paid}} mila hai. Aakhri payment: {{last_payment}}.', 'Ab tak {{amount_paid}} humein mil chuka hai, aakhri payment {{last_payment}}.'],
+    te: ['Mee nundi ippati varaku {{amount_paid}} vachindi andi. Chivari payment: {{last_payment}}.', 'Ippati varaku {{amount_paid}} maaku andindi, chivari payment {{last_payment}}.'] },
+  { en: ['We have received {{amount_paid}} from you so far.', 'So far {{amount_paid}} has reached us.'], hi: ['Aapse ab tak {{amount_paid}} mila hai.', 'Ab tak {{amount_paid}} humein mil chuka hai.'], te: ['Mee nundi ippati varaku {{amount_paid}} vachindi andi.', 'Ippati varaku {{amount_paid}} maaku andindi andi.'] }],
+  price: [{ en: ['The total for your order is {{order_total}}.', 'Your order comes to {{order_total}} in all.'], hi: ['Aapke order ka total {{order_total}} hai.', 'Sab milakar {{order_total}} hota hai.'], te: ['Mee order total {{order_total}} andi.', 'Motham kalipi {{order_total}} avutundi andi.'] },
+    { en: ['The price is {{quote_total}}. The advance to book is {{quote_advance}}.', 'It comes to {{quote_total}}. You can book it with {{quote_advance}} as advance.'], hi: ['Price {{quote_total}} hai. Book karne ke liye advance {{quote_advance}} hai.', 'Total {{quote_total}} hoga, aur book karne ke liye {{quote_advance}} advance.'], te: ['Price {{quote_total}} andi. Book cheyadaniki advance {{quote_advance}}.', 'Motham {{quote_total}} avutundi andi, book cheyadaniki {{quote_advance}} advance.'] }],
+  advance: [{ en: ['The advance to book is {{quote_advance}}.', 'You can book it with {{quote_advance}} now.'], hi: ['Book karne ke liye advance {{quote_advance}} hai.', 'Abhi {{quote_advance}} dekar book kar sakte hain.'], te: ['Book cheyadaniki advance {{quote_advance}} andi.', 'Ippudu {{quote_advance}} ichi book chesukovachu andi.'] }],
+  valid: [{ en: ['This price is valid until {{quote_valid_until}}.', 'We are holding this price until {{quote_valid_until}}.'], hi: ['Yeh price {{quote_valid_until}} tak valid hai.', 'Is price par {{quote_valid_until}} tak book kar sakte hain.'], te: ['Ee price {{quote_valid_until}} varaku untundi andi.', 'Ee price ki {{quote_valid_until}} varaku book chesukovachu andi.'] }],
+  ready: [{ en: ['Your appointment is on {{appointment}}.', 'We have you booked for {{appointment}}.'], hi: ['Aapka appointment {{appointment}} ko hai.', 'Aapki booking {{appointment}} ki hai.'], te: ['Mee appointment {{appointment}} ki andi.', 'Mee booking {{appointment}} ki undi andi.'] },
+    { en: ['Your order is {{order_status}}. We plan to have it ready by {{ready_date}}.', 'It is {{order_status}} right now, and we are aiming for {{ready_date}}.', 'I checked for you: it is {{order_status}}, planned for {{ready_date}}.'],
+      hi: ['Aapka order abhi {{order_status}}. Hamara plan {{ready_date}} tak ready karne ka hai.', 'Check kiya, order abhi {{order_status}}. {{ready_date}} tak dene ka plan hai.'],
+      te: ['Mee order ippudu {{order_status}}. {{ready_date}} ki ready cheyalani plan andi.', 'Check chesanu andi, mee order {{order_status}}. {{ready_date}} ki ivvalani plan.'] },
+    { en: ['Your order is {{order_status}}.', 'I checked for you: it is {{order_status}}.'], hi: ['Aapka order {{order_status}}.', 'Check kiya, aapka order {{order_status}}.'], te: ['Mee order {{order_status}} andi.', 'Check chesanu andi, mee order {{order_status}}.'] }],
+  area: [{ en: ['We are in {{area}}.', 'You will find us in {{area}}.'], hi: ['Hum {{area}} mein hain.', 'Humari jagah {{area}} mein hai.'], te: ['Memu {{area}} lo unnamu andi.', 'Maa place {{area}} lo undi andi.'] }],
+  item: [{ en: ['Your order is for: {{item}}.', 'You ordered: {{item}}.'], hi: ['Aapka order hai: {{item}}.', 'Aapne yeh order kiya tha: {{item}}.'], te: ['Mee order: {{item}} andi.', 'Meeru order chesindi: {{item}} andi.'] }],
+  hello: [{ en: ['Hello! This is {{store_name}}. How can we help you?', 'Hi there! {{store_name}} here, what can we do for you?'], hi: ['Namaste! {{store_name}} se. Bataiye, kaise madad karein?', 'Namaste ji! {{store_name}} yahan, bataiye.'], te: ['Namaskaram andi! {{store_name}} nundi. Cheppandi, ela help cheyagalam?', 'Namaskaram! {{store_name}} andi, cheppandi.'] }],
+  thanks: [{ en: ["You're welcome, {{buyer_name}}!", 'Happy to help, {{buyer_name}}!', 'Anytime, {{buyer_name}}!'], hi: ['Koi baat nahi, {{buyer_name}} ji!', 'Khushi hui madad karke, {{buyer_name}} ji!'], te: ['Parvaledu {{buyer_name}} garu!', 'Santosham {{buyer_name}} garu!'] }],
+  // The buyer's own order, asked in the chat.
+  summary: [{ en: ['Here are your order details: {{order_summary}}.', 'This is what we have for your order: {{order_summary}}.'], hi: ['Aapke order ki details: {{order_summary}}.', 'Yeh rahi order ki jaankari: {{order_summary}}.'], te: ['Mee order details andi: {{order_summary}}.', 'Mee order vivaralu: {{order_summary}}.'] }],
+  order_ref: [{ en: ['Your order number is {{order_ref}}.', 'It is {{order_ref}}. Please keep this order number handy.'], hi: ['Aapka order number {{order_ref}} hai.', 'Order number: {{order_ref}}.'], te: ['Mee order number {{order_ref}} andi.', 'Order number: {{order_ref}} andi.'] }],
+  placed: [{ en: ['You placed this order on {{order_date}}.', 'This order was placed on {{order_date}}.'], hi: ['Aapne yeh order {{order_date}} ko diya tha.', 'Yeh order {{order_date}} ka hai.'], te: ['Meeru ee order {{order_date}} na ichcharu andi.', 'Ee order {{order_date}} di andi.'] }],
+  handover: [{ en: ['Your order is set for {{handover}}.', 'You chose {{handover}} for this order.'], hi: ['Aapke order ke liye {{handover}} chuna gaya hai.', 'Is order mein {{handover}} hai.'], te: ['Mee order ki {{handover}} select ayi undi andi.', 'Ee order ki {{handover}} andi.'] }],
+  tracking: [{ en: ['Your tracking number is {{tracking_number}}.'], hi: ['Aapka tracking number {{tracking_number}} hai.'], te: ['Mee tracking number {{tracking_number}} andi.'] }],
+  choices: [{ en: ['These are the choices saved with your order: {{choices}}.', 'Your order says: {{choices}}.'], hi: ['Aapke order mein yeh likha hai: {{choices}}.', 'Aapki pasand: {{choices}}.'], te: ['Mee order lo idi undi andi: {{choices}}.', 'Meeru cheppinavi: {{choices}}.'] }],
+  fabric_got: [{ en: ['I checked, {{fabric_got}}.'], hi: ['Check kiya, {{fabric_got}}.'], te: ['Check chesanu andi, {{fabric_got}}.'] }],
+  sizes_saved: [{ en: ['I checked, {{sizes_saved}}.'], hi: ['Check kiya, {{sizes_saved}}.'], te: ['Check chesanu andi, {{sizes_saved}}.'] }],
 }
+const GREET: Record<Language, string> = { en: 'Hi {{buyer_name}}! ', hi: 'Namaste {{buyer_name}} ji! ', te: 'Namaskaram {{buyer_name}} garu! ' }
 
 // Chosen by hiding a fifth of the examples at a time, never on the exam. "Sure" compares the best topic with everything only a seller can answer.
 // "least" is the lowest chance that counts as an answer. The seller limit is "seller" for one sentence, "extra" for each of several,
@@ -88,30 +90,66 @@ export const LIMITS = { sure: 0.6, least: 0.3, seller: 0.3, extra: 0.2, chat: 0.
 const SMALL_TALK = ['thanks', 'hello', 'info', 'chat']
 // Another person's order is private, and this chat holds only the buyer's own.
 const OTHERS = /\b(?:sister|cousin|friend|mother|mom|mummy|wife|husband|brother|daughter|aunt\w*|behe?n|dost|saheli|maa? (?:amma|akka|chelli|friend|cousin|vad[iu]na)|amma|akka|chelli)(?:'?s)?\b/i
-const ABOUT_ORDER = ['balance', 'paid', 'price', 'ready', 'item']
+const NAMED = /\b(?!(?:What|It|That|There|Here|Where|When|Who|How|Let|Today|Tomorrow)['’]s)\p{Lu}\p{Ll}+['’]s\b|\bother (?:buyers?|customers?|people)\b/u
+const ABOUT_ORDER = ['balance', 'paid', 'price', 'ready', 'item', 'summary', 'order_ref', 'placed', 'handover', 'tracking', 'choices', 'fabric_got', 'sizes_saved']
 const seller = (note = ''): Answer => ({ action: 'seller', reply: '', note })
 const best = (r: ReturnType<typeof classify>) => r.chance / (r.chance + r.seller)
 
-export function answer({ unanswered, facts }: Pick<Context, 'unanswered' | 'facts'>, model: Trained, limits = LIMITS): Answer {
-  unanswered = hidePrivate(unanswered)
+type Asked = Pick<Context, 'unanswered' | 'facts'> & Partial<Pick<Context, 'history' | 'lastSeq' | 'listings'>>
+
+/** One way of saying it that this chat has not seen yet. */
+function word(topic: string, language: Language, { facts, history = [], lastSeq = 1 }: Asked, given?: string[], said: string[] = []): string {
+  const own = (l: string) => l.replace(/\{\{(\w+)\}\}/g, (blank, name) => facts[`${name}_${language}`] ? `{{${name}_${language}}}` : blank)
+  const fill = (l: string) => hidePrivate(l.replace(/\{\{(\w+)\}\}/g, (_, name) => facts[name] ?? ''))
+  const sets = given ? [given.map(own)] : (REPLIES[topic] ?? saved(topic)).map(set => set[language].map(own))
+  const lines = sets.find(set => [...set[0]!.matchAll(/\{\{(\w+)\}\}/g)].every(m => facts[m[1]!])) ?? sets.at(-1)!
+  const from = given || REPLIES[topic] ? Math.max(0, lastSeq - 1) : 0, turned = lines.map((_, i) => lines[(from + i) % lines.length]!)
+  const start = (l: string) => l.split(' ', 2).join(' '), fresh = turned.filter(l => !history.some(m => m.sender === 'seller' && m.text.includes(fill(l))))
+  return fresh.find(l => !said.some(s => start(s) === start(l))) ?? fresh[0] ?? turned[0]!
+}
+
+export function answer(asking: Asked, model: Trained, limits = LIMITS): Answer {
+  const { facts, history = [] } = asking, unanswered = hidePrivate(asking.unanswered)
   if (/^[\s\u{1F44D}\u{1F64F}\u{1F44C}\u{2764}\u{FE0F}\u{1F60A}\u{1F60D}\u{1F642}]+$/u.test(unanswered)) return { action: 'nothing', reply: '', note: '' }
+  if (/[{}]/.test(unanswered)) return seller('s_trick')           // our blanks look like this. A buyer has no reason to type them
   // A buyer may ask two things at once, so every sentence is read alone.
   const parts = unanswered.split(/[\n?!.,।]+|\b(?:and|also|aur|mariyu)\b/iu).map(p => p.trim()).filter(p => fold(p))
   if (!parts.length) return seller()
-  const whole = classify(unanswered, model), read = parts.map(p => classify(p, model))
-  if (whole.seller > limits.whole || read.some((r, i) => r.seller > (!fold(parts[i]!).includes(' ') ? 0.6 : SMALL_TALK.includes(r.topic) ? limits.chat : parts.length > 1 ? limits.extra : limits.seller))) return seller()
-  if (read.some((r, i) => ABOUT_ORDER.includes(r.topic) && OTHERS.test(parts[i]!.replace(/\b(?:akka|amma)$/i, '')))) return seller()
+  const whole = classify(unanswered, model), read = parts.map(p => classify(p, model)), { language } = whole
+  // The seller sees what kind of message it is, such as s_complaint.
+  const kind = [whole, ...read].filter(r => r.topic.startsWith('s_')).sort((a, b) => b.chance - a.chance)[0]?.topic ?? ''
+  if (whole.seller > limits.whole || read.some((r, i) => r.seller > (!fold(parts[i]!).includes(' ') ? 0.6 : SMALL_TALK.includes(r.topic) ? limits.chat : parts.length > 1 ? limits.extra : limits.seller))) return seller(kind)
+  if (NAMED.test(unanswered) || read.some((r, i) => ABOUT_ORDER.includes(r.topic) && OTHERS.test(parts[i]!.replace(/\b(?:akka|amma)$/i, '')))) return seller('s_private')
   const sure = [...new Set((parts.length === 1 ? [whole] : [...read, whole]).filter(r => !r.topic.startsWith('s_') && best(r) >= limits.sure && r.chance > limits.least).map(r => r.topic))]
   // An extra sentence nobody understood may be a complaint, so the seller must read it.
-  if (parts.length > 1 && read.some((r, i) => fold(parts[i]!).includes(' ') && (SMALL_TALK.includes(r.topic) ? r.chance : best(r)) < limits.understood)) return seller()
+  if (parts.length > 1 && read.some((r, i) => fold(parts[i]!).includes(' ') && (SMALL_TALK.includes(r.topic) ? r.chance : best(r)) < limits.understood)) return seller(kind)
   const asked = sure.filter(t => !SMALL_TALK.includes(t))
-  if (!asked.length) return sure.includes('thanks') ? { action: 'nothing', reply: '', note: '' } : sure.includes('hello') ? { action: 'reply', reply: REPLIES.hello![0]![whole.language], note: '' } : seller()
-  if (asked.length > 2) return seller()
-  const reply = asked.map(topic => {
-    const lines = (REPLIES[topic] ?? saved(topic)).map(l => l[whole.language].replace(/\{\{(\w+)\}\}/g, (blank, name) => facts[`${name}_${whole.language}`] ? `{{${name}_${whole.language}}}` : blank))
-    return lines.find(l => [...l.matchAll(/\{\{(\w+)\}\}/g)].every(m => facts[m[1]!])) ?? lines.at(-1)!
-  }).join(' ')
-  return { action: 'reply', reply, note: asked.join(', ') }     // a missing fact is caught by the checks and goes to the seller
+  // A greeting or thanks beside a question nobody understood is not just a greeting.
+  if (!asked.length && read.some(r => !SMALL_TALK.includes(r.topic))) return seller(kind)
+  if (!asked.length) {
+    // One "you're welcome" is kind. Answering every "ok thanks" is a machine.
+    const welcomed = history.some(m => m.sender === 'seller' && REPLIES.thanks![0]![language].some(l => m.text.includes(l.split(/,? ?\{\{/)[0]!)))
+    if (sure.includes('thanks')) return facts.buyer_name && !welcomed && /tank|danya|sukriya|tx|tq/.test(fold(unanswered)) ? { action: 'reply', reply: word('thanks', language, asking), note: 'thanks' } : { action: 'nothing', reply: '', note: '' }
+    return sure.includes('hello') ? { action: 'reply', reply: word('hello', language, asking), note: 'hello' } : seller(kind)
+  }
+  if (asked.length > 2) return seller(kind)
+  const greeted = read.some(r => r.topic === 'hello') && facts.buyer_name && !history.some(m => m.sender === 'seller' && m.text.includes(facts.buyer_name!))
+  const extra: Record<string, string> = {}, earlier = [...history].reverse().map(m => m.text).concat(facts.item ?? facts.asked_item ?? [])
+  const said: string[] = []
+  for (let [n, topic] of asked.entries()) {
+    // No order and no quote yet, so "the price" is the listed price of what they asked about.
+    if (topic === 'price' && !facts.order_total && !facts.quote_total) topic = 'newprice'
+    const about = parts[read.findIndex(r => r.topic === asked[n])] ?? unanswered
+    const found = fromListings(topic, language, about, earlier, asking.listings ?? [], Boolean(facts[`answer_${topic}`]))
+    if (!found) { said.push(word(topic, language, asking, undefined, said)); continue }
+    // Two questions may be about two items, so each answer has its own names.
+    const mine = (name: string) => n ? `${name}_two` : name
+    const reply = found.reply.map(l => l.replace(/\{\{(\w+)\}\}/g, (_, name) => `{{${mine(name)}}}`))
+    for (const [name, value] of Object.entries(found.facts)) extra[mine(name)] = value
+    said.push(word(topic, language, { ...asking, facts: { ...facts, ...extra } }, reply, said))
+  }
+  // A missing fact is caught by the checks and goes to the seller.
+  return { action: 'reply', reply: (greeted ? GREET[language] : '') + said.join(' '), note: asked.join(', '), facts: extra }
 }
 
 const FILE = new URL('./topics.json', import.meta.url)
