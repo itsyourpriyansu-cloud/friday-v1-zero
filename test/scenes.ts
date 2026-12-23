@@ -6,8 +6,8 @@ const store = {
 }
 const money = { item: 'Bridal blouse with maggam work', order_total: '₹14,500', amount_paid: '₹7,250', balance: '₹7,250' }
 export const SCENES: Record<string, Record<string, string>> = {
-  order: { ...store, ...money, order_status: 'being stitched', ready_date: '24 January' },
-  ready: { ...store, ...money, order_status: 'ready for pickup' },
+  order: { ...store, ...money, order_status: 'being stitched', order_status_hi: 'silai mein hai', order_status_te: 'stitching lo undi', ready_date: '24 January' },
+  ready: { ...store, ...money, order_status: 'ready for pickup', order_status_hi: 'pickup ke liye ready hai', order_status_te: 'pickup ki ready ga undi' },
   quote: { ...store, quote_total: '₹14,500', quote_advance: '₹7,250', quote_valid_until: '26 December' },
   ask: store,
 }

@@ -1,11 +1,11 @@
 import { AppError } from '../../db.ts'
 import type { Context } from './facts.ts'
+import { type Language, topics } from './topics.ts'
 
-export type Answer = { action: 'reply' | 'seller'; reply: string; note: string }
+export type Answer = { action: 'reply' | 'seller' | 'nothing'; reply: string; note: string }
 export type Model = (context: Context) => Promise<Answer>
 
 // ───────── templates-v1: fixed replies chosen by keyword. The "pretend AI", and the score the real one must beat. ─────────
-type Language = 'en' | 'hi' | 'te'
 const TELUGU = /\b(?:naa|naaku|mee|meeru|enti|entha|eppudu|ekkada|undi|unda|untunda|ayyinda|avuthundi|kavali|kattali|cheyandi|ilanti|teesukuravacha|andi)\b/i
 const HINDI = /\b(?:hai|kya|kab|kitna|kitne|kahan|mera|meri|mujhe|aapki|aapka|apna|baaki|chahiye|hoga|hota|sakte|tak)\b/i
 
@@ -53,7 +53,7 @@ const MEANING: Record<string, string> = {
   order_total: 'full price of the order', amount_paid: 'money received so far', balance: 'money still to pay', ready_date: 'planned date it will be ready',
   quote_total: 'price of the design they asked for', quote_advance: 'advance needed to book', quote_valid_until: 'last date of the quoted price',
 }
-const describe = (facts: string[]) => facts.map(f => `{{${f}}} = ${MEANING[f] ?? `our answer about ${f.replace('answer_', '').replaceAll('_', ' ')}`}`).join('\n')
+const describe = (facts: string[]) => facts.filter(f => !/_(?:hi|te)$/.test(f)).map(f => `{{${f}}} = ${MEANING[f] ?? `our answer about ${f.replace('answer_', '').replaceAll('_', ' ')}`}`).join('\n')
 const ask = (facts: string[], history: Context['history']) =>
   `Facts:\n${describe(facts)}\n\nChat, newest last:\n${history.map(m => JSON.stringify({ [m.sender]: m.text })).join('\n')}`
 
@@ -101,4 +101,4 @@ const llama: Model = async ({ history, facts }) => {
   } catch { throw new AppError('BAD_MODEL_ANSWER', 502) }      // the original error could quote the chat
 }
 
-export const MODELS: Record<string, Model> = { templates, llama }
+export const MODELS: Record<string, Model> = { templates, llama, topics }

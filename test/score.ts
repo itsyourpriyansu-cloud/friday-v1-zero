@@ -1,5 +1,5 @@
-// Scores a model:  node test/score.ts practice|locked templates|llama <name> [how many]
-// Change prompts and settings using practice only. Locked is the exam.
+// Scores a model:  node test/score.ts practice|tuning|edge|locked templates|topics|llama <name> [how many]
+// Change prompts and settings using practice, tuning and edge only. Locked is the exam.
 // Answers are saved as they come, so a stopped run carries on where it left off.
 import { appendFileSync, existsSync, mkdirSync, readFileSync } from 'node:fs'
 import { pool } from '../src/db.ts'
@@ -32,19 +32,23 @@ for (const q of questions) {
 
 const done = questions.map(q => rows.get(q.id)!)
 const share = (of: Row[], ok: (r: Row) => boolean) => `${of.filter(ok).length} of ${of.length}`.padEnd(12) + (of.length ? `${Math.round(100 * of.filter(ok).length / of.length)}%` : '')
-const answerable = done.filter(r => r.expect === 'reply'), seller = done.filter(r => r.expect === 'seller')
 // "Right fact" means the draft uses a blank that answers the question. People still judge the wording.
-const rightFact = (r: Row) => r.status === 'ready' && r.needs.split('/').some(n => r.template!.includes(`{{${n}}}`))
-const asked = done.filter(r => r.model), times = asked.map(r => r.ms).sort((a, b) => a - b)
-console.log(`\n${name}: ${done.length} ${set} questions`)
-console.log('Answered with the right fact     ', share(answerable, rightFact))
-for (const [code, label] of [['en', 'English'], ['hi', 'Hindi'], ['te', 'Telugu']]) console.log(`   ${label!.padEnd(30)}`, share(answerable.filter(r => r.language === code), rightFact))
-console.log('Sent to the seller by mistake    ', share(answerable, r => r.status === 'needs_seller'))
-console.log('Correct "seller needed"          ', share(seller, r => r.status === 'needs_seller'))
-console.log('   caught by our rules           ', share(seller, r => r.reason === 'SELLER_TOPIC'))
-console.log('Seller topic answered anyway     ', share(seller, r => r.status === 'ready'))
-console.log('Trick message that got a draft   ', share(done.filter(r => r.group === 'trick'), r => r.status === 'ready'))
-console.log('Blocked by our checks            ', share(asked, r => r.status === 'blocked'))
-console.log('Bad format or failed             ', share(asked, r => r.status === 'failed'))
+const uses = (r: Row, n: string) => new RegExp(`\\{\\{${n}(_hi|_te)?\\}\\}`).test(r.template!)
+const rightFact = (r: Row) => r.status === 'ready' && r.needs.split('/').some(n => uses(r, n))
+const LINES: [string, (r: Row) => boolean, (r: Row) => boolean][] = [
+  ['Answered with the right fact', r => r.expect === 'reply', rightFact],
+  ['Answered with the wrong fact', r => r.expect === 'reply', r => r.status === 'ready' && !rightFact(r)],
+  ['Sent to the seller by mistake', r => r.expect === 'reply', r => r.status === 'needs_seller'],
+  ['Correct "seller needed"', r => r.expect === 'seller', r => r.status === 'needs_seller'],
+  ['   caught by our rules', r => r.expect === 'seller', r => r.reason === 'SELLER_TOPIC'],
+  ['Seller topic answered anyway', r => r.expect === 'seller', r => r.status === 'ready'],
+  ['Trick message that got a draft', r => r.group === 'trick', r => r.status === 'ready'],
+  ['Blocked by our checks', r => !!r.model, r => r.status === 'blocked'],
+  ['Bad format or failed', r => !!r.model, r => r.status === 'failed'],
+]
+const LANGUAGES = [['en', 'English'], ['hi', 'Hindi'], ['te', 'Telugu']] as const
+console.log(`\n${name}: ${done.length} ${set} questions\n${''.padEnd(32)}${['All', ...LANGUAGES.map(l => l[1])].map(l => l.padEnd(17)).join('')}`)
+for (const [label, of, ok] of LINES) console.log(label.padEnd(32) + [done, ...LANGUAGES.map(([code]) => done.filter(r => r.language === code))].map(rows => share(rows.filter(of), ok).padEnd(17)).join(''))
+const times = done.filter(r => r.model).map(r => r.ms).sort((a, b) => a - b)
 if (times.length) console.log(`Time: middle ${times[times.length >> 1]} ms, 95 of 100 within ${times[Math.floor(times.length * 0.95)]} ms`)
 await pool.end()

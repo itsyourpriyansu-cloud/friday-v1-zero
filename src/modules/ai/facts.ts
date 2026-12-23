@@ -19,6 +19,16 @@ const STAGE: Record<string, string> = {
   ready: 'ready for pickup', handed_over: 'handed over', completed: 'completed', expired: 'expired without payment', cancelled: 'cancelled',
 }
 
+// The same stages for replies in Hindi and Telugu. Wording still needs a native speaker's check.
+const STAGE_HI: Record<string, string> = {
+  pending_payment: 'advance payment ka wait kar raha hai', confirmed: 'book ho chuka hai, cutting abhi shuru nahi hui', in_progress: 'silai mein hai',
+  ready: 'pickup ke liye ready hai', handed_over: 'aapko de diya gaya hai', completed: 'poora ho chuka hai', expired: 'payment na hone se band ho gaya hai', cancelled: 'cancel ho chuka hai',
+}
+const STAGE_TE: Record<string, string> = {
+  pending_payment: 'advance payment kosam wait chestondi', confirmed: 'book ayyindi, cutting inka start avvaledu', in_progress: 'stitching lo undi',
+  ready: 'pickup ki ready ga undi', handed_over: 'meeku ichchesam', completed: 'poorthi ayyindi', expired: 'payment raananduku close ayyindi', cancelled: 'cancel ayyindi',
+}
+
 /** Everything the AI may use. It is told only the names of the facts. Our code puts the values in afterwards. */
 export async function readContext(db: PoolClient, chatId: string): Promise<Context | undefined> {
   const chat = (await db.query(`select c.last_seq, c.facts_rev + s.facts_rev facts_rev, s.name store, s.area_label, s.city, o.state, o.due_at, o.total_paise, o.paid_paise, o.cash_paise,
@@ -32,6 +42,8 @@ export async function readContext(db: PoolClient, chatId: string): Promise<Conte
   if (chat.state) {
     const balance = chat.total_paise - chat.paid_paise - chat.cash_paise
     facts.order_status = STAGE[chat.state]!
+    facts.order_status_hi = STAGE_HI[chat.state]!
+    facts.order_status_te = STAGE_TE[chat.state]!
     facts.item = chat.items
     facts.order_total = rupees(chat.total_paise)
     if (!['expired', 'cancelled'].includes(chat.state)) {

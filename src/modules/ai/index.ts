@@ -88,11 +88,12 @@ export async function think(context: Context, model?: { id: string; kind: string
   try {
     const answer = await MODELS[model.kind]!(context)
     if (answer.action === 'seller') return { status: 'needs_seller', model: model.id, note: answer.note, reason: 'MODEL_UNSURE' }
+    if (answer.action === 'nothing') return { status: 'no_reply', model: model.id, reason: 'NOTHING_TO_ANSWER' }
     const checked = checkAndFill(answer.reply, context.facts)
     return checked.ok
       ? { status: 'ready', model: model.id, template: answer.reply, body: checked.body, note: answer.note }
       // Reaching for a fact we do not have means the seller knows something the system does not.
-      : { status: checked.reason === 'UNKNOWN_FACT' ? 'needs_seller' : 'blocked', model: model.id, reason: checked.reason }
+      : { status: checked.reason === 'UNKNOWN_FACT' ? 'needs_seller' : 'blocked', model: model.id, note: answer.note, reason: checked.reason }
   } catch (err) {
     if (!(err instanceof AppError)) throw err
     return { status: 'failed', model: model.id, reason: err.message }

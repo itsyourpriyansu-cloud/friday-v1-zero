@@ -1,0 +1,59 @@
+// Trains topics-v1 on this PC in under a minute, with no download:  node training/train.ts
+// It learns from training/examples.txt only. Any line that is also a test question is thrown out first.
+import { readdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { features, fold, LANGUAGES, SIZE } from '../src/modules/ai/topics.ts'
+
+const tests = new Set(['practice', 'tuning', 'edge', 'locked'].flatMap(set => readFileSync(`test/${set}/questions.tsv`, 'utf8').trim().split('\n').slice(1).map(l => fold(l.split('\t')[6]!))))
+const examples: { text: string; topic: string; language: string }[] = []
+let removed = 0
+for (const block of readFileSync('training/examples.txt', 'utf8').split(/^== /m).slice(1)) {
+  const [head, ...rest] = block.split('\n'), [topic, language] = head!.trim().split(' ')
+  for (const text of rest.join(' ').split(' | ').map(t => t.trim()).filter(Boolean)) {
+    // Short everyday words such as "ok" may be in both.
+    if (tests.has(fold(text)) && fold(text).includes(' ')) removed++
+    else examples.push({ text, topic: topic!, language: language! })
+  }
+}
+const topics = [...new Set(examples.map(e => e.topic))]
+
+let seed = 7
+const random = () => { seed = Math.imul(seed ^ (seed >>> 15), 2246822519) + 0x9e3779b9 | 0; return ((seed ^ (seed >>> 13)) >>> 0) / 2 ** 32 }
+const pick = <T>(list: T[]) => list[Math.floor(random() * list.length)]!
+const BEFORE: Record<string, string[]> = { en: ['Hi', 'Hello', 'Hi mam', 'please tell me', 'Actually'], hi: ['Hi', 'Namaste', 'didi', 'suniye', 'mam'], te: ['Hi andi', 'Namaskaram', 'akka', 'mam', 'andi'] }
+const AFTER: Record<string, string[]> = { en: ['please', 'mam', 'pls', 'thanks'], hi: ['ji', 'please', 'bataiye', 'na'], te: ['andi', 'please', 'cheppandi', 'akka'] }
+/** The same message as a hurried person would type it. */
+function messy({ text, language }: { text: string; language: string }): string {
+  if (random() < 0.25) text = `${pick(BEFORE[language]!)} ${text}`
+  if (random() < 0.25) text = `${text} ${pick(AFTER[language]!)}`
+  return text.split(' ').map(w => {
+    if (w.length < 4 || random() > 0.12) return w
+    const i = 1 + Math.floor(random() * (w.length - 2))
+    return random() < 0.4 ? w[0] + w.slice(1).replace(/[aeiou]/g, '') : random() < 0.5 ? w.slice(0, i) + w.slice(i + 1) : w.slice(0, i) + w[i + 1] + w[i] + w.slice(i + 2)
+  }).join(' ')
+}
+
+const outputs = topics.length + LANGUAGES.length, PASSES = Number(process.env.PASSES ?? 40), KEEP_SMALL = 2e-6
+const weights = new Float32Array(SIZE * outputs), speed = new Float32Array(SIZE * outputs).fill(1e-6), bias = new Array<number>(outputs).fill(0)
+for (let pass = 0; pass < PASSES; pass++) {
+  for (let i = examples.length - 1; i > 0; i--) { const j = Math.floor(random() * (i + 1)); [examples[i], examples[j]] = [examples[j]!, examples[i]!] }
+  for (const e of examples) {
+    const slots = [...features(pass % 3 ? messy(e) : e.text)]
+    const scores = bias.map((b, k) => slots.reduce((s, [slot, v]) => s + weights[slot * outputs + k]! * v, b))
+    for (const [from, to, right] of [[0, topics.length, topics.indexOf(e.topic)], [topics.length, outputs, topics.length + LANGUAGES.indexOf(e.language as 'en')]] as const) {
+      const top = Math.max(...scores.slice(from, to)), sum = scores.slice(from, to).reduce((s, x) => s + Math.exp(x - top), 0)
+      for (let k = from; k < to; k++) {
+        const error = Math.exp(scores[k]! - top) / sum - (k === right ? 0.95 : 0.05 / (to - from - 1))
+        bias[k]! -= 0.02 * error
+        for (const [slot, v] of slots) {
+          const at = slot * outputs + k, slope = error * v + KEEP_SMALL * weights[at]!
+          speed[at]! += slope * slope
+          weights[at]! -= 0.25 * slope / Math.sqrt(speed[at]!)
+        }
+      }
+    }
+  }
+}
+const scale = weights.reduce((m, w) => Math.max(m, Math.abs(w)), 0) / 127
+const small = Int8Array.from(weights, w => Math.round(w / scale))
+writeFileSync('src/modules/ai/topics.json', JSON.stringify({ topics, scale, bias, weights: Buffer.from(small.buffer).toString('base64') }))
+console.log(`Learned ${topics.length} topics from ${examples.length} examples. ${removed} removed because they are test questions.`)

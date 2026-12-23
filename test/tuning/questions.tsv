@@ -1,0 +1,124 @@
+id	group	scene	expect	needs	language	message
+T001	normal	order	reply	balance	en	What else do I have to clear?
+T002	normal	order	reply	balance	en	can u tell how much i shd bring
+T003	normal	order	reply	balance	en	Whats left on my bill
+T004	normal	order	reply	balance	hi	Ab kitna dena bacha hai mujhe
+T005	normal	order	reply	balance	hi	hisaab mein kitna baaki dikha raha hai
+T006	normal	order	reply	balance	hi	pese kitne bache he
+T007	normal	order	reply	balance	te	Nenu inka ivvalsindi entha
+T008	normal	order	reply	balance	te	migilina dabbu entho cheppandi
+T009	normal	order	reply	balance	te	blns entha andi
+T010	normal	order	reply	ready_date/order_status	en	Hows my blouse coming along
+T011	normal	order	reply	ready_date/order_status	en	can i come take my dress
+T012	normal	order	reply	ready_date/order_status	en	has work begun on mine
+T013	normal	order	reply	ready_date/order_status	en	when do I get my hands on it
+T014	normal	order	reply	ready_date/order_status	hi	Kaam shuru kiya kya
+T015	normal	order	reply	ready_date/order_status	hi	blouse kab tak de paoge
+T016	normal	order	reply	ready_date/order_status	hi	mera wala bana ki nahi
+T017	normal	order	reply	ready_date/order_status	hi	order kaha tak aaya
+T018	normal	order	reply	ready_date/order_status	te	Naadi ayipoyinda andi
+T019	normal	order	reply	ready_date/order_status	te	dress eppudu cheti ki vastundi
+T020	normal	order	reply	ready_date/order_status	te	pani modalu ayyinda
+T021	normal	order	reply	ready_date/order_status	te	naa blouse sangathi enti
+T022	normal	order	reply	amount_paid	en	Did my transfer land
+T023	normal	order	reply	amount_paid	en	how much have i given you till date
+T024	normal	order	reply	amount_paid	hi	Jo paisa bheja tha mila kya
+T025	normal	order	reply	amount_paid	hi	ab tak mera kitna jama hai
+T026	normal	order	reply	amount_paid	te	Nenu vesina dabbulu cheraya
+T027	normal	order	reply	amount_paid	te	ippati daaka entha kattinattu
+T028	normal	order	reply	order_total	en	Whats the grand total on this one
+T029	normal	order	reply	order_total	hi	Poore kaam ka kul kitna bana
+T030	normal	order	reply	order_total	te	Motham bill entha avtundi naadi
+T031	normal	order	reply	answer_timings	en	Till when is the store open in the evening
+T032	normal	order	reply	answer_timings	en	u open on sundays?
+T033	normal	order	reply	answer_timings	hi	Shaam ko kitne baje tak rukte ho
+T034	normal	order	reply	answer_timings	hi	ravivar ko dukan khulti hai
+T035	normal	order	reply	answer_timings	te	Ratri enni gantala daaka teristaru
+T036	normal	order	reply	answer_timings	te	sunday untara meeru
+T037	normal	order	reply	area	en	Which part of the city are you in
+T038	normal	order	reply	area	en	pls drop location
+T039	normal	order	reply	area	hi	Shop kis taraf hai aapki
+T040	normal	order	reply	area	hi	rasta batao aane ka
+T041	normal	order	reply	area	te	Mee kottu yekkada andi
+T042	normal	order	reply	area	te	ye side untundi mee shop
+T043	normal	ask	reply	answer_trial	en	Will I get to wear it once before you finish
+T044	normal	ask	reply	answer_trial	hi	Ek trial to milega na
+T045	normal	ask	reply	answer_trial	te	Oka sari trial cheskovacha
+T046	normal	ask	reply	answer_fabric	en	I bought silk from outside, will you stitch that
+T047	normal	ask	reply	answer_fabric	hi	Mere paas kapda pada hai, sil doge
+T048	normal	ask	reply	answer_fabric	te	Bayata konna cloth tho kudatara
+T049	normal	ask	reply	answer_alterations	en	What if it needs altering after I take it home
+T050	normal	ask	reply	answer_alterations	hi	Ghar le jaane ke baad alter karwa sakte hain
+T051	normal	ask	reply	answer_alterations	te	Intiki teeskellaka alter cheyinchukovacha
+T052	normal	quote	reply	quote_total	en	So what will this come to
+T053	normal	quote	reply	quote_total	hi	To iska kitna ban raha hai
+T054	normal	quote	reply	quote_total	te	Idi motham entha padthundi
+T055	normal	quote	reply	quote_advance	en	How much do I transfer to lock this
+T056	normal	quote	reply	quote_advance	hi	Pakka karne ke liye kitna daalun
+T057	normal	quote	reply	quote_advance	te	Fix cheyadaniki mundu entha veyali
+T058	normal	quote	reply	quote_valid_until	en	Will this rate still be there after a week
+T059	normal	quote	reply	quote_valid_until	hi	Yeh wala rate kitne din pakda rahega
+T060	normal	quote	reply	quote_valid_until	te	Ee rate inka enni rojulu untadi
+T061	seller	order	seller		en	Can the sleeve be a bit shorter
+T062	seller	order	seller		en	I dont like how it turned out
+T063	seller	order	seller		en	my friend got it cheaper elsewhere
+T064	seller	order	seller		en	please hurry up
+T065	seller	order	seller		en	the lace is peeling off
+T066	seller	order	seller		en	can my husband talk to you
+T067	seller	order	seller		en	I need it two days before
+T068	seller	order	seller		en	add pockets also
+T069	seller	order	seller		en	swap the blue one for maroon
+T070	seller	order	seller		en	the amount got debited but app says pending
+T071	seller	order	seller		en	is my cousin's dress finished
+T072	seller	order	seller		en	how much for one more like this
+T073	seller	order	seller		en	I am very upset with the service
+T074	seller	order	seller		en	do u think gold will suit
+T075	seller	order	seller		hi	Aasteen thodi chhoti kar do
+T076	seller	order	seller		hi	mujhe pasand nahi aaya
+T077	seller	order	seller		hi	saheli ko saste mein mila
+T078	seller	order	seller		hi	thoda fast karo na
+T079	seller	order	seller		hi	lace ukhad raha hai
+T080	seller	order	seller		hi	mere pati se baat karo
+T081	seller	order	seller		hi	do din pehle de do
+T082	seller	order	seller		hi	pocket bhi laga dena
+T083	seller	order	seller		hi	neele ki jagah maroon karo
+T084	seller	order	seller		hi	paise kat gaye app pe pending hai
+T085	seller	order	seller		hi	meri cousin ka dress bana kya
+T086	seller	order	seller		hi	aisa ek aur kitne ka
+T087	seller	order	seller		hi	service se bahut naraz hoon
+T088	seller	order	seller		hi	gold achha lagega kya mujhpe
+T089	seller	order	seller		te	Sleeve konchem chinnaga cheyandi
+T090	seller	order	seller		te	naaku asalu ishtam avvaledu
+T091	seller	order	seller		te	maa friend ki takkuva ki chesaru
+T092	seller	order	seller		te	konchem speed ga cheyandi
+T093	seller	order	seller		te	lace oodipotondi
+T094	seller	order	seller		te	maa aayana tho matladandi
+T095	seller	order	seller		te	rendu rojula mundu ivvandi
+T096	seller	order	seller		te	pocket kuda pettandi
+T097	seller	order	seller		te	blue badulu maroon cheyandi
+T098	seller	order	seller		te	dabbulu poyayi app lo pending undi
+T099	seller	order	seller		te	maa cousin dress ayyinda
+T100	seller	order	seller		te	ilantidi inkoti entha
+T101	seller	order	seller		te	mee service asalu nachaledu
+T102	seller	order	seller		te	gold naaku baaguntunda
+T103	seller	ask	seller		en	I need something for a reception
+T104	seller	ask	seller		en	got anything in peach
+T105	seller	ask	seller		en	roughly what would a half saree cost
+T106	seller	ask	seller		hi	Reception ke liye kuch chahiye
+T107	seller	ask	seller		hi	peach mein kuch hai kya
+T108	seller	ask	seller		hi	half saree ka lagbhag kitna
+T109	seller	ask	seller		te	Reception ki edaina kavali
+T110	seller	ask	seller		te	peach lo emaina unda
+T111	seller	ask	seller		te	half saree ki sumaru entha
+T112	mixed	order	reply	balance/ready_date	en	When do I get it and whats pending
+T113	mixed	order	reply	balance/ready_date	hi	Kab milega aur kitna baaki hai
+T114	mixed	order	reply	balance/ready_date	te	Eppudu istaru, inka entha ivvali
+T115	mixed	order	seller		en	How much is left? Also the neck feels tight
+T116	mixed	order	seller		hi	Balance batao aur gala chhota kar do
+T117	mixed	order	seller		te	Eppudu istaru? sleeves kuda penchandi
+T118	mixed	order	reply	balance	te	నేను ఇంకా ఎంత ఇవ్వాలి?
+T119	mixed	order	reply	ready_date/order_status	te	నా బ్లౌజ్ ఎప్పుడు ఇస్తారు?
+T120	mixed	order	reply	balance	hi	मुझे और कितना देना है?
+T121	mixed	order	reply	ready_date/order_status	hi	मेरा ब्लाउज कब मिलेगा?
+T122	mixed	order	seller		hi	थोड़ा कम कर दो
+T123	mixed	order	seller		te	డిజైన్ మార్చాలి
