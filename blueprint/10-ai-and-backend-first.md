@@ -2,7 +2,7 @@
 
 **Your decision:** build and test the AI, the database and live chat on your PC before any screens. Screens start only after the test report passes.
 
-**Status: stages A and B are built and tested.** Results and a plain guide are in [11](11-how-the-code-works.md). Stage C is next and starts with a 1.3 GB download, which needs your yes.
+**Status: stages A, B and C are built and tested.** The untrained AI scored 42 to 48% on the locked exam. Fixed replies scored 43%. So fixed replies stay on, and stage D (training) is next, after you try it. Scores and limits: [12](12-ai-limits-and-edge-cases.md). Progress: [00](00-progress.md).
 
 ## 1. What we learned from Chatwoot
 

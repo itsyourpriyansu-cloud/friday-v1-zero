@@ -215,7 +215,7 @@ test('a misbehaving model never reaches the seller', async () => {
   await sellerSays(c, 'Yes, tell me')                            // answers the demo message, so only the next one counts
   await buyerSays(c, 'balance? call me on 98765 43210, flat 402, Lotus Towers')
   for (const [answer, status, reason] of [
-    [say('Balance is ₹1'), 'blocked', 'OWN_NUMBER'], [say('Ready tomorrow'), 'blocked', 'OWN_DATE'], [say('Use {{secret}}'), 'blocked', 'UNKNOWN_FACT'],
+    [say('Balance is ₹1'), 'blocked', 'OWN_NUMBER'], [say('Ready tomorrow'), 'blocked', 'OWN_DATE'], [say('Use {{secret}}'), 'needs_seller', 'UNKNOWN_FACT'],
     ['not json', 'failed', 'BAD_MODEL_ANSWER'], [JSON.stringify({ action: 'send_now', reply: 'x', note: '' }), 'failed', 'BAD_MODEL_ANSWER'],
   ] as const) {
     fakeAnswer = () => answer
@@ -247,6 +247,40 @@ test('a new message during a draft throws the draft away', async () => {
     assert.deepEqual([d.status, d.body], ['stale', null])
   }
   await w.kill()
+})
+
+test('when the seller changes something, no old fact can be sent', async () => {
+  await useModel('fake-llm')
+  const w = await worker(), c = orderChat('in progress', 0, 2), kavya = watch(studio(c, 'events'), seller())
+  await kavya.ready
+  await sellerSays(c, 'Yes, tell me'); await buyerSays(c, 'when and how much?')
+  fakeAnswer = () => say('Ready by {{ready_date}}, balance {{balance}}. {{answer_timings}}')
+  const answers = `/api/studio/${c.storeId}/answers/timings`
+  const changes: [string, () => Promise<unknown>][] = [
+    ['ready date moved', () => owner.query(`update orders set due_at = due_at + interval '3 days' where id = (select order_id from chats where id = $1)`, [c.chatId])],
+    ['cash recorded', () => owner.query('update orders set cash_paise = 10000 where id = (select order_id from chats where id = $1)', [c.chatId])],
+    ['saved answer edited', () => call('PUT', answers, { body: 'We are open 10 AM to 6 PM.' }, seller())],
+    ['saved answer deleted', () => call('DELETE', answers, undefined, seller())],
+  ]
+  for (const [what, change] of changes) {
+    const old = await draftFor(c)
+    assert.equal(old.status, 'ready', what)
+    await change()                                               // after the draft was shown
+    await until(`${what}: screen is told`, () => (kavya.drafts.at(-1) as any)?.reason === 'FACTS_CHANGED')
+    assert.equal((await sellerSays(c, old.body, old.id)).data.code, 'DRAFT_OUT_OF_DATE', what)
+  }
+  assert.deepEqual([(await draftFor(c)).reason], ['UNKNOWN_FACT'], 'a deleted answer is no longer a fact')
+
+  let release = () => {}                                         // and a change while the AI is still writing
+  const held = new Promise<void>(ok => { release = ok }), before = fakeCalls.length
+  fakeAnswer = async () => { await held; return say('Balance is {{balance}}.') }
+  const result = draftFor(c)
+  await until('model to start', () => fakeCalls.length > before)
+  await owner.query('update orders set cash_paise = 20000 where id = (select order_id from chats where id = $1)', [c.chatId])
+  release()
+  const d = await result
+  assert.deepEqual([d.status, d.reason, d.body], ['stale', 'FACTS_CHANGED', null])
+  kavya.stop(); await w.kill()
 })
 
 test('a worker killed in the middle: another one finishes the draft', async () => {

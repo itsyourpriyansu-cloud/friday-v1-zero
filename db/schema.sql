@@ -53,6 +53,7 @@ create table stores (
   whatsapp_number text check (whatsapp_number ~ '^\+[1-9][0-9]{7,14}$'),
   fssai_number text check (fssai_number ~ '^[0-9]{14}$'),
   theme jsonb not null default '{}',
+  facts_rev int not null default 0,                          -- goes up when a fact the AI uses changes
   approved_at timestamptz,                                   -- you checked their Instagram and phone
   approved_by uuid references users(id),
   release_group text not null default 'all' check (release_group in ('test','first','five','all')),
@@ -430,6 +431,7 @@ create table chats (
   quote_id uuid unique references quotes(id),
   order_id uuid unique references orders(id),
   last_seq int not null default 0,
+  facts_rev int not null default 0,                          -- goes up when this order or quote changes
   delete_after timestamptz,
   created_at timestamptz not null default now(),
   foreign key (store_id, customer_id) references customers(store_id, id),
@@ -472,6 +474,8 @@ create table ai_models (
 );
 create unique index one_model_in_use on ai_models (in_use) where in_use;
 insert into ai_models (id, kind, in_use) values ('templates-v1', 'templates', true);
+-- The untrained model. To use it: set in_use false on the old row, then true on this one.
+insert into ai_models (id, kind, file_sha256) values ('qwen3.5-2b-prompt-3', 'llama', 'aaf42c8b7c3cab2bf3d69c355048d4a0ee9973d48f16c731c0520ee914699223');
 
 create table ai_drafts (
   id uuid primary key default gen_random_uuid(),
@@ -481,6 +485,7 @@ create table ai_drafts (
     ('waiting','working','ready','needs_seller','no_reply','blocked','failed','stale')),
   model_id text references ai_models(id),
   for_seq int,                                               -- the newest message the AI had read
+  facts_rev int,                                             -- the chat's and store's facts_rev added together
   template text,                                             -- what the AI wrote, with {{blanks}}
   body text,                                                 -- the same, filled by our code
   note text,                                                 -- for the seller only
@@ -498,6 +503,7 @@ create table ai_drafts (
 create unique index one_open_draft on ai_drafts (chat_id) where status in ('waiting','working');
 create index ai_drafts_queue_idx on ai_drafts (created_at) where status in ('waiting','working');
 create index ai_drafts_chat_idx on ai_drafts (chat_id, created_at desc);
+create index ai_drafts_unsent_idx on ai_drafts (store_id) where status = 'ready' and outcome is null;
 
 -- ───────── notify, jobs, audit ─────────
 create table whatsapp_messages (
@@ -767,7 +773,9 @@ begin
   if p_draft is not null then
     update ai_drafts set outcome = case when body = p_body then 'sent' else 'edited' end
      where id = p_draft and chat_id = p_chat and status = 'ready' and outcome is null
-       and for_seq = c.last_seq and p_sender = 'seller';
+       and for_seq = c.last_seq and p_sender = 'seller'
+       and facts_rev = c.facts_rev + (select s.facts_rev from stores s where s.id = c.store_id)
+       and finished_at > now() - interval '30 minutes';       -- some facts go out of date by themselves
     if not found then raise exception 'DRAFT_OUT_OF_DATE'; end if;
   end if;
   update ai_drafts set status = 'stale', outcome = case when p_sender = 'seller' then 'ignored' end
@@ -779,6 +787,66 @@ begin
   perform pg_notify('chat', p_chat::text);                   -- the ID only, never the words
   return m;
 end $$;
+
+-- When the seller, a payment or a timer changes a fact, every unsent draft built on the old fact dies.
+create function order_facts_changed() returns trigger language plpgsql as $$
+begin
+  update chats set facts_rev = facts_rev + 1 where order_id = new.id;
+  return new;
+end $$;
+create trigger orders_facts after update on orders for each row
+  when ((old.state, old.total_paise, old.paid_paise, old.cash_paise, old.due_at)
+        is distinct from (new.state, new.total_paise, new.paid_paise, new.cash_paise, new.due_at))
+  execute function order_facts_changed();
+
+create function item_facts_changed() returns trigger language plpgsql as $$
+begin
+  update chats set facts_rev = facts_rev + 1 where order_id = coalesce(new.order_id, old.order_id);
+  return null;
+end $$;
+create trigger order_items_facts after insert or update or delete on order_items
+  for each row execute function item_facts_changed();
+
+create function quote_facts_changed() returns trigger language plpgsql as $$
+begin
+  update chats set facts_rev = facts_rev + 1 where quote_id = new.id;
+  return new;
+end $$;
+create trigger quotes_facts after update on quotes for each row
+  when ((old.status, old.total_paise, old.advance_paise, old.expires_at)
+        is distinct from (new.status, new.total_paise, new.advance_paise, new.expires_at))
+  execute function quote_facts_changed();
+
+create function answer_facts_changed() returns trigger language plpgsql as $$
+begin
+  update stores set facts_rev = facts_rev + 1 where id = coalesce(new.store_id, old.store_id);
+  return null;
+end $$;
+create trigger store_answers_facts after insert or update or delete on store_answers
+  for each row execute function answer_facts_changed();
+
+create function store_facts_changed() returns trigger language plpgsql as $$
+begin
+  new.facts_rev := old.facts_rev + 1;
+  return new;
+end $$;
+create trigger stores_facts before update on stores for each row
+  when ((old.name, old.area_label, old.city) is distinct from (new.name, new.area_label, new.city))
+  execute function store_facts_changed();
+
+create function kill_old_drafts() returns trigger language plpgsql as $$
+begin
+  if tg_table_name = 'chats' then
+    update ai_drafts set status = 'stale', reason = 'FACTS_CHANGED' where chat_id = new.id and status = 'ready' and outcome is null;
+  else
+    update ai_drafts set status = 'stale', reason = 'FACTS_CHANGED' where store_id = new.id and status = 'ready' and outcome is null;
+  end if;
+  return new;
+end $$;
+create trigger chats_kill_drafts after update on chats for each row
+  when (old.facts_rev <> new.facts_rev) execute function kill_old_drafts();
+create trigger stores_kill_drafts after update on stores for each row
+  when (old.facts_rev <> new.facts_rev) execute function kill_old_drafts();
 
 create function announce_draft() returns trigger language plpgsql as $$
 begin
@@ -851,7 +919,7 @@ revoke execute on function find_store(text, text), pickup_address_for_buyer(text
 -- ═════════ Store isolation: a request can touch only the store set in app.store_id ═════════
 grant usage on schema public to app_user;
 grant select, insert, update on all tables in schema public to app_user;
-grant delete on offerings, offering_variants, drops, store_members to app_user;
+grant delete on offerings, offering_variants, drops, store_members, store_answers to app_user;
 grant usage on all sequences in schema public to app_user;
 grant execute on all functions in schema public to app_user;
 revoke select on store_private_locations from app_user;

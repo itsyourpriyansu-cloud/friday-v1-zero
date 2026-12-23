@@ -1,5 +1,7 @@
 # 08. Your own AI model
 
+Real scores, problems and edge cases are kept separately in [12](12-ai-limits-and-edge-cases.md).
+
 **Your decision:** no outside AI API. Your own model writes draft replies, and the seller checks and sends them.
 
 **What you gain:** chats stay on your AWS setup in Mumbai, no AI company can change the price or switch it off, and you own your training examples.

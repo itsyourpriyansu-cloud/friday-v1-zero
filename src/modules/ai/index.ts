@@ -3,7 +3,7 @@ import { AppError, log, pool, withStore } from '../../db.ts'
 import type { Access } from '../chat/index.ts'
 import { isUuid } from '../chat/index.ts'
 import { checkAndFill, sellerOnly } from './checks.ts'
-import { readContext } from './facts.ts'
+import { type Context, readContext } from './facts.ts'
 import { MODELS } from './models.ts'
 
 const FREE_DRAFTS_A_MONTH = 20
@@ -41,12 +41,16 @@ export async function saveAnswer(storeId: string, topic: string, body: unknown) 
     on conflict (store_id, topic) do update set body = excluded.body, updated_at = now()`, [storeId, topic, body.trim()]))
 }
 
+/** Removes a saved answer. The AI then has no such fact, so that question goes to the seller. */
+export const deleteAnswer = (storeId: string, topic: string) =>
+  withStore(storeId, db => db.query('delete from store_answers where topic = $1', [topic]))
+
 /** The newest draft for the seller's screen, or nothing once it has been used or ignored. */
 export const latestDraft = async (db: PoolClient, chatId: string) => (await db.query(
   `select * from (select id, status, model_id "model", body, template, note, reason, took_ms "tookMs", outcome from ai_drafts
    where chat_id = $1 order by created_at desc limit 1) d where outcome is null`, [chatId])).rows[0] ?? null
 
-type Result = { status: string; model?: string; template?: string; body?: string; note?: string; reason?: string }
+export type Result = { status: string; model?: string; template?: string; body?: string; note?: string; reason?: string }
 
 /** Takes one waiting draft and finishes it. Returns false when nothing is waiting. */
 export async function workOnce(leaseSeconds: number): Promise<boolean> {
@@ -56,15 +60,18 @@ export async function workOnce(leaseSeconds: number): Promise<boolean> {
   const context = await withStore(job.store_id, db => readContext(db, job.chat_id))
   if (!context) return true                                    // the chat was deleted meanwhile
 
-  const result = await think(context)
+  const model = (await pool.query('select id, kind from ai_models where in_use')).rows[0]
+  const result = await think(context, model)
   const tookMs = Math.round(performance.now() - started)
   const status = await withStore(job.store_id, async db => {
-    const chat = (await db.query('select last_seq from chats where id = $1 for update', [job.chat_id])).rows[0]
-    const final: Result = chat?.last_seq === context.lastSeq ? result : { status: 'stale', model: result.model }
+    const chat = (await db.query(`select last_seq, facts_rev + (select facts_rev from stores where id = store_id) facts_rev
+      from chats where id = $1 for update`, [job.chat_id])).rows[0]
+    const reason = chat?.last_seq !== context.lastSeq ? 'NEW_MESSAGE' : chat.facts_rev !== context.factsRev ? 'FACTS_CHANGED' : undefined
+    const final: Result = reason ? { status: 'stale', model: result.model, reason } : result
     // "attempts" makes sure a slow worker cannot overwrite the one that replaced it.
     const saved = await db.query(`update ai_drafts set status = $3, model_id = $4, template = $5, body = $6, note = $7, reason = $8,
-        for_seq = $9, took_ms = $10, finished_at = now(), lease_until = null where id = $1 and attempts = $2 and status = 'working'`,
-      [job.id, job.attempts, final.status, final.model, final.template, final.body, final.note, final.reason, context.lastSeq, tookMs])
+        for_seq = $9, took_ms = $10, facts_rev = $11, finished_at = now(), lease_until = null where id = $1 and attempts = $2 and status = 'working'`,
+      [job.id, job.attempts, final.status, final.model, final.template, final.body, final.note, final.reason, context.lastSeq, tookMs, context.factsRev])
     if (saved.rowCount && final.status === 'ready') await db.query(`insert into usage_counters values ($1, ${month}, 'ai_drafts', 1)
       on conflict (store_id, period, metric) do update set used = usage_counters.used + 1`, [job.store_id])
     return saved.rowCount ? final.status : 'replaced'
@@ -73,10 +80,10 @@ export async function workOnce(leaseSeconds: number): Promise<boolean> {
   return true
 }
 
-async function think(context: NonNullable<Awaited<ReturnType<typeof readContext>>>): Promise<Result> {
+/** Rules first, then the model, then the checks. The test scorer runs this same function. */
+export async function think(context: Context, model?: { id: string; kind: string }): Promise<Result> {
   if (!context.unanswered) return { status: 'no_reply', reason: 'NOTHING_TO_ANSWER' }
   if (sellerOnly(context.unanswered)) return { status: 'needs_seller', reason: 'SELLER_TOPIC' }
-  const model = (await pool.query('select id, kind from ai_models where in_use')).rows[0]
   if (!model) return { status: 'failed', reason: 'NO_MODEL' }
   try {
     const answer = await MODELS[model.kind]!(context)
@@ -84,7 +91,8 @@ async function think(context: NonNullable<Awaited<ReturnType<typeof readContext>
     const checked = checkAndFill(answer.reply, context.facts)
     return checked.ok
       ? { status: 'ready', model: model.id, template: answer.reply, body: checked.body, note: answer.note }
-      : { status: 'blocked', model: model.id, reason: checked.reason }
+      // Reaching for a fact we do not have means the seller knows something the system does not.
+      : { status: checked.reason === 'UNKNOWN_FACT' ? 'needs_seller' : 'blocked', model: model.id, reason: checked.reason }
   } catch (err) {
     if (!(err instanceof AppError)) throw err
     return { status: 'failed', model: model.id, reason: err.message }

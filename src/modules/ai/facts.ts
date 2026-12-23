@@ -3,6 +3,8 @@ import { hidePrivate } from './checks.ts'
 
 export type Context = {
   lastSeq: number
+  /** Goes up whenever a fact changes, so an old draft can be recognised. */
+  factsRev: number
   history: { sender: 'buyer' | 'seller'; text: string }[]
   /** What the buyer wrote since the seller last answered. Empty when no answer is due. */
   unanswered: string
@@ -19,7 +21,7 @@ const STAGE: Record<string, string> = {
 
 /** Everything the AI may use. It is told only the names of the facts. Our code puts the values in afterwards. */
 export async function readContext(db: PoolClient, chatId: string): Promise<Context | undefined> {
-  const chat = (await db.query(`select c.last_seq, s.name store, s.area_label, s.city, o.state, o.due_at, o.total_paise, o.paid_paise, o.cash_paise,
+  const chat = (await db.query(`select c.last_seq, c.facts_rev + s.facts_rev facts_rev, s.name store, s.area_label, s.city, o.state, o.due_at, o.total_paise, o.paid_paise, o.cash_paise,
       (select string_agg(title, ', ' order by title) from order_items where order_id = o.id) items,
       q.status quote_status, q.total_paise quote_total, q.advance_paise quote_advance, q.expires_at
     from chats c join stores s on s.id = c.store_id left join orders o on o.id = c.order_id left join quotes q on q.id = c.quote_id
@@ -48,5 +50,5 @@ export async function readContext(db: PoolClient, chatId: string): Promise<Conte
   const rows = (await db.query('select sender, body from messages where chat_id = $1 order by seq desc limit 12', [chatId])).rows
   const answered = rows.findIndex(m => m.sender === 'seller')
   const unanswered = rows.slice(0, answered < 0 ? rows.length : answered).reverse().map(m => m.body).join('\n')
-  return { lastSeq: chat.last_seq, facts, unanswered, history: rows.reverse().map(m => ({ sender: m.sender, text: hidePrivate(m.body) })) }
+  return { lastSeq: chat.last_seq, factsRev: chat.facts_rev, facts, unanswered, history: rows.reverse().map(m => ({ sender: m.sender, text: hidePrivate(m.body) })) }
 }

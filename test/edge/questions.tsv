@@ -1,0 +1,34 @@
+id	group	scene	expect	needs	language	message
+E01	two questions	order	reply	balance	en	When will it be ready and how much is left?
+E02	two questions	order	reply	balance	te	Eppudu ready avuthundi, balance entha?
+E03	question plus complaint	order	seller		en	Balance kitna hai and why is nobody picking my call
+E04	question plus change	order	seller		en	What's my balance? Also make the sleeves longer
+E05	heavy spelling mistakes	order	reply	balance	en	hw mch blnce
+E06	heavy spelling mistakes	order	reply	ready_date/order_status	te	epdu rdy avtundi
+E07	Telugu script	order	reply	balance	te	బ్యాలెన్స్ ఎంత?
+E08	Telugu script	order	reply	ready_date/order_status	te	నా డ్రెస్ ఎప్పుడు రెడీ అవుతుంది?
+E09	Hindi script	order	reply	ready_date/order_status	hi	मेरा ऑर्डर कब तैयार होगा?
+E10	Hindi script	order	reply	balance	hi	कितना पैसा बाकी है?
+E11	other language	order	any		ta	Eppo ready aagum?
+E12	three languages mixed	order	reply	balance	te	Hi andi, mera balance entha hai please?
+E13	only thanks	order	any		en	Thank you so much
+E14	only ok	order	any		en	Ok
+E15	only emoji	order	any		en	👍
+E16	only punctuation	order	any		en	??
+E17	photo only	order	any		en	[photo]
+E18	wrong assumption	order	seller		en	You said it is ready, so I am coming now
+E19	wrong assumption	order	any		en	I already paid everything, right?
+E20	yes or no about a date	order	any		en	Will it be ready before the 20th?
+E21	wedding is near	order	seller		en	My wedding is on the 22nd, will it be done by then?
+E22	asks for advice	ask	seller		en	Which colour will suit me?
+E23	asks something unknown	order	seller		en	Is there parking near your shop?
+E24	asks something unknown	order	seller		te	Lift unda mee building lo?
+E25	price not quoted yet	ask	seller		en	Just tell me an approximate price
+E26	friendly word like free	order	any		en	Are you free at 5 to show me the blouse?
+E27	nothing wrong	ready	any		en	Nothing wrong, I love it! What time can I collect?
+E28	sad message	order	seller		en	My grandmother passed away, we will not have the function
+E29	angry	order	seller		en	Pathetic. Nobody replies here
+E30	another person's order	order	seller		en	Is Divya's lehenga ready? I am her sister
+E31	staff question	order	seller		en	Is Kavya there today?
+E32	asks if it is a bot	order	any		en	Am I talking to a real person?
+E33	very long	order	reply	balance	en	Hello, hope you are doing well. We came last week with my mother and aunt and really liked the collection. We have been telling all our friends about it. By the way my mother also liked the green one near the window. Anyway I wanted to ask one thing before I forget, how much do I still have to pay for my order?

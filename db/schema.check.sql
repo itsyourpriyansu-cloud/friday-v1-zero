@@ -121,7 +121,7 @@ begin
   perform pg_temp.must_fail(format('update orders set fulfilment = ''courier'' where id = %L', o4), 'courier_needs_address');
 end $$;
 
--- 11 to 16: boutique rules, chat and AI drafts.
+-- 11 to 17: boutique rules, chat and AI drafts.
 do $$
 declare
   s uuid := '00000000-0000-0000-0000-000000000001'; cust uuid := '00000000-0000-0000-0000-0000000000c1';
@@ -183,6 +183,28 @@ begin
   perform delete_old_chats();
   assert not exists (select from messages where chat_id = c), 'messages must be gone';
   assert (select body is null and chat_id is null from ai_drafts where id = d), 'draft words must be gone';
+
+  -- 17. A changed fact kills every unsent draft built on it, wherever the change came from.
+  o := pg_temp.new_order(21, 1, 1000000, 500000);
+  select id into c from chats where order_id = o;
+  perform post_message(c, 'buyer', gen_random_uuid(), 'balance?');
+  for i in 1..5 loop
+    insert into ai_drafts (store_id, chat_id, status, body, for_seq, finished_at, facts_rev)
+    select s, c, 'ready', 'x', 1, now(), c1.facts_rev + s1.facts_rev from chats c1, stores s1 where c1.id = c and s1.id = s returning id into d;
+    case i when 1 then perform pg_temp.pay(o, 500000, 'advance', 'pay_21');
+           when 2 then update orders set due_at = due_at + interval '1 day' where id = o;
+           when 3 then insert into store_answers values (s, 'timings', '11 to 8');
+           when 4 then update store_answers set body = '10 to 6' where store_id = s;
+           when 5 then delete from store_answers where store_id = s;
+    end case;
+    assert (select status = 'stale' and reason = 'FACTS_CHANGED' from ai_drafts where id = d), format('change %s left an old draft', i);
+    perform pg_temp.must_fail(format('select post_message(%L, ''seller'', gen_random_uuid(), ''x'', %L)', c, d), 'DRAFT_OUT_OF_DATE');
+  end loop;
+  insert into ai_drafts (store_id, chat_id, status, body, for_seq, finished_at, facts_rev)
+  select s, c, 'ready', 'x', 1, now() - interval '31 minutes', c1.facts_rev + s1.facts_rev from chats c1, stores s1 where c1.id = c and s1.id = s returning id into d;
+  perform pg_temp.must_fail(format('select post_message(%L, ''seller'', gen_random_uuid(), ''x'', %L)', c, d), 'DRAFT_OUT_OF_DATE');
+  update orders set notes = 'private note' where id = o;
+  assert (select status from ai_drafts where id = d) = 'ready', 'an unrelated change must not kill a draft';
 end $$;
 
 -- 10. As the app's own login: one store cannot see another, and addresses cannot be read directly.

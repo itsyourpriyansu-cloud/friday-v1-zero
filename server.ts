@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs'
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http'
 import type { AddressInfo } from 'node:net'
 import { AppError, listen, log, pool, withStore } from './src/db.ts'
-import { latestDraft, reportDraft, requestDraft, saveAnswer } from './src/modules/ai/index.ts'
+import { deleteAnswer, latestDraft, reportDraft, requestDraft, saveAnswer } from './src/modules/ai/index.ts'
 import { type Access, buyerAccess, inbox, messagesAfter, sellerAccess, sellerStore, send } from './src/modules/chat/index.ts'
 
 const DEMO = process.env.DEMO === '1' && process.env.NODE_ENV !== 'production'
@@ -87,6 +87,11 @@ async function route(req: IncomingMessage, res: ServerResponse) {
   if (path[0] === 'api' && path[1] === 'studio' && path[2]) {
     const session = cookie(req), storeId = path[2]
     if (is('GET', 'chats') && path.length === 4) return reply(res, 200, await inbox(await sellerStore(session, storeId)))
+    if (req.method === 'DELETE' && path[3] === 'answers' && path[4] && path.length === 5) {
+      if (req.headers['sec-fetch-site'] === 'cross-site') throw new AppError('NOT_YOUR_STORE', 403)
+      await deleteAnswer(await sellerStore(session, storeId), path[4])
+      return reply(res, 200, { ok: true })
+    }
     if (req.method === 'PUT' && path[3] === 'answers' && path[4] && path.length === 5) {
       const store = await sellerStore(session, storeId)
       await saveAnswer(store, path[4], (await readJson(req)).body)

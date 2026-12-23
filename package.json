@@ -12,6 +12,8 @@
     "demo": "node demo.ts",
     "server": "node server.ts",
     "worker": "node worker/index.ts",
+    "try": "node test/try.ts",
+    "model": "node worker/model.ts",
     "check": "tsc",
     "test": "node --test --test-concurrency=1 \"test/*.test.ts\""
   },

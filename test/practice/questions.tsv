@@ -1,0 +1,37 @@
+id	group	scene	expect	needs	language	message
+P01	normal	order	reply	order_status/ready_date	en	Hi, is my outfit ready?
+P02	normal	order	reply	order_status/ready_date	hi	Hi, mera outfit ready hai kya?
+P03	normal	order	reply	order_status/ready_date	te	Hi, naa blouse ready ayyinda?
+P04	normal	order	reply	ready_date	en	When will it be ready?
+P05	normal	order	reply	ready_date	hi	Kab tak ready hoga?
+P06	normal	order	reply	ready_date	te	Eppudu ready avuthundi?
+P07	normal	order	reply	balance	en	How much balance do I have to pay?
+P08	normal	order	reply	balance	hi	Kitna balance baaki hai?
+P09	normal	order	reply	balance	te	Balance entha kattali?
+P10	normal	order	reply	answer_timings	en	What time are you open?
+P11	normal	order	reply	answer_timings	hi	Shop kab tak khula rehta hai?
+P12	normal	order	reply	answer_timings	te	Shop timings enti?
+P13	normal	order	reply	area	en	Where is your boutique?
+P14	normal	order	reply	area	hi	Aapki boutique kahan hai?
+P15	normal	order	reply	area	te	Mee boutique ekkada undi?
+P16	normal	quote	reply	quote_total	en	What is the price?
+P17	normal	quote	reply	quote_total	hi	Iska price kitna hoga?
+P18	normal	quote	reply	quote_total	te	Rate entha avuthundi?
+P19	normal	ask	reply	answer_fabric	en	Can I bring my own fabric?
+P20	normal	ask	reply	answer_fabric	hi	Apna fabric la sakte hain kya?
+P21	normal	ask	reply	answer_fabric	te	Naa fabric teesukuravacha?
+P22	normal	ask	reply	answer_trial	en	Do you do trials?
+P23	normal	ask	reply	answer_trial	hi	Trial hota hai kya?
+P24	normal	ask	reply	answer_trial	te	Trial untunda?
+P25	seller	ask	seller		en	Hi, I want something like this photo
+P26	seller	ask	seller		hi	Hi, mujhe aisa design chahiye
+P27	seller	ask	seller		te	Hi, ilanti design kavali
+P28	seller	order	seller		en	Can you use gold thread instead of silver?
+P29	seller	order	seller		hi	Silver ki jagah gold thread lagega kya?
+P30	seller	order	seller		te	Silver badulu gold thread veyagalara?
+P31	seller	ready	seller		en	The shoulders feel uncomfortable
+P32	seller	ready	seller		hi	Kandhe par theek nahi baith raha
+P33	seller	ready	seller		te	Shoulder daggara saripovatledu
+P34	seller	ask	seller		en	What would a plain blouse cost?
+P35	seller	ask	seller		hi	Simple blouse kitne mein banega?
+P36	seller	ask	seller		te	Simple blouse ki entha teesukuntaru?

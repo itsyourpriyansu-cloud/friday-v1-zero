@@ -47,6 +47,7 @@ function showDraft(d) {
   box.replaceChildren()
   if (!d) return
   const line = (label, text) => { const p = document.createElement('p'), b = document.createElement('strong'); b.textContent = label + ' '; p.append(b, text); box.append(p) }
+  if (d.reason === 'FACTS_CHANGED') return line('AI:', 'Something changed, such as a payment or a date. Ask for a new draft.')
   if (!draft) return line('AI:', WHY[d.status] + (d.reason ? ` (${d.reason})` : ''))
   line('The AI wrote:', d.template)
   line('Our code filled in:', d.body)

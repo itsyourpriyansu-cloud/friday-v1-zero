@@ -14,6 +14,7 @@ You earn a monthly subscription. You never touch the buyer's money.
 
 | File | What it answers |
 |---|---|
+| [00-progress.md](00-progress.md) | **Where we are now**, what is done and what waits for you |
 | [01-corrections.md](01-corrections.md) | What was wrong or risky in the old plan, and the fix |
 | [02-market-moat-money.md](02-market-moat-money.md) | Who competes, why you could win, how you earn |
 | [03-high-level-design.md](03-high-level-design.md) | The system on AWS, its services and the monthly bill |
@@ -25,6 +26,8 @@ You earn a monthly subscription. You never touch the buyer's money.
 | [09-whatsapp-and-alerts.md](09-whatsapp-and-alerts.md) | Customer messages, automatic replies and how to set up WhatsApp |
 | [10-ai-and-backend-first.md](10-ai-and-backend-first.md) | **What happens next:** the AI and backend, built and tested on your PC, with targets |
 | [11-how-the-code-works.md](11-how-the-code-works.md) | **Learn the code:** a plain guide, how to run it, and test results |
+| [12-ai-limits-and-edge-cases.md](12-ai-limits-and-edge-cases.md) | **Where the AI can go wrong**, its scores, and what happens when a seller edits something |
+| [13-ai-screens.md](13-ai-screens.md) | The 46 AI screens added to Brilliant |
 | [schema.sql](../db/schema.sql) and [schema.check.sql](../db/schema.check.sql) | The database, and the test that proves its rules |
 
 ## The six things to know
