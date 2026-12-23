@@ -2,7 +2,7 @@
 
 **Your decision:** build and test the AI, the database and live chat on your PC before any screens. Screens start only after the test report passes.
 
-**Status: plan only. Nothing is built.** Each stage waits for your yes.
+**Status: stages A and B are built and tested.** Results and a plain guide are in [11](11-how-the-code-works.md). Stage C is next and starts with a 1.3 GB download, which needs your yes.
 
 ## 1. What we learned from Chatwoot
 

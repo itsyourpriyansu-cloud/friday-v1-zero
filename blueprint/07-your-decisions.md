@@ -111,7 +111,7 @@ Full plan in [09-whatsapp-and-alerts.md](09-whatsapp-and-alerts.md).
 
 ## Changes your answers need in the database
 
-These are made when building starts, and tested with `schema.check.sql`.
+**Done.** These are in [schema.sql](../db/schema.sql) and tested with `schema.check.sql`.
 
 | Change | Why |
 |---|---|

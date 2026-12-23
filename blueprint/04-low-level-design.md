@@ -1,6 +1,6 @@
 # 04. Low-level design
 
-For whoever writes the code, person or AI. The database is in [schema.sql](schema.sql). If this text and the schema disagree, the schema wins, except for the boutique changes listed at the end of [07](07-your-decisions.md). Those go into the schema when building starts.
+For whoever writes the code, person or AI. The database is in [schema.sql](../db/schema.sql). If this text and the schema disagree, the schema wins.
 
 ## 1. Code layout
 
@@ -314,7 +314,7 @@ Count in `usage_counters` inside the checkout transaction. At the Free limit, bu
 
 **Already passing**, on PostgreSQL 18 on this computer:
 
-- [schema.check.sql](schema.check.sql) covers ten groups of rules on stock, late payment, repeated webhooks, refunds, slots, addresses and store isolation.
+- [schema.check.sql](../db/schema.check.sql) covers ten groups of rules on stock, late payment, repeated webhooks, refunds, slots, addresses and store isolation.
 - I broke four rules on purpose, and the checks caught each one.
 - 2,000 purchase attempts from 40 buyers at once for 10 places, with some holds already ended and every payment message sent twice: never more than 10 places taken. In the latest run, 11 payments were captured, 10 orders were confirmed and 1 was queued for refund.
 - 200 attempts at one time slot: one booking.

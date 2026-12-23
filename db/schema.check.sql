@@ -103,6 +103,8 @@ begin
   perform hold_slot(g, o4, chair, tstzrange(t + interval '75 min', t + interval '120 min'), interval '5 min');
 
   -- 8. A bakery cannot go live without an FSSAI number, and only a bakery may have one. Every live store needs a contact.
+  perform pg_temp.must_fail(format('update stores set status = ''live'' where id = %L', g), 'live_needs_approval');
+  update stores set approved_at = now();
   update stores set whatsapp_number = '+919000000009' where id = s;
   perform pg_temp.must_fail(format('update stores set status = ''live'' where id = %L', s), 'stores_check');
   perform pg_temp.must_fail(format('update stores set fssai_number = ''12345678901234'' where id = %L', g), 'stores_check');
@@ -119,6 +121,70 @@ begin
   perform pg_temp.must_fail(format('update orders set fulfilment = ''courier'' where id = %L', o4), 'courier_needs_address');
 end $$;
 
+-- 11 to 16: boutique rules, chat and AI drafts.
+do $$
+declare
+  s uuid := '00000000-0000-0000-0000-000000000001'; cust uuid := '00000000-0000-0000-0000-0000000000c1';
+  o uuid; q uuid; c uuid; pc uuid; d uuid; m messages; k uuid := gen_random_uuid();
+begin
+  -- 11. Cutting cannot start before measurements are confirmed and the buyer's fabric is here.
+  o := pg_temp.new_order(20, 1, 1450000, 725000);
+  update orders set needs_measurements = true, needs_fabric = true, refund_rule = 'until_cutting' where id = o;
+  update orders set state = 'confirmed' where id = o;
+  perform pg_temp.must_fail(format('update orders set state = ''in_progress'' where id = %L', o), 'MEASUREMENTS_NOT_CONFIRMED');
+  perform pg_temp.must_fail(format('update orders set state = ''ready'' where id = %L', o), 'MEASUREMENTS_NOT_CONFIRMED');
+  perform pg_temp.must_fail(format('insert into measurements (order_id, store_id, source, confirmed_at) values (%L, %L, ''typed'', now())', o, s), 'confirmed_needs_sizes');
+  insert into measurements (order_id, store_id, source, sizes, confirmed_at) values (o, s, 'typed', '{"bust":36}', now());
+  perform pg_temp.must_fail(format('update orders set state = ''in_progress'' where id = %L', o), 'FABRIC_NOT_RECEIVED');
+  update orders set fabric_received_at = now() where id = o;
+  update orders set state = 'in_progress' where id = o;
+
+  -- 12. A price changes only after the buyer says yes.
+  perform pg_temp.must_fail(format('update orders set total_paise = 1600000 where id = %L', o), 'PRICE_NEEDS_BUYER_YES');
+  insert into price_changes (store_id, order_id, new_total_paise, reason) values (s, o, 1600000, 'extra zari') returning id into pc;
+  perform decide_price_change(pc, true);
+  assert (select total_paise from orders where id = o) = 1600000, 'accepted price must apply';
+  perform pg_temp.must_fail(format('select decide_price_change(%L, false)', pc), 'PRICE_CHANGE_CLOSED');
+
+  -- 13. The simpler version must be complete and cheaper, and accepting needs a choice.
+  insert into quotes (store_id, customer_id, brief, wanted_on) values (s, cust, '{}', current_date + 20) returning id into q;
+  perform pg_temp.must_fail(format('update quotes set simple_total_paise = 5 where id = %L', q), 'simple_version_complete');
+  update quotes set status = 'sent', terms = '{}', total_paise = 900, advance_paise = 450, simple_terms = '{}',
+         simple_total_paise = 600, simple_advance_paise = 300, token_hash = 'q20', expires_at = now() + interval '48 hours' where id = q;
+  perform pg_temp.must_fail(format('update quotes set simple_total_paise = 500 where id = %L', q), 'QUOTE_FROZEN');
+  perform pg_temp.must_fail(format('update quotes set status = ''accepted'' where id = %L', q), 'accepted_needs_choice');
+
+  -- 14. One chat follows quote and order. A repeated message is saved once.
+  select id into c from chats where quote_id = q;
+  assert c is not null, 'a quote request must open a chat';
+  perform post_message(c, 'buyer', k, 'blouse ready aa?');
+  m := post_message(c, 'buyer', k, 'blouse ready aa?');
+  assert m.seq = 1 and (select last_seq from chats where id = c) = 1, 'repeat must be saved once';
+  perform pg_temp.must_fail(format('insert into messages values (%L, 2, %L, ''ai'', gen_random_uuid(), ''hi'')', c, s), 'messages_sender_check');
+
+  -- 15. A new message kills an unsent draft, and an old draft cannot be sent.
+  insert into ai_drafts (store_id, chat_id) values (s, c) returning id into d;
+  perform pg_temp.must_fail(format('insert into ai_drafts (store_id, chat_id) values (%L, %L)', s, c), 'one_open_draft');
+  assert (select a.id from claim_draft('1 minute') a) = d, 'worker must get the draft';
+  assert not exists (select from claim_draft('1 minute')), 'one draft, one worker';
+  update ai_drafts set lease_until = now() - interval '1 second' where id = d;
+  assert (select a.attempts from claim_draft('1 minute') a) = 2, 'a dead worker''s draft must be taken again';
+  update ai_drafts set status = 'ready', body = 'x', template = 'x', for_seq = 1 where id = d;
+  perform post_message(c, 'buyer', gen_random_uuid(), 'hello?');
+  assert (select status from ai_drafts where id = d) = 'stale', 'draft must be thrown away';
+  perform pg_temp.must_fail(format('select post_message(%L, ''seller'', gen_random_uuid(), ''x'', %L)', c, d), 'DRAFT_OUT_OF_DATE');
+
+  -- 16. An ended chat goes after 14 days. The score stays, the words do not.
+  update quotes set status = 'expired' where id = q;
+  assert (select delete_after from chats where id = c) > now() + interval '13 days', 'deletion date must be set';
+  perform delete_old_chats();
+  assert exists (select from chats where id = c), 'deleted too early';
+  update chats set delete_after = now() - interval '1 second' where id = c;
+  perform delete_old_chats();
+  assert not exists (select from messages where chat_id = c), 'messages must be gone';
+  assert (select body is null and chat_id is null from ai_drafts where id = d), 'draft words must be gone';
+end $$;
+
 -- 10. As the app's own login: one store cannot see another, and addresses cannot be read directly.
 set local role app_user;
 select set_config('app.store_id', '', true);
@@ -129,6 +195,9 @@ do $$ begin
 end $$;
 select set_config('app.store_id', '00000000-0000-0000-0000-000000000002', true);
 do $$ begin
+  assert not exists (select from chats where store_id <> '00000000-0000-0000-0000-000000000002'), 'chat leak';
+  perform pg_temp.must_fail('update messages set body = ''x''', 'permission denied');
+  perform pg_temp.must_fail('update ai_models set in_use = false', 'permission denied');
   assert (select count(*) from orders) = 2, 'own orders visible';
   assert not exists (select from orders where store_id = '00000000-0000-0000-0000-000000000001'), 'store leak';
   assert (select count(*) from address_for_member('00000000-0000-0000-0000-000000000001','00000000-0000-0000-0000-0000000000a2')) = 0, 'stranger read address';

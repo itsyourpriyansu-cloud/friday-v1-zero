@@ -24,7 +24,8 @@ You earn a monthly subscription. You never touch the buyer's money.
 | [08-own-ai-model.md](08-own-ai-model.md) | How to make and run your own AI model |
 | [09-whatsapp-and-alerts.md](09-whatsapp-and-alerts.md) | Customer messages, automatic replies and how to set up WhatsApp |
 | [10-ai-and-backend-first.md](10-ai-and-backend-first.md) | **What happens next:** the AI and backend, built and tested on your PC, with targets |
-| [schema.sql](schema.sql) and [schema.check.sql](schema.check.sql) | The database, and the test that proves its rules |
+| [11-how-the-code-works.md](11-how-the-code-works.md) | **Learn the code:** a plain guide, how to run it, and test results |
+| [schema.sql](../db/schema.sql) and [schema.check.sql](../db/schema.check.sql) | The database, and the test that proves its rules |
 
 ## The six things to know
 

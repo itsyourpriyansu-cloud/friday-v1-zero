@@ -1,4 +1,4 @@
--- TheZeroApp: database for v1 (PostgreSQL 16+). Explained in 04-low-level-design.md.
+-- TheZeroApp: database for v1 (PostgreSQL 16+). Explained in blueprint/04 and blueprint/11.
 -- Rules: money is integer paise. Times are timestamptz. The app logs in as app_user, never as the owner.
 
 create extension if not exists btree_gist;
@@ -15,6 +15,13 @@ create table users (
   name text,
   is_admin boolean not null default false,
   created_at timestamptz not null default now()
+);
+
+-- shortcut: only the demo data creates sessions. Login screens will create them, by Google or email code.
+create table sessions (
+  token_hash text primary key,
+  user_id uuid not null references users(id),
+  expires_at timestamptz not null
 );
 
 create table creator_applications (
@@ -46,10 +53,14 @@ create table stores (
   whatsapp_number text check (whatsapp_number ~ '^\+[1-9][0-9]{7,14}$'),
   fssai_number text check (fssai_number ~ '^[0-9]{14}$'),
   theme jsonb not null default '{}',
+  approved_at timestamptz,                                   -- you checked their Instagram and phone
+  approved_by uuid references users(id),
+  release_group text not null default 'all' check (release_group in ('test','first','five','all')),
   created_at timestamptz not null default now(),
   check (vertical <> 'bakery' or status <> 'live' or fssai_number is not null),
   check (vertical = 'bakery' or fssai_number is null),
-  constraint live_needs_contact check (status <> 'live' or whatsapp_number is not null)
+  constraint live_needs_contact check (status <> 'live' or whatsapp_number is not null),
+  constraint live_needs_approval check (status <> 'live' or approved_at is not null)
 );
 
 create table store_members (
@@ -97,6 +108,10 @@ create table offerings (
   description text not null default '',
   kind text not null check (kind in ('product','service','project','call')),
   is_live boolean not null default false,
+  starts_from_paise bigint check (starts_from_paise > 0),    -- "Starts from", for items that need a quote
+  fabric text check (fabric in ('included','buyer_brings')),
+  needs_trial boolean not null default false,
+  courier_fee_paise bigint check (courier_fee_paise >= 0),   -- empty means pickup only
   attributes jsonb not null default '{}',                    -- eggless, fabric, skin type, revisions...
   sort_order int not null default 0,
   created_at timestamptz not null default now(),
@@ -151,6 +166,9 @@ create table customers (
   email text,
   marketing_consent_at timestamptz,
   marketing_withdrawn_at timestamptz,
+  phone_proven_at timestamptz,                               -- they messaged us from this number
+  whatsapp_allowed_at timestamptz,
+  whatsapp_stopped_at timestamptz,                           -- they sent STOP
   created_at timestamptz not null default now(),
   unique (store_id, phone),
   unique (store_id, id)
@@ -168,11 +186,21 @@ create table quotes (
   terms jsonb,                                               -- frozen when sent
   total_paise bigint check (total_paise > 0),
   advance_paise bigint check (advance_paise > 0),
+  simple_terms jsonb,                                        -- optional simpler, cheaper version
+  simple_total_paise bigint check (simple_total_paise > 0),
+  simple_advance_paise bigint check (simple_advance_paise > 0),
+  chosen text check (chosen in ('main','simple')),
   token_hash text unique,
-  expires_at timestamptz,
+  expires_at timestamptz,                                    -- 48 hours after sending
+  reminded_at timestamptz,
   created_at timestamptz not null default now(),
   foreign key (store_id, customer_id) references customers(store_id, id),
   check (advance_paise <= total_paise),
+  constraint simple_version_complete check (
+    num_nonnulls(simple_terms, simple_total_paise, simple_advance_paise) in (0, 3)
+    and (simple_total_paise is null or (simple_total_paise < total_paise and simple_advance_paise <= simple_total_paise))),
+  constraint accepted_needs_choice check (
+    (status = 'accepted') = (chosen is not null) and (chosen is distinct from 'simple' or simple_terms is not null)),
   check (status in ('requested','declined') or
          (terms is not null and total_paise is not null and advance_paise is not null
           and token_hash is not null and expires_at is not null))
@@ -198,6 +226,14 @@ create table orders (
   ship_to jsonb,                                             -- courier only. Emptied after delivery
   cancel_reason text,
   cancel_cutoff_at timestamptz not null,                     -- frozen at purchase
+  refund_rule text not null default 'until_cutoff'           -- frozen at purchase. Boutiques: until_cutting
+    check (refund_rule in ('until_cutoff','until_cutting')),
+  needs_measurements boolean not null default false,
+  needs_fabric boolean not null default false,               -- the buyer brings the fabric
+  fabric_received_at timestamptz,
+  needs_trial boolean not null default false,
+  trial_done_at timestamptz,
+  tracking_number text,
   pin_attempts int not null default 0 check (pin_attempts <= 5),
   notes text,
   created_at timestamptz not null default now(),
@@ -223,6 +259,31 @@ create table order_items (
   foreign key (store_id, order_id) references orders(store_id, id)
 );
 create index order_items_order_idx on order_items (order_id);
+
+-- Cutting cannot start until the seller has confirmed these.
+create table measurements (
+  order_id uuid primary key,
+  store_id uuid not null,
+  source text not null check (source in ('typed','at_boutique')),
+  sizes jsonb not null default '{}',
+  confirmed_at timestamptz,
+  foreign key (store_id, order_id) references orders(store_id, id),
+  constraint confirmed_needs_sizes check (confirmed_at is null or sizes <> '{}')
+);
+
+-- The only way a price changes after ordering: the seller proposes, the buyer decides.
+create table price_changes (
+  id uuid primary key default gen_random_uuid(),
+  store_id uuid not null,
+  order_id uuid not null,
+  new_total_paise bigint not null check (new_total_paise > 0),
+  reason text not null,
+  status text not null default 'proposed' check (status in ('proposed','accepted','refused')),
+  created_at timestamptz not null default now(),
+  decided_at timestamptz,
+  foreign key (store_id, order_id) references orders(store_id, id)
+);
+create unique index one_open_price_change on price_changes (order_id) where status = 'proposed';
 
 create table reservations (
   id uuid primary key default gen_random_uuid(),
@@ -355,12 +416,103 @@ create table subscriptions (
 create table usage_counters (
   store_id uuid not null references stores(id),
   period date not null,                                      -- first day of the month
-  metric text not null check (metric in ('orders','quotes','whatsapp')),
+  metric text not null check (metric in ('orders','quotes','whatsapp','ai_drafts')),
   used int not null default 0 check (used >= 0),
   primary key (store_id, period, metric)
 );
 
+-- ───────── chat ─────────
+-- Opens with a quote request or an order. Deleted 14 days after it ends.
+create table chats (
+  id uuid primary key default gen_random_uuid(),
+  store_id uuid not null,
+  customer_id uuid not null,
+  quote_id uuid unique references quotes(id),
+  order_id uuid unique references orders(id),
+  last_seq int not null default 0,
+  delete_after timestamptz,
+  created_at timestamptz not null default now(),
+  foreign key (store_id, customer_id) references customers(store_id, id),
+  unique (store_id, id),
+  check (quote_id is not null or order_id is not null)
+);
+create index chats_delete_idx on chats (delete_after) where delete_after is not null;
+
+create table messages (
+  chat_id uuid not null,
+  seq int not null,                                          -- 1, 2, 3... in each chat, with no gaps
+  store_id uuid not null,
+  sender text not null check (sender in ('buyer','seller')), -- there is no 'ai' on purpose
+  client_id uuid not null,                                   -- made by the sender's phone: stops double sends
+  body text not null check (length(btrim(body)) between 1 and 2000),
+  created_at timestamptz not null default now(),
+  primary key (chat_id, seq),
+  unique (chat_id, sender, client_id),
+  foreign key (store_id, chat_id) references chats(store_id, id) on delete cascade
+);
+
+-- ───────── ai ─────────
+-- The boutique's own words. The AI may use these as facts.
+create table store_answers (
+  store_id uuid not null references stores(id),
+  topic text not null check (topic ~ '^[a-z][a-z_]{1,28}[a-z]$'),
+  body text not null check (length(btrim(body)) between 1 and 500),
+  updated_at timestamptz not null default now(),
+  primary key (store_id, topic)
+);
+
+create table ai_models (
+  id text primary key,                                       -- 'templates-v1', 'draft-v1'
+  kind text not null check (kind in ('templates','llama')),
+  file_sha256 text,
+  test_score jsonb,
+  in_use boolean not null default false,
+  created_at timestamptz not null default now(),
+  check (kind <> 'llama' or file_sha256 is not null)
+);
+create unique index one_model_in_use on ai_models (in_use) where in_use;
+insert into ai_models (id, kind, in_use) values ('templates-v1', 'templates', true);
+
+create table ai_drafts (
+  id uuid primary key default gen_random_uuid(),
+  store_id uuid not null,
+  chat_id uuid,                                              -- emptied when the chat is deleted
+  status text not null default 'waiting' check (status in
+    ('waiting','working','ready','needs_seller','no_reply','blocked','failed','stale')),
+  model_id text references ai_models(id),
+  for_seq int,                                               -- the newest message the AI had read
+  template text,                                             -- what the AI wrote, with {{blanks}}
+  body text,                                                 -- the same, filled by our code
+  note text,                                                 -- for the seller only
+  reason text,                                               -- why it was blocked or failed
+  outcome text check (outcome in ('sent','edited','ignored')),
+  report text check (report in ('wrong_fact','wrong_tone','misunderstood','other')),
+  attempts int not null default 0,
+  lease_until timestamptz,
+  took_ms int,
+  created_at timestamptz not null default now(),
+  finished_at timestamptz,
+  foreign key (store_id, chat_id) references chats(store_id, id) on delete set null (chat_id),
+  check (status <> 'ready' or body is not null)
+);
+create unique index one_open_draft on ai_drafts (chat_id) where status in ('waiting','working');
+create index ai_drafts_queue_idx on ai_drafts (created_at) where status in ('waiting','working');
+create index ai_drafts_chat_idx on ai_drafts (chat_id, created_at desc);
+
 -- ───────── notify, jobs, audit ─────────
+create table whatsapp_messages (
+  id uuid primary key default gen_random_uuid(),
+  store_id uuid not null,
+  customer_id uuid not null,
+  order_id uuid references orders(id),
+  template text not null,
+  status text not null default 'queued' check (status in ('queued','sent','delivered','read','failed')),
+  provider_id text unique,
+  error_code text,
+  created_at timestamptz not null default now(),
+  foreign key (store_id, customer_id) references customers(store_id, id)
+);
+
 create table outbox (
   id bigint generated always as identity primary key,
   store_id uuid references stores(id),
@@ -399,6 +551,13 @@ begin
   ) then
     raise exception 'BAD_ORDER_STEP % -> %', old.state, new.state;
   end if;
+  if old.state = 'confirmed' and new.state in ('in_progress','ready') then
+    if new.needs_measurements and not exists
+       (select from measurements where order_id = new.id and confirmed_at is not null) then
+      raise exception 'MEASUREMENTS_NOT_CONFIRMED';
+    end if;
+    if new.needs_fabric and new.fabric_received_at is null then raise exception 'FABRIC_NOT_RECEIVED'; end if;
+  end if;
   return new;
 end $$;
 create trigger orders_state_guard before update of state on orders
@@ -407,13 +566,70 @@ create trigger orders_state_guard before update of state on orders
 create function freeze_sent_quote() returns trigger language plpgsql as $$
 begin
   if old.status <> 'requested' and
-     (new.terms, new.total_paise, new.advance_paise) is distinct from
-     (old.terms, old.total_paise, old.advance_paise) then
+     (new.terms, new.total_paise, new.advance_paise,
+      new.simple_terms, new.simple_total_paise, new.simple_advance_paise) is distinct from
+     (old.terms, old.total_paise, old.advance_paise,
+      old.simple_terms, old.simple_total_paise, old.simple_advance_paise) then
     raise exception 'QUOTE_FROZEN';
   end if;
   return new;
 end $$;
 create trigger quotes_freeze before update on quotes for each row execute function freeze_sent_quote();
+
+create function guard_order_total() returns trigger language plpgsql as $$
+begin
+  if new.total_paise <> old.total_paise and not exists
+     (select from price_changes where order_id = new.id and status = 'accepted' and new_total_paise = new.total_paise) then
+    raise exception 'PRICE_NEEDS_BUYER_YES';
+  end if;
+  return new;
+end $$;
+create trigger orders_total_guard before update of total_paise on orders
+  for each row execute function guard_order_total();
+
+create function decide_price_change(p_change uuid, p_accept boolean) returns void language plpgsql as $$
+declare c price_changes;
+begin
+  update price_changes set status = case when p_accept then 'accepted' else 'refused' end, decided_at = now()
+   where id = p_change and status = 'proposed' returning * into c;
+  if not found then raise exception 'PRICE_CHANGE_CLOSED'; end if;
+  if p_accept then update orders set total_paise = c.new_total_paise where id = c.order_id; end if;
+end $$;
+
+-- One chat follows the buyer from quote to order, then gets its deletion date.
+create function quote_opens_chat() returns trigger language plpgsql as $$
+begin
+  insert into chats (store_id, customer_id, quote_id) values (new.store_id, new.customer_id, new.id);
+  return new;
+end $$;
+create trigger quotes_open_chat after insert on quotes for each row execute function quote_opens_chat();
+
+create function order_opens_chat() returns trigger language plpgsql as $$
+begin
+  update chats set order_id = new.id, delete_after = null where quote_id = new.quote_id;
+  if not found then
+    insert into chats (store_id, customer_id, order_id) values (new.store_id, new.customer_id, new.id);
+  end if;
+  return new;
+end $$;
+create trigger orders_open_chat after insert on orders for each row execute function order_opens_chat();
+
+create function quote_ends_chat() returns trigger language plpgsql as $$
+begin
+  if new.status in ('declined','expired') then
+    update chats set delete_after = now() + interval '14 days' where quote_id = new.id and order_id is null;
+  end if;
+  return new;
+end $$;
+create trigger quotes_end_chat after update of status on quotes for each row execute function quote_ends_chat();
+
+create function order_ends_chat() returns trigger language plpgsql as $$
+begin
+  update chats set delete_after = case when new.state in ('completed','cancelled','expired')
+                                       then now() + interval '14 days' end where order_id = new.id;
+  return new;
+end $$;
+create trigger orders_end_chat after update of state on orders for each row execute function order_ends_chat();
 
 create function refuse_change() returns trigger language plpgsql as $$
 begin raise exception 'APPEND_ONLY'; end $$;
@@ -537,6 +753,68 @@ begin
   where b.id = f.bucket_id;
 end $$;
 
+-- The only way a message is saved. Locking the chat row makes numbers follow the order of saving,
+-- so a screen that has seen message 7 can never miss message 6. Safe to call twice with one client_id.
+create function post_message(p_chat uuid, p_sender text, p_client_id uuid, p_body text, p_draft uuid default null)
+returns messages language plpgsql as $$
+declare c chats; m messages;
+begin
+  select * into c from chats where id = p_chat for update;
+  if not found then raise exception 'CHAT_NOT_FOUND'; end if;
+  select * into m from messages where chat_id = p_chat and sender = p_sender and client_id = p_client_id;
+  if found then return m; end if;
+
+  if p_draft is not null then
+    update ai_drafts set outcome = case when body = p_body then 'sent' else 'edited' end
+     where id = p_draft and chat_id = p_chat and status = 'ready' and outcome is null
+       and for_seq = c.last_seq and p_sender = 'seller';
+    if not found then raise exception 'DRAFT_OUT_OF_DATE'; end if;
+  end if;
+  update ai_drafts set status = 'stale', outcome = case when p_sender = 'seller' then 'ignored' end
+   where chat_id = p_chat and status = 'ready' and outcome is null;
+
+  update chats set last_seq = last_seq + 1 where id = p_chat;
+  insert into messages (chat_id, seq, store_id, sender, client_id, body)
+  values (p_chat, c.last_seq + 1, c.store_id, p_sender, p_client_id, p_body) returning * into m;
+  perform pg_notify('chat', p_chat::text);                   -- the ID only, never the words
+  return m;
+end $$;
+
+create function announce_draft() returns trigger language plpgsql as $$
+begin
+  if new.status = 'waiting' then perform pg_notify('draft', ''); end if;
+  if new.chat_id is not null then perform pg_notify('chat', new.chat_id::text); end if;
+  return new;
+end $$;
+create trigger ai_drafts_announce after insert or update of status, outcome on ai_drafts
+  for each row execute function announce_draft();
+
+-- Gives one draft to one worker. If that worker dies, its time runs out and another may take it, three times at most.
+create function claim_draft(p_lease interval) returns table (id uuid, store_id uuid, chat_id uuid, attempts int)
+language plpgsql security definer set search_path = public, pg_temp as $$
+begin
+  update ai_drafts d set status = 'failed', reason = 'TOO_MANY_TRIES', finished_at = now()
+   where d.status = 'working' and d.lease_until < now() and d.attempts >= 3;
+  return query
+    update ai_drafts d set status = 'working', attempts = d.attempts + 1, lease_until = now() + p_lease
+     where d.id = (select n.id from ai_drafts n
+                   where n.status = 'waiting' or (n.status = 'working' and n.lease_until < now())
+                   order by n.created_at for update skip locked limit 1)
+    returning d.id, d.store_id, d.chat_id, d.attempts;
+end $$;
+
+-- Deletes ended chats. Draft results are kept for the monthly score, with every word removed.
+create function delete_old_chats() returns int
+language plpgsql security definer set search_path = public, pg_temp as $$
+declare n int;
+begin
+  update ai_drafts d set template = null, body = null, note = null, status = case when d.status = 'ready' then 'stale' else d.status end
+    from chats c where c.id = d.chat_id and c.delete_after < now();
+  delete from chats where delete_after < now();
+  get diagnostics n = row_count;
+  return n;
+end $$;
+
 -- Buyer links and webhooks arrive without a store. This finds it, and reveals nothing else.
 -- The server then sets app.store_id and the normal store filter applies.
 create function find_store(p_by text, p_key text) returns uuid
@@ -567,7 +845,8 @@ language sql security definer set search_path = public, pg_temp as $$
   from store_private_locations l join store_members m on m.store_id = l.store_id
   where l.store_id = p_store and m.user_id = p_user
 $$;
-revoke execute on function find_store(text, text), pickup_address_for_buyer(text), address_for_member(uuid, uuid) from public;
+revoke execute on function find_store(text, text), pickup_address_for_buyer(text), address_for_member(uuid, uuid),
+  claim_draft(interval), delete_old_chats() from public;
 
 -- ═════════ Store isolation: a request can touch only the store set in app.store_id ═════════
 grant usage on schema public to app_user;
@@ -576,7 +855,8 @@ grant delete on offerings, offering_variants, drops, store_members to app_user;
 grant usage on all sequences in schema public to app_user;
 grant execute on all functions in schema public to app_user;
 revoke select on store_private_locations from app_user;
-revoke update, delete on audit_log, order_events from app_user;
+revoke update, delete on audit_log, order_events, messages from app_user;
+revoke insert, update on ai_models from app_user;            -- only you change which model is in use
 
 do $$
 declare t text;

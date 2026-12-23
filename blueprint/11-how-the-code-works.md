@@ -1,0 +1,114 @@
+# 11. How the code works, in plain words
+
+Read this beside the test page. It grows with each stage.
+
+## The idea in one picture
+
+Think of a small boutique office:
+
+| In the office | In our code | File |
+|---|---|---|
+| The record book. Nobody may write a wrong entry | **Database** | [db/schema.sql](../db/schema.sql) |
+| The receptionist, who takes and passes on messages | **Server** | [server.ts](../server.ts) |
+| The rules the receptionist follows | **Chat code** | [src/modules/chat/index.ts](../src/modules/chat/index.ts) |
+| An assistant in the back room who writes draft replies | **Worker** | [worker/index.ts](../worker/index.ts) |
+| The strict checker who reads each draft | **Checks** | [src/modules/ai/checks.ts](../src/modules/ai/checks.ts) |
+
+The assistant works in the back room so that a slow AI never makes a customer wait at reception.
+
+## Run it yourself
+
+Run these in the project folder, one at a time.
+
+```powershell
+npm install
+```
+
+```powershell
+npm run db:reset
+```
+
+This wipes and rebuilds the **demo** database only. Then:
+
+```powershell
+npm run demo
+```
+
+Open <http://localhost:8787/demo>. Press Ctrl+C to stop. To run every test, which takes about a minute and a half:
+
+```powershell
+npm test
+```
+
+## What happens when Ananya writes "Balance entha?"
+
+1. **Her phone sends the message with a random ID.** If the network is bad and it sends twice, the same ID means we save it once.
+2. **The server checks her secret link.** Buyers have no password. The link opens one chat only. We store a scrambled form of the link, so a stolen database does not reveal it.
+3. **The database gives the message the next number:** 1, 2, 3. Only one message at a time may take a number in each chat. So a phone that has seen message 7 knows it has 1 to 6.
+4. **The database announces "chat 25 changed".** It never announces the words.
+5. **The server sends the new message to every open screen of that chat.** If a phone loses signal, it returns and says "I have up to 7", and gets the rest.
+
+## What happens when Kavya asks for a draft
+
+1. A request goes into a queue as **waiting**.
+2. The worker takes it and has 90 seconds. If the worker dies, another takes over after that. After three tries it is marked failed.
+3. Phone numbers, emails, UPI IDs and addresses are hidden.
+4. **Refunds, discounts, complaints and date changes go straight to Kavya.** The AI is not even asked.
+5. The AI gets the chat and the **names** of the facts, such as `balance`. It is not given their values.
+6. It writes: "Mee balance {{balance}} andi."
+7. The checker refuses any number, date, price or promise the AI wrote itself.
+8. Our code fills the blank from the database: ₹3,100.
+9. If Ananya wrote again meanwhile, the draft is thrown away.
+10. Kavya edits and presses Send. **The database has no "AI" sender, so an AI message cannot be saved.**
+
+## Words you will hear
+
+| Word | Meaning |
+|---|---|
+| **Git** | Saves a snapshot of the whole project at each step, so any step can be undone |
+| **Commit** | One snapshot, with a note about what changed |
+| **Push** | Sends your snapshots to GitHub, as a backup |
+| **Transaction** | Several database changes that all happen, or none do |
+| **API** | The list of requests the server accepts |
+| **Hash** | A one-way scramble. You can check a match but not read the original |
+| **Test** | A small program that uses the app and complains if the result is wrong |
+
+## Why it is built this way
+
+| Choice | Why |
+|---|---|
+| Rules live in the database | Even if the app code has a bug, a store cannot see another store's chats |
+| One outside library, `pg` | Less to break, update and pay for. Three more are used only while developing |
+| No Redis | PostgreSQL already does the queue and the announcements |
+| The model in use is one row in a table | Going back to the old model is one change, with no restart |
+| The pretend AI stays | Its fixed replies are the score the real model must beat |
+
+## Test results, 23 December 2026
+
+Run on your PC with `npm test`: **28 of 28 passed.** The database rules in `schema.check.sql` also pass.
+
+| Target from [plan 10](10-ai-and-backend-first.md) | Result |
+|---|---|
+| 50 chats at once, 5,000 messages | None lost, none repeated, right order |
+| Message arrives within 0.3 s, 95 of 100 | **0.03 s** with 50 buyers writing every 2 seconds |
+| Same message sent 5 times | Saved once |
+| Connection drops | All 205 missed messages arrived |
+| Worker killed during a draft | Another worker finished it |
+| Model switched off or too slow | Chat still works, seller is told |
+| Buyer writes during a draft | Thrown away, 5 of 5 |
+| Boutique A tries boutique B's chats | All refused |
+| Switch model | Next draft used it |
+| Chat after 14 days | Deleted |
+
+**When all 50 chats fire as fast as they can,** delivery slows to about 2 seconds, at about 130 messages a second. The test's 100 pretend phones share one program with the server, which probably causes much of that. Measure again on AWS.
+
+**What these tests do not prove:** how good a real AI is. The pretend AI only matches keywords. A fact can also be correct but answer the wrong question, which is why the seller reads every draft.
+
+## Not built yet
+
+| Missing | When |
+|---|---|
+| Real language model | Stage C |
+| Limits on how fast one person can send messages | **Before anyone outside this PC can open it** |
+| Login screens. Demo sellers have a ready-made login | With the screens |
+| Checkout, quotes, WhatsApp code. Their tables exist | After stage E |

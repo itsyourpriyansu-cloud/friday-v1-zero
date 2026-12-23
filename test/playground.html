@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Test page: live chat and AI drafts</title>
+<style>
+  body { font: 16px/1.5 system-ui, sans-serif; margin: 0 auto; padding: 16px; max-width: 1200px; color: #222; background: #f6f5f7 }
+  h1 { font-size: 20px; margin: 0 } h2 { font-size: 16px; margin: 0 0 8px }
+  .sides { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 16px; margin-top: 16px }
+  section { background: #fff; border: 1px solid #ddd; border-radius: 12px; padding: 16px; min-width: 0 }
+  ol { list-style: none; margin: 0 0 12px; padding: 0; height: 300px; overflow: auto; display: flex; flex-direction: column; gap: 6px }
+  li { padding: 6px 12px; border-radius: 12px; background: #eee; max-width: 85%; align-self: flex-start; overflow-wrap: anywhere }
+  li.mine { background: #e3dcff; align-self: flex-end }
+  form { display: flex; gap: 8px } input, select, button { font: inherit; padding: 8px 12px; border-radius: 8px; border: 1px solid #888; background: #fff }
+  input { flex: 1; min-width: 0 } select { max-width: 100% } button { background: #4b34b3; color: #fff; border: 0; cursor: pointer }
+  button:disabled { opacity: .5 } .draft { margin: 12px 0; padding: 12px; border-radius: 8px; background: #fff7e0 } p { margin: 4px 0 } code { overflow-wrap: anywhere }
+</style>
+<h1>Test page: live chat and AI drafts</h1>
+<p>Made-up people. This is not the app's design. Pick a chat, write as the buyer, then ask for a draft as Kavya.</p>
+<label>Chat <select id="pick"></select></label>
+<div class="sides">
+  <section><h2>Buyer's phone</h2><ol id="buyer" aria-live="polite" aria-label="Buyer's messages"></ol>
+    <form id="buyerForm"><input aria-label="Write as the buyer" placeholder="Balance entha?" maxlength="2000" required><button>Send</button></form></section>
+  <section><h2>Kavya's phone (seller)</h2><ol id="seller" aria-live="polite" aria-label="Seller's messages"></ol>
+    <button id="ask" type="button">Ask AI for a draft</button>
+    <div class="draft" id="draft" role="status" hidden></div>
+    <form id="sellerForm"><input aria-label="Write as the seller" maxlength="2000" required><button>Send</button></form></section>
+</div>
+<script type="module">
+const CHATS = /*CHATS*/[], $ = id => document.getElementById(id)
+const WHY = {
+  waiting: 'Waiting for the AI worker. Is it running?', working: 'The AI is writing...', needs_seller: 'This one needs you. The AI will not answer it.',
+  no_reply: 'Nothing to answer. You wrote last.', blocked: 'The safety check stopped this draft. Please write it yourself.',
+  failed: 'The AI is not available. Please write it yourself.', stale: 'The buyer wrote again. Ask for a new draft.',
+}
+let chat, lines = [], draft = null
+for (const [i, c] of CHATS.entries()) $('pick').add(new Option(c.label, i))
+
+function show(side, data) {
+  const m = JSON.parse(data), li = document.createElement('li')
+  li.textContent = m.body
+  if (m.sender === side) li.className = 'mine'
+  $(side).append(li)
+  $(side).scrollTop = $(side).scrollHeight
+}
+function showDraft(d) {
+  const box = $('draft')
+  draft = d?.status === 'ready' ? d : null
+  box.hidden = !d
+  box.replaceChildren()
+  if (!d) return
+  const line = (label, text) => { const p = document.createElement('p'), b = document.createElement('strong'); b.textContent = label + ' '; p.append(b, text); box.append(p) }
+  if (!draft) return line('AI:', WHY[d.status] + (d.reason ? ` (${d.reason})` : ''))
+  line('The AI wrote:', d.template)
+  line('Our code filled in:', d.body)
+  line('Written by:', `${d.model} in ${d.tookMs} ms. Edit it below, then press Send.`)
+  $('sellerForm').firstElementChild.value = d.body
+}
+async function post(url, body) {
+  const res = await fetch(url, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) })
+  if (!res.ok) alert((await res.json()).code)
+  return res.ok
+}
+function open() {
+  lines.forEach(l => l.close())
+  chat = CHATS[$('pick').value]
+  $('buyer').replaceChildren(); $('seller').replaceChildren(); showDraft(null)
+  const buyer = new EventSource(`/api/chat/${chat.token}/events`), seller = new EventSource(`/api/studio/${chat.storeId}/chats/${chat.chatId}/events`)
+  buyer.addEventListener('message', e => show('buyer', e.data))
+  seller.addEventListener('message', e => show('seller', e.data))
+  seller.addEventListener('draft', e => showDraft(JSON.parse(e.data)))
+  lines = [buyer, seller]
+}
+function form(id, url, extra = () => ({})) {
+  $(id).onsubmit = async e => {
+    e.preventDefault()
+    const input = e.target.firstElementChild
+    if (await post(url(), { clientId: crypto.randomUUID(), body: input.value, ...extra() })) input.value = ''
+  }
+}
+form('buyerForm', () => `/api/chat/${chat.token}/messages`)
+form('sellerForm', () => `/api/studio/${chat.storeId}/chats/${chat.chatId}/messages`, () => ({ draftId: draft?.id }))
+$('ask').onclick = () => post(`/api/studio/${chat.storeId}/chats/${chat.chatId}/drafts`, {})
+$('pick').onchange = open
+open()
+</script></html>
