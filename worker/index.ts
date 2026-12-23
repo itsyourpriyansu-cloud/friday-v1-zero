@@ -1,10 +1,11 @@
 // Runs beside the server. Prepares AI drafts by itself, one at a time, and deletes ended chats.
-import { listen, log, pool } from '../src/db.ts'
+import { listen, log, pool, requireWall } from '../src/db.ts'
 import { queueDrafts, workOnce } from '../src/modules/ai/index.ts'
 
 const AUTO = process.env.AUTO_DRAFTS !== '0'
 const LEASE_SECONDS = Number(process.env.LEASE_SECONDS ?? 90)  // must be longer than the model's time limit
 let wake = () => {}
+await requireWall()
 const stopListening = await listen('draft', () => wake(), () => wake())
 
 const deleteOld = () => pool.query('select delete_old_chats() n')

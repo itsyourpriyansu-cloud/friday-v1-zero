@@ -18,6 +18,12 @@ export function log(event: string, data: Record<string, unknown> = {}) {
   console.log(JSON.stringify({ at: new Date().toISOString(), event, ...data }))
 }
 
+/** Each shop is kept apart by the database, but only for a limited user. With a wrong login the wall is silently off, so we stop instead. */
+export async function requireWall(db: { query: pg.Pool['query'] } = pool) {
+  const { rows } = await db.query(`select relname from pg_class where relnamespace = 'public'::regnamespace and relrowsecurity and not row_security_active(oid)`)
+  if (rows.length) throw new Error('SHOPS_NOT_SEPARATED: this database user can read every shop. Connect as app_user.')
+}
+
 /** Runs work inside one transaction that can see only this store's rows. */
 export async function withStore<T>(storeId: string, work: (db: pg.PoolClient) => Promise<T>): Promise<T> {
   const db = await pool.connect()

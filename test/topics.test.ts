@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { fold } from '../src/modules/ai/text.ts'
-import { named } from '../src/modules/ai/listings.ts'
+import { FIELDS, named } from '../src/modules/ai/listings.ts'
 import { REPLIES, topics } from '../src/modules/ai/topics.ts'
 import { checkAndFill } from '../src/modules/ai/checks.ts'
 import { ANSWERS, ITEMS, OTHER_SHOPS } from '../db/demo.ts'
@@ -114,7 +114,8 @@ test('the same question twice is not answered with the same sentence, and names 
 })
 
 test('every way of saying it passes the safety checks', () => {
-  for (const [topic, sets] of Object.entries(REPLIES)) for (const set of sets) for (const [language, lines] of Object.entries(set)) for (const l of lines) {
+  const ours = [...Object.entries(REPLIES), ...Object.entries(FIELDS).map(([topic, f]) => [topic, [f.lines]] as const)]
+  for (const [topic, sets] of ours) for (const set of sets) for (const [language, lines] of Object.entries(set)) for (const l of lines) {
     const facts = Object.fromEntries([...l.matchAll(/\{\{(\w+)\}\}/g)].map(m => [m[1]!, 'x']))
     assert.ok(checkAndFill(l, facts).ok, `${topic} ${language}: ${l} -> ${JSON.stringify(checkAndFill(l, facts))}`)
   }

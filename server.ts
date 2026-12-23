@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http'
 import type { AddressInfo } from 'node:net'
-import { AppError, listen, log, pool, withStore } from './src/db.ts'
+import { AppError, listen, log, pool, requireWall, withStore } from './src/db.ts'
 import { deleteAnswer, latestDraft, missingDetails, reportDraft, requestDraft, saveAnswer, saveItemDetail, sendReady } from './src/modules/ai/index.ts'
 import { type Access, buyerAccess, inbox, messagesAfter, sellerAccess, sellerStore, send } from './src/modules/chat/index.ts'
 
@@ -128,6 +128,7 @@ async function route(req: IncomingMessage, res: ServerResponse) {
 }
 
 export async function start(port: number) {
+  await requireWall()
   const stopListening = await listen('chat', id => { for (const pump of watching.get(id) ?? []) pump() }, wakeAll)
   const server = createServer((req, res) => {
     route(req, res).catch(err => {

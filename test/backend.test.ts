@@ -364,6 +364,12 @@ test('a boutique cannot reach another boutique by any address', async () => {
   assert.deepEqual(rows, [{ store_id: mine.storeId }])
 })
 
+test('the server refuses to start with a login that can read every shop', async () => {
+  const { requireWall } = await import('../src/db.ts')
+  await requireWall()
+  await assert.rejects(requireWall(owner as never), /SHOPS_NOT_SEPARATED/)
+})
+
 test('a seller who loses access is cut off while watching', async () => {
   const c = orderChat('in progress', 2), s = watch(studio(c, 'events'), seller(2))
   await s.ready; await until('history', () => s.messages.length > 0)

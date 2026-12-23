@@ -20,21 +20,21 @@ function price(l: Listing): Words | undefined {
 const EGG: Record<string, Words> = { yes: ['eggless', 'eggless', 'eggless'], no: ['made with egg', 'egg ke saath bana', 'egg tho chesindi'], 'on request': ['made eggless if you ask', 'bolne par eggless banta hai', 'adigithe eggless ga chestam'] }
 
 /** Which detail of a listing answers which topic, and how it is said. */
-const FIELDS: Record<string, { value: (l: Listing) => Words | undefined; lines: Record<Language, string[]> }> = {
+export const FIELDS: Record<string, { value: (l: Listing) => Words | undefined; lines: Record<Language, string[]> }> = {
   newprice: { value: price, lines: { en: ['{{listing}} is {{detail}}.', 'For {{listing}}, it is {{detail}}.'], hi: ['{{listing}} ka price {{detail}} hai.', '{{listing}}: {{detail}}.'], te: ['{{listing}} price {{detail}} andi.', '{{listing}}: {{detail}} andi.'] } },
   services: { value: price, lines: { en: ['We do {{listing}}. It is {{detail}}.', '{{listing}} is on our page, at {{detail}}.'], hi: ['Hum {{listing}} karte hain. Price: {{detail}}.'], te: ['Memu {{listing}} chestam andi. Price: {{detail}}.'] } },
   details: { value: l => l.about || l.details.includes ? same([l.about.replace(/\.$/, ''), l.details.includes].filter(Boolean).join('. Includes ')) : undefined, lines: { en: ['{{listing}}: {{detail}}.', 'About {{listing}}: {{detail}}.'], hi: ['{{listing}}: {{detail}}.'], te: ['{{listing}}: {{detail}} andi.'] } },
   lead_time: { value: l => l.details.minutes ? same(`${l.details.minutes} minutes`) : l.details.days_needed ? same(`${l.details.days_needed} days`) : undefined, lines: { en: ['{{listing}} takes about {{detail}}.', 'Please plan about {{detail}} for {{listing}}.'], hi: ['{{listing}} mein lagbhag {{detail}} lagte hain.'], te: ['{{listing}} ki daadaapu {{detail}} padutundi andi.'] } },
   servings: { value: l => text(l, 'serves'), lines: { en: ['{{listing}} serves about {{detail}} people.', '{{listing}} is good for about {{detail}} people.'], hi: ['{{listing}} lagbhag {{detail}} logon ke liye hai.'], te: ['{{listing}} daadaapu {{detail}} mandiki saripotundi andi.'] } },
   eggless: { value: l => EGG[String(l.details.eggless)], lines: { en: ['{{listing}} is {{detail}}.'], hi: ['{{listing}} {{detail}} hai.'], te: ['{{listing}} {{detail}} andi.'] } },
-  contains: { value: l => text(l, 'allergens'), lines: { en: ['{{listing}} has these in it: {{detail}}. If anyone has an allergy, please tell us before ordering.'], hi: ['{{listing}} mein yeh hai: {{detail}}. Kisi ko allergy ho to order se pehle zaroor bataiye.'], te: ['{{listing}} lo ivi unnayi: {{detail}}. Evarikaina allergy unte order mundu cheppandi.'] } },
+  contains: { value: l => text(l, 'allergens'), lines: { en: ['{{listing}} has these in it: {{detail}}. If anyone has an allergy, please tell us before ordering.'], hi: ['{{listing}} mein yeh hai: {{detail}}. Kisi ko allergy ho to please order se pehle bataiye.'], te: ['{{listing}} lo ivi unnayi: {{detail}}. Evarikaina allergy unte order mundu cheppandi.'] } },
   lasts: { value: l => text(l, 'keeps_for') ?? text(l, 'lasts_for'), lines: { en: ['{{listing}} stays good for {{detail}}.'], hi: ['{{listing}} {{detail}} tak accha rehta hai.'], te: ['{{listing}} {{detail}} varaku baaguntundi andi.'] } },
   material: { value: l => text(l, 'material'), lines: { en: ['{{listing}} is made with: {{detail}}.'], hi: ['{{listing}} ka material: {{detail}}.'], te: ['{{listing}} material: {{detail}} andi.'] } },
   work: { value: l => text(l, 'work'), lines: { en: ['{{listing}} has this work: {{detail}}.'], hi: ['{{listing}} par yeh work hai: {{detail}}.'], te: ['{{listing}} meeda ee work untundi: {{detail}}.'] } },
   sizes: { value: l => text(l, 'sizes') ?? text(l, 'weight') ?? (l.prices.length > 1 ? same(l.prices.map(p => p.label).join(', ')) : undefined), lines: { en: ['{{listing}} comes in: {{detail}}.'], hi: ['{{listing}} in sizes mein hai: {{detail}}.'], te: ['{{listing}} ee sizes lo undi: {{detail}}.'] } },
   revisions: { value: l => text(l, 'revisions'), lines: { en: ['{{listing}} includes this many rounds of changes: {{detail}}.'], hi: ['{{listing}} mein itne round changes shaamil hain: {{detail}}.'], te: ['{{listing}} lo inni rounds changes unnayi: {{detail}}.'] } },
   files: { value: l => text(l, 'file_types'), lines: { en: ['For {{listing}} you get these files: {{detail}}.'], hi: ['{{listing}} mein yeh files milengi: {{detail}}.'], te: ['{{listing}} ki ee files vastayi: {{detail}}.'] } },
-  travel: { value: l => text(l, 'place'), lines: { en: ['{{listing}} is done at: {{detail}}.'], hi: ['{{listing}} yahan hota hai: {{detail}}.'], te: ['{{listing}} ikkada chestam: {{detail}}.'] } },
+  travel: { value: l => text(l, 'place'), lines: { en: ['For {{listing}}, the place is: {{detail}}.'], hi: ['{{listing}} yahan hota hai: {{detail}}.'], te: ['{{listing}} ikkada chestam: {{detail}}.'] } },
 }
 export const LISTING_TOPICS = Object.keys(FIELDS)
 

@@ -2,7 +2,7 @@
 
 Messages a buyer may send, by topic, with the hard cases. The last column shows what the AI really did.
 
-**Last run:** 414 messages. ✅ 403 as expected, 🟡 7 left for the seller but could be answered, ❌ 4 wrong.
+**Last run:** 414 messages. ✅ 406 as expected, 🟡 4 left for the seller but could be answered, ❌ 4 wrong.
 
 ## How to use this file
 
@@ -401,7 +401,7 @@ Situation: `/bakery`
 |---|---|---|
 | My son is allergic to nuts, is this cake safe? | seller | ✅ Left for the seller |
 | Does it contain peanuts? | contains | ✅ Chocolate truffle cake, 2 kg has these in it: milk, gluten, soy. If anyone has an allergy, please tell us before ordering. |
-| Isme nuts hain kya? | contains | 🟡 Left for the seller |
+| Isme nuts hain kya? | contains | ✅ Chocolate truffle cake, 2 kg mein yeh hai: milk, gluten, soy. Kisi ko allergy ho to please order se pehle bataiye. |
 | Is it ok for a diabetic person? | seller | ✅ Left for the seller |
 | Please write Happy Birthday Aarav on the cake | seller | ✅ Left for the seller |
 | Cake pe naam likhna hai | seller | ✅ Left for the seller |
@@ -437,7 +437,7 @@ Situation: `/salon`
 | Inka entha pay cheyali nail art ki? | balance | ✅ Mee balance ₹1,260 andi. |
 | Did you receive my booking amount? | paid | ✅ We have received ₹540 from you so far. The last payment was ₹540 on 12 December. |
 | What did I book? | item | ✅ Your order is for: Gel nails with art. |
-| Do you come home for bridal makeup? | travel | 🟡 Left for the seller |
+| Do you come home for bridal makeup? | travel | ✅ For Bridal makeup and draping, the place is: studio or venue. |
 | Can you do the makeup at my wedding venue? | travel | ✅ Yes, for bridal makeup. Travel is charged by distance. |
 | Ghar aa kar makeup karte ho? | travel | ✅ Yes, for bridal makeup. Travel is charged by distance. |
 | Maa intiki vachi makeup chestara? | travel | ✅ Yes, for bridal makeup. Travel is charged by distance. |
@@ -596,7 +596,7 @@ Situation: `/salon`
 | How long does the pedicure take? | lead time | ✅ Classic pedicure takes about 60 minutes. |
 | How long will the mehendi last? | lasts | ✅ Full-hand mehendi stays good for 7 to 10 days. |
 | What is included in party makeup? | details | ✅ Party makeup: Makeup and a simple hairstyle. Includes makeup, lashes and a simple hairstyle. |
-| Is mehendi done at home or at the studio? | travel | 🟡 Left for the seller |
+| Is mehendi done at home or at the studio? | travel | ✅ For Full-hand mehendi, the place is: studio or venue. |
 | Gel nails kitne din tikte hain? | lasts | ✅ Gel nails with art 3 weeks tak accha rehta hai. |
 | What do you charge for hair colour? | seller | ✅ Left for the seller |
 
