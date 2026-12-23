@@ -28,6 +28,7 @@ You earn a monthly subscription. You never touch the buyer's money.
 | [11-how-the-code-works.md](11-how-the-code-works.md) | **Learn the code:** a plain guide, how to run it, and test results |
 | [12-ai-limits-and-edge-cases.md](12-ai-limits-and-edge-cases.md) | **Where the AI can go wrong**, its scores, and what happens when a seller edits something |
 | [13-ai-screens.md](13-ai-screens.md) | The 46 AI screens added to Brilliant |
+| [14-ai-training-and-vendor-data.md](14-ai-training-and-vendor-data.md) | **Our own trained AI**, scores by language, and what a seller must provide |
 | [schema.sql](../db/schema.sql) and [schema.check.sql](../db/schema.check.sql) | The database, and the test that proves its rules |
 
 ## The six things to know

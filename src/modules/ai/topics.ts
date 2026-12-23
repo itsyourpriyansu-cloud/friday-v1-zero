@@ -1,6 +1,7 @@
 // topics-v1: a small model of our own. It works out WHAT the buyer asks and in which language. Our code then writes the reply.
 // Train it with: node training/train.ts
 import { existsSync, readFileSync } from 'node:fs'
+import { hidePrivate } from './checks.ts'
 import type { Answer } from './models.ts'
 import type { Context } from './facts.ts'
 
@@ -89,6 +90,7 @@ const seller = (note = ''): Answer => ({ action: 'seller', reply: '', note })
 const best = (r: ReturnType<typeof classify>) => r.chance / (r.chance + r.seller)
 
 export function answer({ unanswered, facts }: Pick<Context, 'unanswered' | 'facts'>, model: Trained, limits = LIMITS): Answer {
+  unanswered = hidePrivate(unanswered)
   if (/^[\s\u{1F44D}\u{1F64F}\u{1F44C}\u{2764}\u{FE0F}\u{1F60A}\u{1F60D}\u{1F642}]+$/u.test(unanswered)) return { action: 'nothing', reply: '', note: '' }
   // A buyer may ask two things at once, so every sentence is read alone.
   const parts = unanswered.split(/[\n?!.,।]+|\b(?:and|also|aur|mariyu)\b/iu).map(p => p.trim()).filter(p => fold(p))
@@ -97,7 +99,7 @@ export function answer({ unanswered, facts }: Pick<Context, 'unanswered' | 'fact
   if (whole.seller > limits.whole || read.some((r, i) => r.seller > (fold(parts[i]!).includes(' ') ? limits.seller : 0.6))) return seller()
   if (read.some((r, i) => ABOUT_ORDER.includes(r.topic) && OTHERS.test(parts[i]!.replace(/\b(?:akka|amma)$/i, '')))) return seller()
   const sure = [...new Set((parts.length === 1 ? [whole] : [...read, whole]).filter(r => !r.topic.startsWith('s_') && best(r) >= limits.sure && r.chance > 0.12).map(r => r.topic))]
-  const asked = sure.filter(t => t !== 'thanks' && t !== 'hello')
+  const asked = sure.filter(t => !['thanks', 'hello', 'info'].includes(t))
   if (!asked.length) return sure.includes('thanks') ? { action: 'nothing', reply: '', note: '' } : sure.includes('hello') ? { action: 'reply', reply: REPLIES.hello![0]![whole.language], note: '' } : seller()
   if (asked.length > 2) return seller()
   const reply = asked.map(topic => {

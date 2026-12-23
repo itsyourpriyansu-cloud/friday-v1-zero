@@ -42,13 +42,13 @@ npm test
 
 ## Try the AI yourself
 
-This is a chat in the command line. You play the buyer and the real AI answers. Nothing is sent to anyone. In the project folder run:
+This is a chat in the command line. You play the buyer and our own trained AI answers. Nothing is sent to anyone. In the project folder run:
 
 ```powershell
 npm run try
 ```
 
-It starts the AI by itself, which can take a minute. Close other big apps first. The AI needs about 1.5 GB of memory.
+It starts at once and needs no extra memory.
 
 | Type | To |
 |---|---|
@@ -101,11 +101,11 @@ After each answer it asks "Good?". Type **y**, **n**, or the reply you would hav
 | One outside library, `pg` | Less to break, update and pay for. Three more are used only while developing |
 | No Redis | PostgreSQL already does the queue and the announcements |
 | The model in use is one row in a table | Going back to the old model is one change, with no restart |
-| The pretend AI stays | Its fixed replies are the score the real model must beat |
+| The pretend AI stays | Its fixed replies are the score any new model must beat |
 
 ## Test results, 23 December 2026
 
-Run on your PC with `npm test`: **32 of 32 passed**, last run after the real AI was connected. The database rules in `schema.check.sql` also pass.
+Run on your PC with `npm test`: **39 of 39 passed**, last run with our own trained model in use. The database rules in `schema.check.sql` also pass.
 
 | Target from [plan 10](10-ai-and-backend-first.md) | Result |
 |---|---|
@@ -128,7 +128,7 @@ Run on your PC with `npm test`: **32 of 32 passed**, last run after the real AI 
 
 | Missing | When |
 |---|---|
-| A trained language model. The untrained one works but is not good enough yet | Stage D |
+| Learning from the seller's edits by itself | After real use, with permission |
 | Limits on how fast one person can send messages | **Before anyone outside this PC can open it** |
 | Login screens. Demo sellers have a ready-made login | With the screens |
 | Checkout, quotes, WhatsApp code. Their tables exist | After stage E |

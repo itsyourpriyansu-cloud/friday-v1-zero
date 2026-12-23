@@ -48,7 +48,7 @@ function showDraft(d) {
   if (!d) return
   const line = (label, text) => { const p = document.createElement('p'), b = document.createElement('strong'); b.textContent = label + ' '; p.append(b, text); box.append(p) }
   if (d.reason === 'FACTS_CHANGED') return line('AI:', 'Something changed, such as a payment or a date. Ask for a new draft.')
-  if (!draft) return line('AI:', WHY[d.status] + (d.reason ? ` (${d.reason})` : ''))
+  if (!draft) return line('AI:', WHY[d.status] + (d.reason === 'UNKNOWN_FACT' && d.note ? ` The buyer asks about: ${d.note}. Save an answer and the AI can use it next time.` : d.reason ? ` (${d.reason})` : ''))
   line('The AI wrote:', d.template)
   line('Our code filled in:', d.body)
   line('Written by:', `${d.model} in ${d.tookMs} ms. Edit it below, then press Send.`)

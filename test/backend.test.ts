@@ -201,6 +201,21 @@ test('a draft uses real facts, appears live to the seller only, and is sent only
   kavya.stop(); ananya.stop(); await w.kill()
 })
 
+test('our own model answers in Telugu with this order\'s facts, and says which detail is missing', async () => {
+  await useModel('topics-v1')
+  const w = await worker(), c = orderChat('in progress', 0, 2)
+  await sellerSays(c, 'Cheppandi')
+  await buyerSays(c, 'Inka entha kattali andi?')
+  const { rows: [o] } = await owner.query('select (total_paise - paid_paise - cash_paise)::int / 100 balance from orders o join chats c on c.order_id = o.id where c.id = $1', [c.chatId])
+  const d = await draftFor(c)
+  assert.deepEqual([d.status, d.body], ['ready', `Mee balance ₹${o.balance.toLocaleString('en-IN')} andi.`])
+  await sellerSays(c, d.body, d.id)
+  await buyerSays(c, 'Do you deliver at home?')
+  const missing = await draftFor(c)
+  assert.deepEqual([missing.status, missing.reason, missing.note], ['needs_seller', 'UNKNOWN_FACT', 'delivery'])
+  await w.kill()
+})
+
 test('switching the model changes the very next draft, with no restart', async () => {
   const w = await worker(), c = orderChat('in progress')
   await buyerSays(c, 'balance?')

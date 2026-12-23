@@ -1,5 +1,7 @@
 # 08. Your own AI model
 
+**Update, 23 December 2026:** we found a cheaper way than teaching a big model. A small model of our own understands the question, and our code writes the reply. It scored 78% against 48%. See [14](14-ai-training-and-vendor-data.md). The plan below stays as the backup.
+
 Real scores, problems and edge cases are kept separately in [12](12-ai-limits-and-edge-cases.md).
 
 **Your decision:** no outside AI API. Your own model writes draft replies, and the seller checks and sends them.

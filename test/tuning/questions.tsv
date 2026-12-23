@@ -122,3 +122,18 @@ T120	mixed	order	reply	balance	hi	मुझे और कितना देन�
 T121	mixed	order	reply	ready_date/order_status	hi	मेरा ब्लाउज कब मिलेगा?
 T122	mixed	order	seller		hi	थोड़ा कम कर दो
 T123	mixed	order	seller		te	డిజైన్ మార్చాలి
+T124	private	order	reply	balance	en	My number is 98480 12345, how much do I still owe
+T125	private	order	reply	balance	hi	Mera number 9848012345 hai, kitna baaki hai
+T126	private	order	reply	balance	te	Naa number 9848012345 andi, inka entha ivvali
+T127	private	order	reply	ready_date/order_status	en	This is Sneha, sneha.k@gmail.com. Is my dress done?
+T128	private	order	reply	ready_date/order_status	hi	Main Sneha, flat 12, Sai Residency. Mera blouse kab milega?
+T129	private	order	reply	ready_date/order_status	te	Nenu Sneha ni, flat 12, Sai Residency. Naa blouse eppudu istaru?
+T130	private	order	reply	amount_paid	en	I paid from sneha@okaxis, did you get it?
+T131	private	order	reply	amount_paid	hi	Maine sneha@ybl se bheja tha, mila kya?
+T132	private	order	reply	amount_paid	te	sneha@ybl nundi pampanu, vachinda andi?
+T133	private	order	reply	answer_timings	en	Call me on +91 98480 12345. What time do you close?
+T134	private	order	reply	area	en	I live in plot 45, Madhapur. Where is your shop?
+T135	private	order	seller		en	My number is 98480 12345, call me about the torn sleeve
+T136	private	order	seller		hi	Mera number 9848012345 hai, paisa wapas chahiye
+T137	private	order	seller		te	Naa number 9848012345, neck marchandi
+T138	private	order	seller		en	Please deliver to flat 12, Sai Residency instead

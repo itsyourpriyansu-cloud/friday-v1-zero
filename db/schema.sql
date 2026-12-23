@@ -464,8 +464,8 @@ create table store_answers (
 );
 
 create table ai_models (
-  id text primary key,                                       -- 'templates-v1', 'draft-v1'
-  kind text not null check (kind in ('templates','llama')),
+  id text primary key,                                       -- 'templates-v1', 'topics-v1'
+  kind text not null check (kind in ('templates','llama','topics')),
   file_sha256 text,
   test_score jsonb,
   in_use boolean not null default false,
@@ -473,8 +473,8 @@ create table ai_models (
   check (kind <> 'llama' or file_sha256 is not null)
 );
 create unique index one_model_in_use on ai_models (in_use) where in_use;
-insert into ai_models (id, kind, in_use) values ('templates-v1', 'templates', true);
--- The untrained model. To use it: set in_use false on the old row, then true on this one.
+insert into ai_models (id, kind, in_use) values ('templates-v1', 'templates', false), ('topics-v1', 'topics', true);   -- our own trained model
+-- The big untrained model. To go back to any row: set in_use false on the old one, then true on the other.
 insert into ai_models (id, kind, file_sha256) values ('qwen3.5-2b-prompt-3', 'llama', 'aaf42c8b7c3cab2bf3d69c355048d4a0ee9973d48f16c731c0520ee914699223');
 
 create table ai_drafts (

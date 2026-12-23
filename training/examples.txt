@@ -352,3 +352,75 @@ Give it a little faster | can it be done sooner than that date | I am leaving to
 Thoda speed badhao | us date se pehle ho sakta hai | bahar ja rahi hoon, usse pehle chahiye | 15 se pehle ho jayega | do din pehle mil jaye to achha | kal hi chahiye | isi hafte ho sakta hai kya | der mat karna
 == s_date te
 Konchem fast ga cheyandi | aa date kanna mundu avtunda | ooru veltunna, anthaku mundu kavali | 15 lopu ayipotunda | rendu rojulu mundu iste baguntundi | repe kavali | ee week lone avtunda | late cheyakandi
+
+# Private details and small talk around a question. Hidden details arrive here as nothing, so the words around them must not confuse the model.
+
+== info en
+My number is | you can reach me on | my name is Priya | this is Sneha here | I stay at | my address is | my email is | my order number is | order id | here is my number | I am the one with the red saree | this is my new number | contact me at | my upi id is | I came to your shop last week | hope you are doing well | I am from Kukatpally | we met at the exhibition | my alternate number | landmark is near the temple | I am messaging about my order | I ordered last month | my mail id | pin code is | I paid from this upi | call on this number if needed | writing from my husband's phone
+== info hi
+Mera number hai | mera naam Priya hai | main Sneha bol rahi hoon | mera address hai | main yahan rehti hoon | mera email | order number hai | yeh mera naya number hai | is number pe call karna | meri upi id | pichle hafte aayi thi shop pe | aap kaise ho | umeed hai aap theek honge | main Kukatpally se hoon | exhibition mein mile the | dusra number | mandir ke paas rehti hoon | apne order ke baare mein puchna hai | pichle mahine order kiya tha | pin code hai | is upi se pay kiya tha | ghar ka pata
+== info te
+Naa number | naa peru Priya | nenu Sneha ni matladutunna | naa address | nenu ikkada untanu | naa email | order number | idi naa kotha number | ee number ki call cheyandi | naa upi id | poyina vaaram shop ki vachanu | ela unnaru | bagunnara andi | nenu Kukatpally nundi | exhibition lo kalisam | inko number | gudi daggara untam | naa order gurinchi adugutunna | poyina nela order chesa | pin code | ee upi nundi pay chesa | maa illu
+
+# Telugu and Hindi letters. English words are spelt by ear in these scripts, so they need examples of their own.
+
+== balance te
+బ్యాలెన్స్ చెప్పండి | నా బ్యాలెన్స్ ఎంత ఉంది | ఇంకా ఎంత కట్టాలి | మిగిలిన డబ్బు ఎంత | పెండింగ్ అమౌంట్ ఎంత
+== balance hi
+मेरा बैलेंस कितना है | कितना बाकी है | और कितना पेमेंट करना है | पेंडिंग अमाउंट बताओ | बैलेंस बताइए
+== ready te
+నా ఆర్డర్ రెడీ అయ్యిందా | బ్లౌజ్ ఎప్పుడు రెడీ | ఆర్డర్ స్టేటస్ ఏంటి | ఎప్పుడు తీసుకోవాలి | పని ఎంత వరకు వచ్చింది | స్టిచింగ్ అయ్యిందా
+== ready hi
+ऑर्डर कब मिलेगा | मेरा ड्रेस रेडी है क्या | ऑर्डर का स्टेटस क्या है | सिलाई हो गई क्या | कब लेने आऊं | कितने दिन लगेंगे
+== price te
+మొత్తం ఎంత | ధర ఎంత | టోటల్ ఎంత అవుతుంది
+== price hi
+टोटल कितना है | कीमत क्या है | पूरा कितना होगा
+== paid te
+నేను ఎంత కట్టాను | అడ్వాన్స్ వచ్చిందా | పేమెంట్ అందిందా
+== paid hi
+मैंने कितना दिया है | एडवांस मिल गया क्या | पेमेंट मिला क्या
+== area te
+మీ షాప్ ఎక్కడ | అడ్రస్ పంపండి | లొకేషన్ ఎక్కడ
+== area hi
+आपकी दुकान कहां है | एड्रेस भेजिए | लोकेशन बताओ
+== timings te
+షాప్ టైమింగ్స్ ఏంటి | ఎప్పుడు ఓపెన్ చేస్తారు | ఆదివారం ఉంటుందా
+== timings hi
+दुकान कब खुलती है | शॉप का टाइम क्या है | संडे को खुला है क्या
+== trial te
+ట్రయల్ ఉంటుందా | ట్రయల్ ఎప్పుడు
+== trial hi
+ट्रायल मिलेगा क्या | ट्रायल कब होगा
+== fabric te
+నా క్లాత్ తీసుకురావచ్చా | ఫ్యాబ్రిక్ నేను ఇవ్వాలా
+== fabric hi
+अपना कपड़ा ला सकती हूं | कपड़ा मैं दूं क्या
+== thanks te
+ధన్యవాదాలు | సరే అండి | థాంక్స్
+== thanks hi
+धन्यवाद | ठीक है | थैंक यू
+== s_discount te
+కొంచెం తగ్గించండి | డిస్కౌంట్ ఉందా | రేట్ ఎక్కువ ఉంది
+== s_discount hi
+कुछ कम कीजिए | डिस्काउंट मिलेगा | बहुत महंगा है
+== s_change te
+రంగు మార్చండి | స్లీవ్స్ పొడుగు చేయండి | నెక్ మార్చాలి
+== s_change hi
+रंग बदल दो | गला छोटा कर दो | बाजू लंबी करो
+== s_complaint te
+బాగోలేదు | ఎందుకు లేట్ | సరిగ్గా లేదు | ఫోన్ ఎత్తట్లేదు
+== s_complaint hi
+अच्छा नहीं है | इतनी देर क्यों | फिटिंग खराब है | फोन नहीं उठाते
+== s_refund te
+డబ్బులు వెనక్కి ఇవ్వండి | ఆర్డర్ క్యాన్సిల్ చేయండి
+== s_refund hi
+पैसे वापस करो | ऑर्डर कैंसल करना है
+== s_date te
+తొందరగా కావాలి | ముందే ఇవ్వగలరా
+== s_date hi
+जल्दी चाहिए | पहले दे सकते हो क्या
+== s_new te
+ఇలాంటి బ్లౌజ్ కావాలి | కొత్త ఆర్డర్ ఇవ్వాలి
+== s_new hi
+ऐसा ब्लाउज चाहिए | नया ऑर्डर देना है

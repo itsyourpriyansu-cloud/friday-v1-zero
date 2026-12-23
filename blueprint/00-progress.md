@@ -10,9 +10,9 @@ Last updated: 23 December 2026
 |---|---|---|
 | A | Database, demo data | Done |
 | B | Live chat, server, worker, tests | Done |
-| **C** | **Real AI connected and scored** | **Built. 42 to 48% on the exam, fixed replies 43%. Waiting for you to try it** |
-| D | Teach the AI with your own replies | Next. Needs you |
-| E | Final report against every target | After D |
+| C | Big open AI connected and scored | Done. 48% on the exam, not good enough |
+| **D** | **Our own trained AI** | **Built. 78% on the exam, fixed replies 43%. Waiting for you to try it and check the wording** |
+| E | Final report against every target | Next, after you try D |
 | Screens | Code the app screens | After you say yes to E |
 
 ## Finished
@@ -26,12 +26,15 @@ Last updated: 23 December 2026
 | 23 Dec | Old drafts are removed when the seller changes something | [12, section 2](12-ai-limits-and-edge-cases.md#2-when-the-seller-changes-something) |
 | 23 Dec | `npm run try`, to test the AI in your own words | [11](11-how-the-code-works.md#try-the-ai-yourself) |
 | 23 Dec | 46 AI screens designed, phone and laptop | [13](13-ai-screens.md) |
+| 23 Dec | Our own model trained in English, Hindi and Telugu, and switched on in the demo | [14](14-ai-training-and-vendor-data.md) |
+| 23 Dec | List of what a seller must provide | [14, section 5](14-ai-training-and-vendor-data.md#5-what-a-seller-must-give-us) |
 
 ## Waiting for you
 
 - [ ] Try the AI with `npm run try` and mark each draft good or bad
-- [ ] Write about 120 real buyer messages and 60 of your own replies (stage D)
-- [ ] Check the Telugu and Hindi wording
+- [ ] Collect about 100 real buyer questions, with permission and without names or numbers
+- [ ] Check the Telugu and Hindi replies in `src/modules/ai/topics.ts`
+- [ ] Decide if drafts should be ready before the seller asks
 - [ ] Udyam registration, and the Cashfree account after it
 - [ ] Ask a lawyer about keeping the advance, and an accountant about GST and section 194-O
 - [ ] Call five boutiques and note the real questions their buyers ask

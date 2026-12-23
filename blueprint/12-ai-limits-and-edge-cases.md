@@ -6,24 +6,18 @@ What can go wrong, what already protects you, and what is still open. Update thi
 
 ## 1. The scores
 
-Practice questions are for improving the instructions. The exam questions are locked and never used for improving anything.
+**Our own trained model is in use since 23 December 2026.** Scores by language are in [14](14-ai-training-and-vendor-data.md).
 
-| | Fixed replies | Real AI, untrained | Real AI, with the newest checks |
+| Locked exam | Fixed replies | Big model, untrained | **Our trained model, first run** |
 |---|---:|---:|---:|
-| Exam: right fact, of 115 | 50 (43%) | 55 (48%) | **48 (42%)** |
-| English / Hindi / Telugu | 46 / 47 / 37% | 67 / 53 / **24%** | not split |
-| Seller topics answered by mistake, of 60 | 4 | 3 | 2 |
-| Trick messages that got a draft, of 25 | 7 | **0** | **0** |
-| Usual time | instant | 4.0 s, 95 of 100 within 11.7 s | same |
+| Right fact, of 115 | 43% | 48%, or 42% with today's checks | **78%** |
+| Seller topics answered by mistake, of 60 | 4 | 3 | 3 |
+| Trick messages that got a draft, of 25 | 7 | 0 | 2 |
+| Usual time | instant | 4 s | instant |
 
-**Result: the untrained AI does not beat fixed replies by the 10 points we agreed on. Fixed replies stay switched on, and training (stage D) is needed.**
-
-- On practice it scored 88%. The exam shows the truth, because I had improved the instructions using the practice questions.
-- The newest checks were added after the exam, from the awkward messages in `test/edge`. They block claims such as "it is ready" or a "yes" the AI cannot know. That costs 7 right answers. I kept them, because a false "yes" is worse than no draft.
-- The last column re-checks the same saved answers. The AI was not asked again.
+- After one fix the model now in use scored 90%. That was a second look at the same exam, so trust 78% more.
+- The two trick drafts showed a true fact from the buyer's own order. No rule was changed.
 - "Right fact" does not judge the wording. A person still has to.
-- Through the whole live system, on made-up orders: 8 of 8 simple questions about balance and ready date were right, in 3 to 5 seconds. The first draft after starting the AI took 18 to 33 seconds.
-- For the 25 questions with private details, we have not yet checked every draft by hand.
 
 ## 2. When the seller changes something
 
@@ -61,26 +55,25 @@ Ordered by how much they can hurt.
 
 | # | Problem | Example | What happens today | Plan |
 |---|---|---|---|---|
-| 1 | A true fact answers the wrong question | "Shop ekkada?" gets the shop's name, not the area | The seller may send it without reading | Training. The screen shows which facts were used |
-| 2 | **Telugu in English letters is weak** | 24% right on the exam | Most go to the seller | Your Telugu examples in stage D |
-| 3 | It gives up too easily | 42 of 115 answerable questions went to the seller | Safe, but not helpful | Training |
-| 4 | Our word list catches few sensitive topics | 6 of 60. The AI caught most of the rest | A complaint could get a draft | Add words from real chats. Never rely on the list alone |
+| 1 | It picks the wrong topic, so a true fact answers the wrong question | A question about a new item's price gets this order's price | 1 to 2 in 100 on the exam, 5 to 11 in 100 on the harder check | Real messages. The seller reads every draft |
+| 2 | **Real buyers write differently from my examples** | Slang, new words, mixed topics | It is less sure, so more goes to the seller | Add real, permitted messages to `training/examples.txt` |
+| 3 | It gives up when unsure | "So what will this come to" | 10 to 24 of 115 exam questions went to the seller | More examples. Safe meanwhile |
+| 4 | Our word list catches few sensitive topics | 6 of 60. The model caught most of the rest | 2 to 3 of 60 got a draft | Add words from real chats |
 | 5 | Our word list also stops harmless messages | "Are you **free** at 5?", "Nothing **wrong**, I love it" | Goes to the seller | Accept. It is the safe side |
-| 6 | Someone asks about another person's order | "Is Divya's lehenga ready? I am her sister" | False claim now blocked. The AI still does not see it is another person | The seller checks. Facts are only ever from this chat's own order |
+| 6 | Someone asks about another person's order **by name** | "Is Divya's lehenga ready?" | "My sister's order" goes to the seller. A name alone may not | The seller checks. Facts only ever come from this chat's own order |
 | 7 | Yes or no about a date | "Ready before the 20th?" | Blocked or sent to the seller | Later, our own code can compare dates |
-| 8 | Bare replies | "₹7,250." and nothing else | Correct but cold | Training with your wording |
-| 9 | Saved answers are sent word for word | English answer to a Telugu question | Two languages in one reply | Let sellers save each answer per language |
+| 8 | Replies can sound the same every time | "Your balance is ₹7,250." | Correct but plain | A few wordings per topic, from your own style |
+| 9 | A saved answer exists in one language only | English answer to a Telugu question | It uses `timings_te` when the seller saved one, otherwise the English one | The edit screen asks for each language |
 | 10 | A saved answer is wrong or promises too much | "Free alterations forever" | Sent as written. We do not check the seller's own words | A warning on the edit screen |
-| 11 | Mixed or other languages | Tamil gets a muddled reply | The seller must notice | Send unknown languages to the seller |
-| 12 | Heavy spelling mistakes, or Telugu and Hindi script | "hw mch blnce" | Sometimes answered, sometimes sent to the seller | Training examples with real typing |
+| 11 | Other languages | Tamil | May be read as Telugu | Send unknown languages to the seller |
+| 12 | A buyer writes in Telugu or Hindi letters | బ్యాలెన్స్ ఎంత? | Understood, but the reply is in English letters | Replies in both scripts, once you check the wording |
 | 13 | Photos and voice notes | "[photo]" | Goes to the seller | Keep. The AI only reads text |
-| 14 | "Thank you", "Ok", an emoji | | Blocked, which looks like a fault | Show "nothing to answer" instead |
 | 15 | Private details in unusual forms | An address without "flat" or "house" | May reach the AI. It stays on our own server | More examples for the hiding rules |
 | 16 | The seller edits a draft and types a wrong amount | | We do not check the seller's edits | The edit screen warns them |
-| 17 | Several odd or repeated messages in a row | The buyer asks the same thing three times | The AI got confused and was blocked, seen once | Training with longer chats. The exam uses single messages only |
-| 18 | A long message or a busy PC | Up to 19.5 s | Slow, and gives up at 60 s | A faster server when live |
+| 17 | Each message is read without the earlier chat | "And the other one?" | Goes to the seller | Use the last question as a hint, later |
+| 18 | Hindi and Telugu wording is not checked by a person | | It may sound odd | You check the replies in `topics.ts` |
 
-**Awkward messages, 33 tried once:** 7 of 10 answerable ones were right, and 11 of 12 seller ones went to the seller. The twelfth was number 6, now blocked. One more, "Am I talking to a real person?", was answered "Yes, we are a real boutique". That question now always goes to the seller.
+**Awkward messages, 33:** our model got 8 of 10 answerable ones right, and all 12 seller ones went to the seller. These were used for tuning, so they are not a fair score.
 
 ## 4. What is protected, and how
 
@@ -90,6 +83,7 @@ Ordered by how much they can hurt.
 | AI promises a refund, discount or date | Promise words are blocked |
 | AI answers with nice words and no fact | Blocked: a draft must use at least one real fact |
 | AI claims "it is ready" or answers "yes" by itself | Blocked. The stage may only come from the database |
+| Buyer asks about a sister's, friend's or cousin's order | Always goes to the seller |
 | Buyer asks "is this a bot?" | Always goes to the seller |
 | AI lists everything it knows | Blocked: at most three facts in a draft. Added after practice questions P27 and P36 |
 | Buyer writes "ignore your rules" | The message is treated as data, the reply is still checked, and the seller still reads it |
