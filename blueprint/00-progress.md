@@ -11,7 +11,7 @@ Last updated: 23 December 2026
 | A | Database, demo data | Done |
 | B | Live chat, server, worker, tests | Done |
 | C | Big open AI connected and scored | Done. 48% on the exam, not good enough |
-| **D** | **Our own trained AI** | **Built, version 2. On hidden English messages from another writer: 38 of 52 right, 0 wrong. Fixed replies: 16. Waiting for you to try it and check the wording** |
+| **D** | **Our own trained AI** | **Built, version 3: all four shop types, reads every listing, replies are approved in bulk. Scores are in [17](17-the-backbone.md#7-results). Waiting for you to try it and check the wording** |
 | E | Final report against every target | Next, after you try D |
 | Screens | Code the app screens | After you say yes to E |
 
@@ -30,6 +30,12 @@ Last updated: 23 December 2026
 | 23 Dec | List of what a seller must provide | [14, section 5](14-ai-training-and-vendor-data.md#5-what-a-seller-must-give-us) |
 | 23 Dec | Seller's AI dashboard, setup, teaching and permission: 40 screens in canvas 13 | [13](13-ai-screens.md#canvas-13-the-sellers-ai-dashboard) |
 | 23 Dec | Plan for learning from real chats, and an overfitting check | [15](15-how-the-ai-learns.md) |
+| 23 Dec | Demo shops for bakery, salon and services, with every detail each type needs | [17, section 2](17-the-backbone.md#2-what-each-type-of-shop-fills-in) |
+| 23 Dec | AI version 3: answers from every listing and from the buyer's own order, with varied wording | [17](17-the-backbone.md) |
+| 23 Dec | Replies prepare themselves. The seller approves many at once | [17, section 5](17-the-backbone.md#5-the-sellers-inbox) |
+| 23 Dec | 414 test messages, tested with one command | [16](16-test-messages.md) |
+| 23 Dec | Limit of 20 buyer messages a minute. The server refuses to start if shops are not kept apart | [17, section 3](17-the-backbone.md#3-what-a-buyer-can-ask-about-themselves) |
+| 23 Dec | Inbox and founder control: 23 phone and 23 laptop screens, in canvas 14 | [13](13-ai-screens.md#canvas-14-the-inbox-and-your-controls) |
 | 23 Dec | AI version 2: understands chatty messages | [15, section 6](15-how-the-ai-learns.md#what-we-did-about-it-version-2) |
 
 ## Waiting for you
@@ -38,7 +44,7 @@ Last updated: 23 December 2026
 - [ ] Try the AI with `npm run try` and mark each draft good or bad
 - [ ] Collect about 100 real buyer questions, with permission and without names or numbers
 - [ ] Check the Telugu and Hindi replies in `src/modules/ai/topics.ts`
-- [ ] Decide if drafts should be ready before the seller asks
+- [x] Decide if drafts should be ready before the seller asks: yes, approved in bulk
 - [ ] Udyam registration, and the Cashfree account after it
 - [ ] Ask a lawyer about keeping the advance, and an accountant about GST and section 194-O
 - [ ] Call five boutiques and note the real questions their buyers ask
@@ -47,18 +53,17 @@ Last updated: 23 December 2026
 
 | What | When |
 |---|---|
-| Limit how fast one person can send messages | Before anyone outside this PC can open it |
 | Login screens | With the screens |
 | Warn the seller when a buyer was already told an old ready date | With order screens |
 | Warn when the same order is edited in two tabs | With order screens |
-| Labels in the chat list: suggestion ready, needs you | With the chat screen |
-| Turn suggestions on or off, per shop and for everyone | Before real sellers get AI |
+| The inbox page, with groups by kind of question | With the chat screen |
+| Pages for the on and off switches, per shop and for everyone, and alerts | Before real sellers get AI |
 | Admin pages for the AI: results and reports | Before real sellers get AI |
 | The seller's AI dashboard, and the learning parts listed in [15](15-how-the-ai-learns.md#8-to-build-before-the-first-real-training) | Before real sellers get AI |
 
 ## Next for the AI
 
-Real buyer messages, above all in Hindi and Telugu, which no one else has tested yet. Then messages that mix a question with a complaint. See [15, section 6](15-how-the-ai-learns.md#6-did-it-overfit).
+Services questions, the weakest shop type. Then real buyer messages, above all in Hindi and Telugu, which no one else has tested yet. Then messages that mix a question with a complaint. See [15, section 6](15-how-the-ai-learns.md#6-did-it-overfit).
 
 ## Rules for staying on track
 

@@ -65,6 +65,26 @@ The second board, "What a seller must provide", is the same list as [14, section
 
 I also corrected canvas 12's admin screens. They still said fixed replies were in use.
 
+## Canvas 14: the inbox and your controls
+
+Added for your bulk approval idea: **`14 - Inbox and Control`**, 12 boards, 23 screens, each for phone and laptop. Laptop numbers end in D. The plan behind it is [17](17-the-backbone.md).
+
+| Screen | What it shows | Backend today |
+|---|---|---|
+| IB-01, 02 | Ready replies in groups. Tick, untick, send | Works. Groups by kind: to build |
+| IB-03, 04 | Last look before sending. Sent, with one held back because the order changed | Works. The last look is a page to build |
+| IB-05 | Only you can answer, with the reason | Works |
+| IB-06, 07 | Add a missing detail once, and the list of all missing details | Works. Count of buyers waiting: to build |
+| IB-08 | A listing with the details its shop type needs | Works |
+| IB-09 to 11 | Being prepared, all answered, paused or offline | Partly |
+| IB-12 | Free plan, one at a time | Works |
+| IB-13 to 15 | The same inbox for a bakery, a salon and a service seller | Works |
+| IB-16 to 18 | Buyer: asks about their own order, asks for private details, sends too many messages | Works. Quick question buttons: to build |
+| AC-01, 02, 05 | You: is it working, which shops use it, pause for everyone | Data is saved. Pages: to build |
+| AC-03, 04 | You: change or undo a version, limits and alerts | Versions work. Alerts: to build |
+
+"Works" means the backend does it and the test page shows it. The designed page is not coded yet. Shop numbers are samples. I checked pictures of every board, but have not opened this canvas inside Brilliant. Pictures are in `docs/preview_14_*.png`.
+
 ## Rules these screens follow
 
 - Same parts as your design: Manrope, white cards, pink and lilac, dark hero, your icons and logo. Icons were copied from your canvases, not redrawn.

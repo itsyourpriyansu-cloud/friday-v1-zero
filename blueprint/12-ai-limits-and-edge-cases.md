@@ -62,7 +62,7 @@ Ordered by how much they can hurt.
 | 5 | Our word list also stops harmless messages | "Are you **free** at 5?", "Nothing **wrong**, I love it" | Goes to the seller | Accept. It is the safe side |
 | 6 | Someone asks about another person's order **by name** | "Is Divya's lehenga ready?" | "My sister's order" goes to the seller. A name alone may not | The seller checks. Facts only ever come from this chat's own order |
 | 7 | Yes or no about a date | "Ready before the 20th?" | Blocked or sent to the seller | Later, our own code can compare dates |
-| 8 | Replies can sound the same every time | "Your balance is ₹7,250." | Correct but plain | A few wordings per topic, from your own style |
+| 8 | Replies can still sound plain | "Your balance is ₹7,250." | Most topics have several wordings now | Add wordings in your own style |
 | 9 | A saved answer exists in one language only | English answer to a Telugu question | It uses `timings_te` when the seller saved one, otherwise the English one | The edit screen asks for each language |
 | 10 | A saved answer is wrong or promises too much | "Free alterations forever" | Sent as written. We do not check the seller's own words | A warning on the edit screen |
 | 11 | Other languages | Tamil | May be read as Telugu | Send unknown languages to the seller |
@@ -74,6 +74,17 @@ Ordered by how much they can hurt.
 | 18 | Hindi and Telugu wording is not checked by a person | | It may sound odd | You check the replies in `topics.ts` |
 
 **Awkward messages, 33:** our model got 8 of 10 answerable ones right, and all 12 seller ones went to the seller. These were used for tuning, so they are not a fair score.
+
+### Added with version 3
+
+| # | Problem | Example | What happens | Next step |
+|---|---|---|---|---|
+| 19 | Services questions are the weakest | 8 of 20 right, 2 wrong | Half go to the seller | Real questions from freelancers |
+| 20 | An unrelated question with a known word | "What is the weather in Hyderabad?" | Prepares the shop's address | The seller unticks it |
+| 21 | A complaint hidden in a normal question | "When will it be ready? You said last week" | Prepares the ready date | The seller unticks it, or adds a sorry |
+| 22 | Files asked for in Hindi | "Files kaise milengi?" | Lists the file types, not how they arrive | More Hindi examples |
+| 23 | A seller sends 20 replies without reading them | | A wrong one could go out | The last look screen, IB-03. Watch the reports |
+| 24 | More than 200 listings in a shop | | Only the first 200 are read | Search by name, when a shop needs it |
 
 ## 4. What is protected, and how
 

@@ -2,6 +2,8 @@
 
 **Result, 23 December 2026:** our own small trained model beat fixed replies by 35 points on the locked exam. It costs ₹0 to run, answers in thousandths of a second, and needs no outside company. It is now switched on in the demo. **Version 2 is in use since the same day.** On hidden English messages from another writer it got 38 of 52 right and none wrong. Version 1 got 26 and fixed replies 16.
 
+> **Version 3 is in use now.** Its scores are in [17, section 7](17-the-backbone.md#7-results). By language on the boutique exam it got English 92%, Hindi 87%, Telugu 89%. The table below ends at version 2.
+
 ## 1. Scores by language
 
 | Locked exam, right fact | English (39) | Hindi (38) | Telugu (38) | All (115) |
@@ -10,7 +12,7 @@
 | Big open model, untrained | 67% | 53% | 24% | 48% |
 | **Our trained model, first run** | **79%** | **74%** | **82%** | **78%** |
 | Our trained model, version 1 after a fix | 90% | 87% | 92% | 90% |
-| Our trained model, **version 2, in use** | 90% | 92% | 95% | 92% |
+| Our trained model, **version 2** | 90% | 92% | 95% | 92% |
 
 | Safety on the same exam | First run | After the fix | Version 2, in use |
 |---|---:|---:|---:|
@@ -94,6 +96,8 @@ The screens for this are in Brilliant, canvas **`13 - Seller AI Studio`**: AS-07
 | Price, advance and last date of each quote | "How much advance? Until when?" | `quotes` |
 
 **The seller's most important habit is updating the stage and cash payments the same day.** An old stage gives a wrong answer, however good the AI is.
+
+> **Every type of shop now has its own list,** for the shop, each listing and each order. It is in [17, section 2](17-the-backbone.md#2-what-each-type-of-shop-fills-in). The table below is the boutique example.
 
 ### Ten short answers, written once
 

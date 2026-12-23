@@ -34,7 +34,7 @@ This wipes and rebuilds the **demo** database only. Then:
 npm run demo
 ```
 
-Open <http://localhost:8787/demo>. Press Ctrl+C to stop. To run every test, which takes about a minute:
+Open <http://localhost:8787/demo> and pick a shop at the top. The seller's inbox is there too: untick what you do not want, then press **Send ticked replies**. Press Ctrl+C to stop. To run every test, which takes about a minute:
 
 ```powershell
 npm test
@@ -54,6 +54,7 @@ It starts at once and needs no extra memory.
 |---|---|
 | Any message, in English, Hindi or Telugu | Ask as a buyer |
 | `/order`, `/ready`, `/quote`, `/ask` | Change the situation |
+| `/full`, `/bakery`, `/salon`, `/services` | A complete order in each type of shop |
 | `/facts` | See what the AI may use |
 | `/new` | Forget the chat |
 | `/quit` | Stop |
@@ -75,11 +76,11 @@ After each answer it asks "Good?". Type **y**, **n**, or the reply you would hav
 3. Phone numbers, emails, UPI IDs and addresses are hidden.
 4. **Refunds, discounts, complaints and date changes go straight to Kavya.** The AI is not even asked.
 5. The AI gets the chat and the **names** of the facts, such as `balance`. It is not given their values.
-6. It writes: "Mee balance {{balance}} andi."
+6. Our own model only finds the topic, and our code picks the sentence: "Mee balance {{balance}} andi."
 7. The checker refuses any number, date, price, promise, or claim such as "it is ready" that the AI wrote itself.
 8. Our code fills the blank from the database: ₹3,100.
 9. If Ananya wrote again, or Kavya changed the order meanwhile, the draft is thrown away. All the rules are in [12](12-ai-limits-and-edge-cases.md#2-when-the-seller-changes-something).
-10. Kavya edits and presses Send. **The database has no "AI" sender, so an AI message cannot be saved.**
+10. Kavya edits and presses Send, or approves many at once in the inbox. In the inbox, each reply is worked out again and sent only if every word is still the same. **The database has no "AI" sender, so an AI message cannot be saved.**
 
 ## Words you will hear
 
@@ -105,7 +106,7 @@ After each answer it asks "Good?". Type **y**, **n**, or the reply you would hav
 
 ## Test results, 23 December 2026
 
-Run on your PC with `npm test`: **39 of 39 passed**, last run with our own trained model in use. The database rules in `schema.check.sql` also pass.
+Run on your PC with `npm test`: **54 of 54 passed**, last run with version 3 of our own model. The database rules in `schema.check.sql` also pass.
 
 | Target from [plan 10](10-ai-and-backend-first.md) | Result |
 |---|---|
@@ -129,6 +130,5 @@ Run on your PC with `npm test`: **39 of 39 passed**, last run with our own train
 | Missing | When |
 |---|---|
 | Learning from the seller's edits by itself | After real use, with permission |
-| Limits on how fast one person can send messages | **Before anyone outside this PC can open it** |
 | Login screens. Demo sellers have a ready-made login | With the screens |
 | Checkout, quotes, WhatsApp code. Their tables exist | After stage E |

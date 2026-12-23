@@ -27,9 +27,11 @@ You earn a monthly subscription. You never touch the buyer's money.
 | [10-ai-and-backend-first.md](10-ai-and-backend-first.md) | **What happens next:** the AI and backend, built and tested on your PC, with targets |
 | [11-how-the-code-works.md](11-how-the-code-works.md) | **Learn the code:** a plain guide, how to run it, and test results |
 | [12-ai-limits-and-edge-cases.md](12-ai-limits-and-edge-cases.md) | **Where the AI can go wrong**, its scores, and what happens when a seller edits something |
-| [13-ai-screens.md](13-ai-screens.md) | The 86 AI screens added to Brilliant, with the seller's AI dashboard |
+| [13-ai-screens.md](13-ai-screens.md) | The 132 AI screens added to Brilliant: chat, the seller's AI dashboard, the inbox and your controls |
 | [14-ai-training-and-vendor-data.md](14-ai-training-and-vendor-data.md) | **Our own trained AI**, scores by language, and what a seller must provide |
 | [15-how-the-ai-learns.md](15-how-the-ai-learns.md) | **How the AI gets better from real chats**, and the overfitting check |
+| [16-test-messages.md](16-test-messages.md) | **414 messages to test the AI with**, for every type of shop, and what it answered |
+| [17-the-backbone.md](17-the-backbone.md) | **The main idea of the AI:** listings, bulk approval, privacy, cost, and how you control it |
 | [schema.sql](../db/schema.sql) and [schema.check.sql](../db/schema.check.sql) | The database, and the test that proves its rules |
 
 ## The six things to know

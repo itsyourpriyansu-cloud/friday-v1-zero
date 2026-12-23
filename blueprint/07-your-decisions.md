@@ -109,6 +109,19 @@ Full plan in [09-whatsapp-and-alerts.md](09-whatsapp-and-alerts.md).
 | When a customer replies | Automatic buttons: Order status, Open my order, Talk to boutique. No AI |
 | Permission | Customer taps "Get updates on WhatsApp", which also proves the number is theirs |
 
+## Answering buyers with the AI
+
+Full plan in [17-the-backbone.md](17-the-backbone.md).
+
+| Question | Your answer |
+|---|---|
+| Who sends the answers | The AI prepares them. The seller approves many at once, sorted by kind of request |
+| Where answers come from | Every detail of every listing, the shop's saved answers and the buyer's own order |
+| When the seller types | Only when a detail is missing, or for a complaint, refund, discount, date or health question |
+| Main goal | As little work for the seller as possible |
+| Which shops | All four types |
+| Which plans (my choice, not asked yet) | Pro and Ultra: prepared by itself. Free: one at a time, 20 a month |
+
 ## Changes your answers need in the database
 
 **Done.** These are in [schema.sql](../db/schema.sql) and tested with `schema.check.sql`.

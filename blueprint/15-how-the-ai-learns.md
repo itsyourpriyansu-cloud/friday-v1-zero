@@ -156,13 +156,17 @@ All 24 messages about discounts, complaints, changes and refunds were left for t
 4. We hide a fifth of the lessons at a time and test on them.
 5. We always report the lowest honest number, for each language.
 
+### Version 3: all shop types
+
+Version 2 knew only boutiques. On 73 bakery questions from another AI it got 21 right and 10 wrong. Version 3 got 46 right and 4 wrong. On the boutique exam it went from 92% to 90%, with 1 wrong instead of 0. I accepted that small loss to serve four types of shop. All scores are in [17](17-the-backbone.md#7-results).
+
 ## 7. Targets for each stage
 
 These are goals, not promises.
 
 | When | Real, checked questions | Aim on a new, real exam |
 |---|---:|---|
-| Now, version 2 | 0 | 38 of 52 English messages from another writer. Real buyers: unknown |
+| Version 2 | 0 | 38 of 52 English messages from another writer. Real buyers: unknown |
 | First 5 shops | 100 to 300 | Find the real score. Fix the biggest gaps |
 | 20 shops | 1,000 | 80% right, 2 in 100 wrong or fewer |
 | 100 shops | 5,000 | 85% or more in every language |
