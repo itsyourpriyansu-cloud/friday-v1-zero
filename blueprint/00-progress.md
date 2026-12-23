@@ -11,7 +11,7 @@ Last updated: 23 December 2026
 | A | Database, demo data | Done |
 | B | Live chat, server, worker, tests | Done |
 | C | Big open AI connected and scored | Done. 48% on the exam, not good enough |
-| **D** | **Our own trained AI** | **Built. 78% on the exam, fixed replies 43%. Waiting for you to try it and check the wording** |
+| **D** | **Our own trained AI** | **Built. 78% on the exam, fixed replies 43%. But only 17 of 40 on messages from another writer, so it needs more practice messages. Waiting for you to try it and check the wording** |
 | E | Final report against every target | Next, after you try D |
 | Screens | Code the app screens | After you say yes to E |
 
@@ -28,9 +28,12 @@ Last updated: 23 December 2026
 | 23 Dec | 46 AI screens designed, phone and laptop | [13](13-ai-screens.md) |
 | 23 Dec | Our own model trained in English, Hindi and Telugu, and switched on in the demo | [14](14-ai-training-and-vendor-data.md) |
 | 23 Dec | List of what a seller must provide | [14, section 5](14-ai-training-and-vendor-data.md#5-what-a-seller-must-give-us) |
+| 23 Dec | Seller's AI dashboard, setup, teaching and permission: 40 screens in canvas 13 | [13](13-ai-screens.md#canvas-13-the-sellers-ai-dashboard) |
+| 23 Dec | Plan for learning from real chats, and an overfitting check | [15](15-how-the-ai-learns.md) |
 
 ## Waiting for you
 
+- [ ] Say yes or no to keeping cleaned questions for 12 months, for learning only ([15](15-how-the-ai-learns.md#3-what-to-save-from-each-real-chat))
 - [ ] Try the AI with `npm run try` and mark each draft good or bad
 - [ ] Collect about 100 real buyer questions, with permission and without names or numbers
 - [ ] Check the Telugu and Hindi replies in `src/modules/ai/topics.ts`
@@ -50,6 +53,11 @@ Last updated: 23 December 2026
 | Labels in the chat list: suggestion ready, needs you | With the chat screen |
 | Turn suggestions on or off, per shop and for everyone | Before real sellers get AI |
 | Admin pages for the AI: results and reports | Before real sellers get AI |
+| The seller's AI dashboard, and the learning parts listed in [15](15-how-the-ai-learns.md#8-to-build-before-the-first-real-training) | Before real sellers get AI |
+
+## Next for the AI
+
+Teach it chatty messages. One extra sentence, such as "I want to avoid any surprises", makes it give up and pass the question to the seller. See [15, section 6](15-how-the-ai-learns.md#6-did-it-overfit).
 
 ## Rules for staying on track
 

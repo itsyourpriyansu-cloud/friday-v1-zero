@@ -1,6 +1,6 @@
 # 14. Training the AI, and what a seller must give it
 
-**Result, 23 December 2026:** our own small trained model beat fixed replies by 35 points on the locked exam. It costs ₹0 to run, answers in thousandths of a second, and needs no outside company. It is now switched on in the demo.
+**Result, 23 December 2026:** our own small trained model beat fixed replies by 35 points on the locked exam. It costs ₹0 to run, answers in thousandths of a second, and needs no outside company. It is now switched on in the demo. **On messages written by someone else it did no better than fixed replies**, so read "What these numbers do not prove" below.
 
 ## 1. Scores by language
 
@@ -22,7 +22,7 @@
 
 **What these numbers do not prove:**
 
-- I wrote both the examples and the exam. Real buyers will write differently, so expect a lower score at first.
+- **I wrote both the examples and the exam.** On 40 English messages written by another AI, our model got 17 right and 0 wrong. Fixed replies got 18 right and 2 wrong. So the big lead is **not proven** for buyers who write differently. Details in [15, section 6](15-how-the-ai-learns.md#6-did-it-overfit).
 - When I hid a fifth of the examples at a time, the model got 69% in English, 72% in Hindi and 80% in Telugu. Its wrong answers were 5 to 11 in 100. That is a harder test, and a warning.
 - Nobody has judged the Hindi and Telugu wording yet. That needs you.
 
@@ -80,6 +80,8 @@ One [2026 study](https://arxiv.org/html/2603.23172) found that translated test q
 
 The AI can only answer from what is saved. If something is missing, it tells the seller which detail is missing.
 
+The screens for this are in Brilliant, canvas **`13 - Seller AI Studio`**: AS-07 to AS-13, and the board "What a seller must provide". See [13](13-ai-screens.md#canvas-13-the-sellers-ai-dashboard).
+
 ### Needed before the AI can help
 
 | Detail | Answers | Where it is kept |
@@ -124,7 +126,7 @@ These go in `store_answers`. About ten minutes of work. Ideally write each one i
 | Reports a draft | A mistake to fix |
 | Writes a reply where the AI stopped | A question it should know |
 
-Use these for training only with the seller's permission and with private details removed. The code saves whether a draft was sent, edited or reported. **It does not yet turn them into training examples.**
+Use these for training only with the seller's permission and with private details removed. The code saves whether a draft was sent, edited or reported. **It does not yet turn them into training examples.** The full plan is in [15](15-how-the-ai-learns.md).
 
 ## 6. Less manual work: how far can it go?
 

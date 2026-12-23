@@ -42,6 +42,29 @@ I searched all 12 canvases. AI appeared in these places, mostly from the older p
 
 On the laptop, the chat list is always visible beside the chat, so RA-01 has no separate laptop screen. RA-14 and RA-15 share one.
 
+## Canvas 13: the seller's AI dashboard
+
+You asked if the seller has a place to manage the AI. **There was none.** The older canvases have a "Vendor AI Mastery Studio", but it lets the AI reply by itself, which is against your rule. So I added a second new canvas, **`13 - Seller AI Studio`**: 11 boards, 20 screens, each for phone and laptop (40 in all).
+
+| Screen | What it shows | Backend today |
+|---|---|---|
+| AS-01 | **Dashboard**: is it on, results, suggestions left, things to do | Sent, edited, reported and monthly use are saved. Page: to build |
+| AS-02 to 06 | Its other states: first day, setup not finished, turned off, not working, loading | To build. Off switch: to build |
+| AS-07 | Setup 1: shop name, area, languages | Name and area are saved. Languages: to build |
+| AS-08, 09 | Setup 2: the ten answers, one question at a time | Saving answers works. Progress and page: to build |
+| AS-10 | The same answer in Telugu or Hindi | Works in the backend |
+| AS-11 | Warning for risky words, and no internet | To build |
+| AS-12 | Setup finished, with a practice question | To build |
+| AS-13 | Orders with old details | Data is saved. Page: to build |
+| AS-14 to 16 | Teach it: missed questions, teach one, nothing to teach | To build. Follows [15](15-how-the-ai-learns.md) |
+| AS-17, 18 | Permission to learn, and learning is on | To build. Needs your decision in [15](15-how-the-ai-learns.md#3-what-to-save-from-each-real-chat) |
+| AS-19 | Results for each language | Language is not saved yet: to build |
+| AS-20 | What a newer version does better | To build |
+
+The second board, "What a seller must provide", is the same list as [14, section 5](14-ai-training-and-vendor-data.md#5-what-a-seller-must-give-us). Numbers on these screens are samples. Pictures are in `docs/preview_13_*.png`.
+
+I also corrected canvas 12's admin screens. They still said fixed replies were in use.
+
 ## Rules these screens follow
 
 - Same parts as your design: Manrope, white cards, pink and lilac, dark hero, your icons and logo. Icons were copied from your canvases, not redrawn.
@@ -58,3 +81,5 @@ The older canvases still show the AI replying to buyers by itself, a price per A
 ## Checked
 
 Opened in Brilliant on 23 December 2026: all 11 boards load, and layers and auto layout can be edited. One phone board was compared closely with its picture. Pictures of every board are in `docs/preview_12_*.png`.
+
+Canvas 13 was opened the same day: all 11 boards load, and two were looked at closely.
