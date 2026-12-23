@@ -1,0 +1,73 @@
+# TheZeroApp blueprint: start here
+
+Written 23 December 2026. This folder is the current plan. Where it disagrees with an older file in this project, this folder wins. The older files are unchanged and still hold the screen details.
+
+## What we are building, in plain words
+
+Instagram sellers (home bakers, boutiques, salons, freelancers) run their business inside DMs. They answer "price?" all day, chase payment screenshots, double-book dates and give strangers their home address.
+
+TheZeroApp gives each seller one link for their bio. Buyers see prices and free dates, pay an advance, and get the pickup address only after paying. The seller sees one clean list of what to make and when.
+
+You earn a monthly subscription. You never touch the buyer's money.
+
+## Read in this order
+
+| File | What it answers |
+|---|---|
+| [01-corrections.md](01-corrections.md) | What was wrong or risky in the old plan, and the fix |
+| [02-market-moat-money.md](02-market-moat-money.md) | Who competes, why you could win, how you earn |
+| [03-high-level-design.md](03-high-level-design.md) | The system on AWS, its services and the monthly bill |
+| [04-low-level-design.md](04-low-level-design.md) | Exact rules, flows, APIs and security for the person writing code |
+| [05-build-and-launch-plan.md](05-build-and-launch-plan.md) | Demo, then live product, then launch, with a gate at each step |
+| [06-your-next-steps.md](06-your-next-steps.md) | What you do this week: registration, Cashfree, finding sellers |
+| [07-your-decisions.md](07-your-decisions.md) | Every choice you made, stage by stage |
+| [08-own-ai-model.md](08-own-ai-model.md) | How to make and run your own AI model |
+| [09-whatsapp-and-alerts.md](09-whatsapp-and-alerts.md) | Customer messages, automatic replies and how to set up WhatsApp |
+| [10-ai-and-backend-first.md](10-ai-and-backend-first.md) | **What happens next:** the AI and backend, built and tested on your PC, with targets |
+| [schema.sql](schema.sql) and [schema.check.sql](schema.check.sql) | The database, and the test that proves its rules |
+
+## The six things to know
+
+1. **Buyer money goes straight to the seller's own payment account.** The old plan split payments. RBI allows that only above ₹40 lakh yearly turnover. Cashfree Embedded Payments avoids the problem.
+2. **No fee is added for the buyer.** The old plan charged buyers about 2.5%. Passing UPI charges to customers is barred under the new UPI fee rules.
+3. **Two tax answers are needed before real orders:** a possible 0.1% deduction duty, and GST. Bakeries also need a food licence answer. Details are in [01-corrections.md](01-corrections.md).
+4. **The AWS bill starts near ₹3,625 a month** once live, tax included. New-account credits can cover about six months. The demo costs under ₹100.
+5. **There are 13 services by design, running as 4 programs at first.** Running 10 of them as separate always-on servers would cost about ₹40,500 a month before you have one customer.
+6. **About 8 busy Pro sellers, or 12 founding sellers at ₹399, cover the running cost.** That excludes your own pay and marketing.
+
+## Decisions I made for you
+
+Each can be changed. These are the ones worth your attention.
+
+| Decision | Why |
+|---|---|
+| Live order: boutique, bakery, services, then salon | Bakery reuses boutique's "how many per day" logic. Salon needs a calendar, which is the hardest part |
+| Buyers pay without logging in first | A login code before payment loses buyers. The private order link replaces it |
+| Free plan drops from 40 orders a month to 15 | Home bakers in one small 2015 article took 4 to 6 orders a week. At 40 free orders, most would never need to pay |
+| The seller never sees the buyer's 4-digit pickup code | The old screen showed it to the seller, which defeats the check |
+
+## Your answers
+
+All of them are in [07-your-decisions.md](07-your-decisions.md), stage by stage. The main ones:
+
+| Topic | Your choice |
+|---|---|
+| Payments | Cashfree, with its own checkout screen |
+| Business | Not registered yet. Registering now, steps in [06](06-your-next-steps.md) |
+| Budget | Under ₹1,000 a month. Demo first, live only when sellers commit |
+| First sellers | Custom-stitching boutiques in Hyderabad. ₹399 a month for the first 15 |
+| AI | Your own model, after the first live orders. Plan in [08](08-own-ai-model.md) |
+| New versions | Released group by group, with rollback |
+
+## Words used in these files
+
+| Word | Meaning |
+|---|---|
+| Advance | The part paid now to lock the date. The rest is the balance |
+| Hold | A date or place kept for five minutes while the buyer pays |
+| Webhook | A message Cashfree sends our server saying "this was paid" |
+| Service | One part of the system with one job, such as payments |
+| Database | Where orders, stores and customers are saved |
+| Gateway | The payment company, here Cashfree |
+| MVP | The smallest version real people can use and pay for |
+| Paise | ₹1 is 100 paise. We store whole paise so rounding never loses money |
