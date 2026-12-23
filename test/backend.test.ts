@@ -10,7 +10,8 @@ import pg from 'pg'
 import type { Demo } from '../db/demo.ts'
 import { PORT, reset, start as startDatabase } from '../db/local.ts'
 
-const APP_URL = `postgres://app_user@127.0.0.1:${PORT}/thezeroapp_test`
+const DB = `thezeroapp_test${process.env.PART ?? ''}` as const          // parts can run side by side, each in its own database
+const APP_URL = `postgres://app_user@127.0.0.1:${PORT}/${DB}`
 process.env.BUYER_MESSAGES_A_MINUTE = '130'                      // the speed test below writes faster than any person
 process.env.DATABASE_URL = APP_URL                               // must be set before the app is loaded
 const app = await import('../server.ts')
@@ -32,7 +33,7 @@ const workers = new Set<ChildProcess>()
 
 before(async () => {
   startDatabase()
-  demo = await reset('thezeroapp_test')
+  demo = await reset(DB)
   owner = new pg.Client(APP_URL.replace('app_user', 'postgres'))
   await owner.connect()
   await owner.query(`insert into ai_models (id, kind, file_sha256) values ('fake-llm', 'llama', 'x')`)
@@ -50,7 +51,7 @@ beforeEach(() => { fakeCalls = []; fakeAnswer = () => say('Balance is {{balance}
 const useModel = async (id: string) => { await owner.query('update ai_models set in_use = false'); await owner.query('update ai_models set in_use = true where id = $1', [id]) }
 async function worker(env: Record<string, string> = {}) {
   const w = spawn(process.execPath, ['worker/index.ts'], { stdio: ['ignore', 'pipe', 'inherit'],
-    env: { ...process.env, AUTO_DRAFTS: '0', DATABASE_URL: APP_URL, MODEL_URL: `http://127.0.0.1:${(fake.address() as AddressInfo).port}`, ...env } })
+    env: { ...process.env, AUTO_DRAFTS: '0', ALERT_MS: '3600000', DATABASE_URL: APP_URL, MODEL_URL: `http://127.0.0.1:${(fake.address() as AddressInfo).port}`, ...env } })
   workers.add(w)
   await new Promise<void>(ok => w.stdout!.on('data', d => { if (String(d).includes('worker_started')) ok() }))
   return { kill: async () => { if (w.exitCode === null && w.signalCode === null) { const gone = new Promise(ok => w.once('exit', ok)); w.kill('SIGKILL'); await gone } workers.delete(w) } }
@@ -389,10 +390,10 @@ test('bad input is refused with a clear code', async () => {
   assert.equal((await call('GET', '/demo')).status, 404, 'demo page is off unless asked for')
 })
 
-test('the free plan stops at 20 drafts a month', async () => {
+test('there is one plan, with no monthly limit on drafts', async () => {
   const c = orderChat('in progress', 1)
-  await owner.query(`insert into usage_counters values ($1, date_trunc('month', now() at time zone 'Asia/Kolkata')::date, 'ai_drafts', 20)`, [c.storeId])
-  assert.deepEqual(await askDraft(c), { status: 429, data: { code: 'DRAFT_LIMIT' } })
+  await owner.query(`insert into usage_counters values ($1, date_trunc('month', now() at time zone 'Asia/Kolkata')::date, 'ai_drafts', 5000)`, [c.storeId])
+  assert.equal((await askDraft(c)).status, 202)
 })
 
 test('a chat is deleted 14 days after its order ends', async () => {

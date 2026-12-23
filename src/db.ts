@@ -24,12 +24,12 @@ export async function requireWall(db: { query: pg.Pool['query'] } = pool) {
   if (rows.length) throw new Error('SHOPS_NOT_SEPARATED: this database user can read every shop. Connect as app_user.')
 }
 
-/** Runs work inside one transaction that can see only this store's rows. */
-export async function withStore<T>(storeId: string, work: (db: pg.PoolClient) => Promise<T>): Promise<T> {
+/** Runs work inside one transaction that can see only this store's rows. With readOnly, the database itself refuses any change. */
+export async function withStore<T>(storeId: string, work: (db: pg.PoolClient) => Promise<T>, readOnly = false): Promise<T> {
   const db = await pool.connect()
   let broken: Error | undefined
   try {
-    await db.query(`begin; select set_config('app.store_id', ${pg.escapeLiteral(storeId)}, true)`)   // one trip, not two
+    await db.query(`begin${readOnly ? ' read only' : ''}; select set_config('app.store_id', ${pg.escapeLiteral(storeId)}, true)`)   // one trip, not two
     const result = await work(db)
     await db.query('commit')
     return result

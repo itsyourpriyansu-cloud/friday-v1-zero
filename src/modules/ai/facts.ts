@@ -15,8 +15,8 @@ export type Context = {
   listings?: Listing[]
 }
 
-const rupees = (paise: string | number) => '₹' + (Number(paise) / 100).toLocaleString('en-IN')
-const day = (d: Date) => d.toLocaleDateString('en-IN', { day: 'numeric', month: 'long', timeZone: 'Asia/Kolkata' })
+export const rupees = (paise: string | number) => '₹' + (Number(paise) / 100).toLocaleString('en-IN')
+export const day = (d: Date) => d.toLocaleDateString('en-IN', { day: 'numeric', month: 'long', timeZone: 'Asia/Kolkata' })
 
 const HANDOVER: Record<string, string> = { pickup: 'pickup from our shop', buyer_cab: 'pickup by your own cab', courier: 'courier', at_studio: 'a visit to our studio', online: 'online delivery' }
 const both = (name: string, [en, hi, te]: [string, string, string]) => ({ [name]: en, [`${name}_hi`]: hi, [`${name}_te`]: te })
@@ -86,7 +86,7 @@ export async function readContext(db: PoolClient, chatId: string): Promise<Conte
 
   // shortcut: reads up to 200 live items for every draft. When shops grow past that, search by name in the database first.
   const listings: Listing[] = (await db.query(`select o.title, o.description about, o.starts_from_paise, o.attributes details,
-      coalesce(jsonb_agg(jsonb_build_object('label', v.label, 'paise', v.price_paise) order by v.price_paise) filter (where v.id is not null), '[]') prices
+      coalesce(jsonb_agg(jsonb_build_object('label', v.label, 'paise', v.price_paise, 'stock', v.stock) order by v.price_paise) filter (where v.id is not null), '[]') prices
     from offerings o left join offering_variants v on v.offering_id = o.id where o.store_id = (select store_id from chats where id = $1) and o.is_live
     group by o.id order by o.sort_order, o.title limit 200`, [chatId])).rows.map(r => ({ title: r.title, about: r.about, fromPaise: r.starts_from_paise && Number(r.starts_from_paise), prices: r.prices, details: r.details }))
 

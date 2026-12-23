@@ -11,17 +11,24 @@
   form { display: flex; gap: 8px } input, select, button { font: inherit; padding: 8px 12px; border-radius: 8px; border: 1px solid #888; background: #fff }
   input { flex: 1; min-width: 0 } select { max-width: 100% } button { background: #4b34b3; color: #fff; border: 0; cursor: pointer }
   .inbox { margin-top: 16px } .inbox h3 { font-size: 15px; margin: 12px 0 4px } .row { display: flex; gap: 8px; align-items: baseline; padding: 6px 0; border-top: 1px solid #eee } .row span { flex: 1; overflow-wrap: anywhere } .row button { background: #fff; color: #4b34b3; border: 1px solid #4b34b3 } small { color: #555 }
+  .talk { max-height: 420px; height: auto } .talk li { max-width: 95%; white-space: pre-line } .talk button { background: #fff; color: #4b34b3; border: 1px solid #4b34b3; margin: 6px 6px 0 0; padding: 6px 12px } .talk button.go { background: #4b34b3; color: #fff }
   button:disabled { opacity: .5 } .draft { margin: 12px 0; padding: 12px; border-radius: 8px; background: #fff7e0 } p { margin: 4px 0 } code { overflow-wrap: anywhere }
 </style>
 <h1>Test page: live chat and AI drafts</h1>
 <p>Made-up people. This is not the app's design. Pick a chat, write as the buyer, then ask for a draft as the seller.</p>
 <label>Shop <select id="shop"></select></label>
 <label>Chat <select id="pick"></select></label>
+<section class="inbox"><h2>Seller's assistant</h2>
+  <ol id="talk" class="talk" aria-live="polite" aria-label="Talk with the assistant"></ol>
+  <form id="assistantForm"><input aria-label="Ask or tell the assistant" placeholder="What are my tasks today?" maxlength="500" required><button>Send</button></form>
+  <details><summary>Changes made through the assistant</summary><div id="changes"></div></details>
+</section>
 <section class="inbox"><h2>Seller's inbox</h2>
   <p id="counts" role="status"></p>
   <button id="sendAll" type="button">Send ticked replies</button>
   <div id="rows"></div>
 </section>
+<section class="inbox"><h2>WhatsApp, pretend</h2><p>Alerts the buyer would get. They come about 20 seconds after you write, unless the buyer's screen has shown the message.</p><div id="alerts"></div></section>
 <div class="sides">
   <section><h2>Buyer's phone</h2><ol id="buyer" aria-live="polite" aria-label="Buyer's messages"></ol>
     <form id="buyerForm"><input aria-label="Write as the buyer" placeholder="Balance entha?" maxlength="2000" required><button>Send</button></form></section>
@@ -124,6 +131,50 @@ $('sendAll').onclick = async () => {
   await inbox()
   $('counts').textContent = res.ok ? `Sent ${done.filter(d => d.sent).length}. ${done.filter(d => !d.sent).length} changed meanwhile and are being prepared again.` : done.code
 }
+const el = (tag, text, className = '') => { const e = document.createElement(tag); e.textContent = text; e.className = className; return e }
+const assistant = `/api/studio/${chat.storeId}/assistant`
+async function json(url, body) {
+  const res = await fetch(url, body && { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) })
+  return { ok: res.ok, data: await res.json() }
+}
+function said(sender, body, reply, old) {
+  const li = el('li', body, sender === 'seller' ? 'mine' : '')
+  for (const s of reply?.sections ?? []) li.append(document.createElement('br'), el('strong', s.title), `\n${s.lines.join('\n')}`)
+  if (reply?.action?.show) {
+    const a = reply.action, buttons = el('div', '')
+    li.append(document.createElement('br'), el('strong', a.summary), `\n${a.show.join('  →  ')}\n${[a.warning, a.note].filter(Boolean).join('\n')}`, buttons)
+    if (!old) for (const [step, label] of [['confirm', 'Yes, do it'], ['cancel', 'No']]) {
+      const b = el('button', label, step === 'confirm' ? 'go' : '')
+      b.onclick = async () => { const r = await json(`${assistant}/actions/${a.id}/${step}`, {}); buttons.replaceChildren(el('small', r.ok ? (step === 'confirm' ? 'Done.' : 'Cancelled.') : r.data.code)); changes() }
+      buttons.append(b)
+    }
+  }
+  if (!old) for (const c of reply?.choices ?? []) { const b = el('button', c.label); b.onclick = () => tell(c.say ?? c.label, c.pick); li.append(b) }
+  $('talk').append(li); $('talk').scrollTop = $('talk').scrollHeight
+}
+async function tell(text, pick) {
+  said('seller', text)
+  const r = await json(assistant, { text, pick })
+  said('assistant', r.ok ? r.data.text : r.data.code, r.ok ? r.data : undefined); changes()
+}
+$('assistantForm').onsubmit = e => { e.preventDefault(); const input = e.target.firstElementChild; tell(input.value); input.value = '' }
+async function changes(first) {
+  const { data } = await json(assistant)
+  if (first) for (const m of data.talk) said(m.sender, m.body, m.reply, true)
+  $('changes').replaceChildren(...data.changes.map(c => {
+    const row = el('div', '', 'row'); row.append(el('span', `${c.summary} (${c.status}, ${c.by}, ${new Date(c.at).toLocaleString('en-IN')})`))
+    if (c.canUndo) { const b = el('button', 'Undo'); b.onclick = async () => { const r = await json(`${assistant}/actions/${c.id}/undo`, {}); if (!r.ok) alert(r.data.code); changes() }; row.append(b) }
+    return row
+  }))
+}
+changes(true)
+let alertsSeen = ''
+setInterval(async () => {
+  const { data } = await json('/demo/whatsapp'), now = JSON.stringify(data)
+  if (now === alertsSeen) return
+  alertsSeen = now
+  $('alerts').replaceChildren(...data.map(a => { const row = el('div', '', 'row'), link = el('a', a.button); link.href = a.link; link.target = '_blank'; row.append(el('span', a.text), link); return row }))
+}, 3000)
 inbox()
 setInterval(inbox, 3000)   // shortcut: asks every 3 seconds. The real app gets told, like the chat does
 </script></html>

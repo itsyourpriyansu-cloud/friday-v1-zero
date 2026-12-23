@@ -4,7 +4,7 @@ import { existsSync, readFileSync } from 'node:fs'
 import { hidePrivate } from './checks.ts'
 import type { Answer } from './models.ts'
 import type { Context } from './facts.ts'
-import { fromListings } from './listings.ts'
+import { close, FIELDS, fromListings, type Listing, named, tokens } from './listings.ts'
 import { fold } from './text.ts'
 
 export type Language = 'en' | 'hi' | 'te'
@@ -76,10 +76,10 @@ export const REPLIES: Record<string, Lines> = {
   order_ref: [{ en: ['Your order number is {{order_ref}}.', 'It is {{order_ref}}. Please keep this order number handy.'], hi: ['Aapka order number {{order_ref}} hai.', 'Order number: {{order_ref}}.'], te: ['Mee order number {{order_ref}} andi.', 'Order number: {{order_ref}} andi.'] }],
   placed: [{ en: ['You placed this order on {{order_date}}.', 'This order was placed on {{order_date}}.'], hi: ['Aapne yeh order {{order_date}} ko diya tha.', 'Yeh order {{order_date}} ka hai.'], te: ['Meeru ee order {{order_date}} na ichcharu andi.', 'Ee order {{order_date}} di andi.'] }],
   handover: [{ en: ['Your order is set for {{handover}}.', 'You chose {{handover}} for this order.'], hi: ['Aapke order ke liye {{handover}} chuna gaya hai.', 'Is order mein {{handover}} hai.'], te: ['Mee order ki {{handover}} select ayi undi andi.', 'Ee order ki {{handover}} andi.'] }],
-  tracking: [{ en: ['Your tracking number is {{tracking_number}}.'], hi: ['Aapka tracking number {{tracking_number}} hai.'], te: ['Mee tracking number {{tracking_number}} andi.'] }],
+  tracking: [{ en: ['Your tracking number is {{tracking_number}}.', 'You can track it with this number: {{tracking_number}}.'], hi: ['Aapka tracking number {{tracking_number}} hai.', 'Is number se track kar sakte hain: {{tracking_number}}.'], te: ['Mee tracking number {{tracking_number}} andi.', 'Ee number tho track cheyochu andi: {{tracking_number}}.'] }],
   choices: [{ en: ['These are the choices saved with your order: {{choices}}.', 'Your order says: {{choices}}.'], hi: ['Aapke order mein yeh likha hai: {{choices}}.', 'Aapki pasand: {{choices}}.'], te: ['Mee order lo idi undi andi: {{choices}}.', 'Meeru cheppinavi: {{choices}}.'] }],
-  fabric_got: [{ en: ['I checked, {{fabric_got}}.'], hi: ['Check kiya, {{fabric_got}}.'], te: ['Check chesanu andi, {{fabric_got}}.'] }],
-  sizes_saved: [{ en: ['I checked, {{sizes_saved}}.'], hi: ['Check kiya, {{sizes_saved}}.'], te: ['Check chesanu andi, {{sizes_saved}}.'] }],
+  fabric_got: [{ en: ['I checked, {{fabric_got}}.', 'Looking at your order, {{fabric_got}}.'], hi: ['Check kiya, {{fabric_got}}.', 'Order dekha, {{fabric_got}}.'], te: ['Check chesanu andi, {{fabric_got}}.', 'Mee order chusanu andi, {{fabric_got}}.'] }],
+  sizes_saved: [{ en: ['I checked, {{sizes_saved}}.', 'Looking at your order, {{sizes_saved}}.'], hi: ['Check kiya, {{sizes_saved}}.', 'Order dekha, {{sizes_saved}}.'], te: ['Check chesanu andi, {{sizes_saved}}.', 'Mee order chusanu andi, {{sizes_saved}}.'] }],
 }
 const GREET: Record<Language, string> = { en: 'Hi {{buyer_name}}! ', hi: 'Namaste {{buyer_name}} ji! ', te: 'Namaskaram {{buyer_name}} garu! ' }
 
@@ -108,22 +108,61 @@ function word(topic: string, language: Language, { facts, history = [], lastSeq 
   return fresh.find(l => !said.some(s => start(s) === start(l))) ?? fresh[0] ?? turned[0]!
 }
 
+// "And the pineapple one?" has no question in it. It continues the question before it.
+const JOINING = /\b(?:and|also|or|then|what about|how about|sorry|oops|no|not that|actually|i mean|i meant|aur|ya|matlab|nahi|mari|kadu|leda|one|ones|wala|wali|vala|di|sangathi|enti)\b/gi
+const OTHER_ONE = /^\s*(?:the other(?: one)?|dusra|doosra|rendodi|inkoti)\s*$/i, NOT_THAT = /\b(?:sorry|oops|not that|i mean|i meant|matlab|kadu)\b/i
+/** The item, when a sentence holds nothing except an item's name. */
+function onlyItem(part: string, earlier: string[], listings: Listing[]): Listing | undefined {
+  const rest = part.replace(JOINING, ' ')
+  if (OTHER_ONE.test(part.replace(/^\s*(?:and|what about|how about|aur|mari)\b/i, ''))) {
+    const seen = [...new Set(earlier.map(line => named(line, listings)).filter(l => l !== undefined))]
+    return seen.length === 2 ? seen[1] : undefined               // newest first, so the other one is the second
+  }
+  const it = named(rest, listings), words = it ? tokens(it.title) : []
+  return it && tokens(rest).every(w => words.some(t => close(t, w))) ? it : undefined
+}
+
 export function answer(asking: Asked, model: Trained, limits = LIMITS): Answer {
   const { facts, history = [] } = asking, unanswered = hidePrivate(asking.unanswered)
   if (/^[\s\u{1F44D}\u{1F64F}\u{1F44C}\u{2764}\u{FE0F}\u{1F60A}\u{1F60D}\u{1F642}]+$/u.test(unanswered)) return { action: 'nothing', reply: '', note: '' }
   if (/[{}]/.test(unanswered)) return seller('s_trick')           // our blanks look like this. A buyer has no reason to type them
   // A buyer may ask two things at once, so every sentence is read alone.
-  const parts = unanswered.split(/[\n?!.,।]+|\b(?:and|also|aur|mariyu)\b/iu).map(p => p.trim()).filter(p => fold(p))
+  // "Sorry, I meant pineapple" is one thought, so its comma does not split it.
+  const parts = unanswered.replace(/\b(sorry|oops|actually|matlab)\s*[,.]+\s*/gi, '$1 ').split(/[\n?!.,।]+|\b(?:and|also|aur|mariyu)\b/iu).map(p => p.trim()).filter(p => fold(p))
   if (!parts.length) return seller()
-  const whole = classify(unanswered, model), read = parts.map(p => classify(p, model)), { language } = whole
+  const listings = asking.listings ?? [], read = parts.map(p => classify(p, model))
+  let whole = classify(unanswered, model)
+  const answered = history.findLastIndex(m => m.sender === 'seller'), before = history.slice(0, answered + 1)
+  const asksItem = (r: typeof whole) => Boolean(FIELDS[r.topic] || r.topic === 'price') && best(r) >= limits.sure && r.chance > limits.least
+  for (let i = 0; i < parts.length; i++) {
+    const it = onlyItem(parts[i]!, [...parts.slice(0, i).reverse(), ...before.map(m => m.text).reverse()], listings)
+    if (!it) continue
+    // The question is in the sentence before, or in the buyer's last message that asked about an item.
+    const last = i ? read[i - 1] : before.filter(m => m.sender === 'buyer').reverse().flatMap(m => m.text.split(/[\n?!.]+/).filter(t => named(t, listings)).map(t => classify(t, model))).find(asksItem)
+    if (!last || !asksItem(last)) continue
+    const same = { ...last, topic: last.topic === 'price' ? 'newprice' : last.topic, chance: 1, seller: 0 }
+    // "Sorry, I meant the pineapple one" replaces the earlier question. "And the pineapple one?" adds to it.
+    const drop = i && NOT_THAT.test(parts[i]!) ? 1 : 0
+    parts.splice(i - drop, 1 + drop, it.title); read.splice(i - drop, 1 + drop, same); i -= drop
+    if (parts.length === 1) whole = same
+  }
+  const { language } = whole
   // The seller sees what kind of message it is, such as s_complaint.
   const kind = [whole, ...read].filter(r => r.topic.startsWith('s_')).sort((a, b) => b.chance - a.chance)[0]?.topic ?? ''
   if (whole.seller > limits.whole || read.some((r, i) => r.seller > (!fold(parts[i]!).includes(' ') ? 0.6 : SMALL_TALK.includes(r.topic) ? limits.chat : parts.length > 1 ? limits.extra : limits.seller))) return seller(kind)
   if (NAMED.test(unanswered) || read.some((r, i) => ABOUT_ORDER.includes(r.topic) && OTHERS.test(parts[i]!.replace(/\b(?:akka|amma)$/i, '')))) return seller('s_private')
-  const sure = [...new Set((parts.length === 1 ? [whole] : [...read, whole]).filter(r => !r.topic.startsWith('s_') && best(r) >= limits.sure && r.chance > limits.least).map(r => r.topic))]
+  const sure: string[] = [], abouts: string[] = [], seen = new Set<string>()
+  for (const [i, r] of (parts.length === 1 ? [whole] : [...read, whole]).entries()) {
+    if (r.topic.startsWith('s_') || best(r) < limits.sure || r.chance <= limits.least) continue
+    // The same question about two items is two questions.
+    const about = parts[i] ?? unanswered, key = `${r.topic} ${FIELDS[r.topic] || r.topic === 'price' ? named(about, listings)?.title ?? '' : ''}`
+    if (seen.has(key) || (i === parts.length && sure.includes(r.topic))) continue
+    seen.add(key); sure.push(r.topic); abouts.push(about)
+  }
   // An extra sentence nobody understood may be a complaint, so the seller must read it.
   if (parts.length > 1 && read.some((r, i) => fold(parts[i]!).includes(' ') && (SMALL_TALK.includes(r.topic) ? r.chance : best(r)) < limits.understood)) return seller(kind)
-  const asked = sure.filter(t => !SMALL_TALK.includes(t))
+  // "Do you also make brownies?" is one question. The half that names the item is the one to answer.
+  const names = abouts.map(a => named(a, listings)), asks = sure.map((topic, i) => ({ topic, about: abouts[i]!, i })).filter(({ topic, i }) => !SMALL_TALK.includes(topic) && (names[i] || !(FIELDS[topic] && sure.some((t, k) => t === topic && names[k])))), asked = asks.map(a => a.topic)
   // A greeting or thanks beside a question nobody understood is not just a greeting.
   if (!asked.length && read.some(r => !SMALL_TALK.includes(r.topic))) return seller(kind)
   if (!asked.length) {
@@ -136,11 +175,10 @@ export function answer(asking: Asked, model: Trained, limits = LIMITS): Answer {
   const greeted = read.some(r => r.topic === 'hello') && facts.buyer_name && !history.some(m => m.sender === 'seller' && m.text.includes(facts.buyer_name!))
   const extra: Record<string, string> = {}, earlier = [...history].reverse().map(m => m.text).concat(facts.item ?? facts.asked_item ?? [])
   const said: string[] = []
-  for (let [n, topic] of asked.entries()) {
+  for (let [n, { topic, about }] of asks.entries()) {
     // No order and no quote yet, so "the price" is the listed price of what they asked about.
     if (topic === 'price' && !facts.order_total && !facts.quote_total) topic = 'newprice'
-    const about = parts[read.findIndex(r => r.topic === asked[n])] ?? unanswered
-    const found = fromListings(topic, language, about, earlier, asking.listings ?? [], Boolean(facts[`answer_${topic}`]))
+    const found = fromListings(topic, language, about, earlier, listings, Boolean(facts[`answer_${topic}`]))
     if (!found) { said.push(word(topic, language, asking, undefined, said)); continue }
     // Two questions may be about two items, so each answer has its own names.
     const mine = (name: string) => n ? `${name}_two` : name
@@ -149,7 +187,7 @@ export function answer(asking: Asked, model: Trained, limits = LIMITS): Answer {
     said.push(word(topic, language, { ...asking, facts: { ...facts, ...extra } }, reply, said))
   }
   // A missing fact is caught by the checks and goes to the seller.
-  return { action: 'reply', reply: (greeted ? GREET[language] : '') + said.join(' '), note: asked.join(', '), facts: extra }
+  return { action: 'reply', reply: (greeted ? GREET[language] : '') + said.join(' '), note: [...new Set(asked)].join(', '), facts: extra }
 }
 
 const FILE = new URL('./topics.json', import.meta.url)

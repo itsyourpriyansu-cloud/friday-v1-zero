@@ -120,3 +120,25 @@ test('every way of saying it passes the safety checks', () => {
     assert.ok(checkAndFill(l, facts).ok, `${topic} ${language}: ${l} -> ${JSON.stringify(checkAndFill(l, facts))}`)
   }
 })
+
+test('a follow-up continues the question before it, and the newest words win', async () => {
+  const say = async (unanswered: string, history: ['buyer' | 'seller', string][] = [], language = '') => {
+    const lines = [...history, ...unanswered.split('\n').map(t => ['buyer', t] as ['buyer', string])].map(([sender, text]) => ({ sender, text }))
+    const a = await topics({ lastSeq: 2, factsRev: 0, history: lines, unanswered, facts: { store_name: 'Crumb', buyer_name: 'Divya' }, listings: LISTINGS.bakery! })
+    if (a.action !== 'reply') return a.action
+    const c = checkAndFill(a.reply, { ...a.facts })
+    return c.ok ? c.body : c.reason + language
+  }
+  const asked: ['buyer' | 'seller', string][] = [['buyer', 'How much is the butterscotch cake?'], ['seller', 'Butterscotch cake is ₹650 for 500 g, ₹1,200 for 1 kg, ₹2,300 for 2 kg.']]
+  for (const t of ['And the pineapple one?', 'what about pineapple cake', 'pineapple?', 'aur pineapple wala?']) assert.match(await say(t, asked), /Pineapple cake.*₹600 for 500 g/, t)
+  const two: typeof asked = [...asked, ['buyer', 'and the pineapple cake?'], ['seller', 'Pineapple cake is ₹600 for 500 g, ₹1,100 for 1 kg.']]
+  assert.match(await say('And the other one?', two), /Butterscotch/, 'the one we did not just speak about')
+  assert.equal(await say('And the other one?', asked), 'seller', 'nobody knows which one')
+  assert.match(await say('How many people does the butterscotch cake serve?\nand pineapple?'), /Butterscotch.*Pineapple/s, 'two items, two answers')
+  const fixed = await say('How much is the butterscotch cake?\nsorry, I meant pineapple')
+  assert.ok(/Pineapple/.test(fixed) && !/Butterscotch/.test(fixed), fixed)
+  // The newest question decides, not an older one about something else.
+  assert.match(await say('and pineapple?', [['buyer', 'How much is the butterscotch cake?'], ['seller', 'x'], ['buyer', 'Is the butterscotch cake eggless?'], ['seller', 'Butterscotch cake is eggless.']]), /Pineapple cake is eggless/)
+  // A complaint that names an item is not a follow-up.
+  for (const t of ['And the pineapple one was sour', 'pineapple cake was bad']) assert.equal(await say(t, asked), 'seller', t)
+})

@@ -22,7 +22,7 @@ export function start() {
 }
 
 /** Wipes one local database, builds it from schema.sql and fills it with demo data. */
-export async function reset(database: 'thezeroapp' | 'thezeroapp_test') {
+export async function reset(database: 'thezeroapp' | `thezeroapp_test${string}`) {
   const admin = new pg.Client(owner('postgres'))
   await admin.connect()
   await admin.query(`drop database if exists ${database} with (force)`)

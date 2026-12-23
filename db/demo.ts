@@ -146,7 +146,7 @@ export async function seed(db: Client): Promise<Demo> {
   }
   for (let i = 0; i < 40; i++) {
     const s = pick(STORES, i)
-    await db.query('insert into customers (id, store_id, phone, name) values ($1, $2, $3, $4)',
+    await db.query('insert into customers (id, store_id, phone, name, whatsapp_allowed_at) values ($1, $2, $3, $4, now())',
       [uuid(`buyer ${i}`), uuid(s.handle), `+9198${String(76500000 + i)}`, pick(BUYERS, i)])
   }
 
@@ -176,6 +176,7 @@ export async function seed(db: Client): Promise<Demo> {
     }
   }
   for (const [i, s] of OTHER_SHOPS.entries()) await otherShop(db, demo, s, STORES.length + i)
+  await db.query('delete from outbox')                             // made-up old news must not send alerts
   await db.query('commit')
   return demo
 }
@@ -242,7 +243,7 @@ export async function otherShop(db: Client, demo: Demo, s: typeof OTHER_SHOPS[nu
     for (const [z, [label, price]] of (item.sizes ?? [['Standard', item.price] as [string, number]]).entries()) await db.query(`insert into offering_variants (id, store_id, offering_id, label, price_paise, duration_minutes, buffer_minutes) values ($1, $2, $3, $4, $5, $6, $7)`,
       [uuid(`${s.handle} variant ${k}${z ? ` ${z}` : ''}`), storeId, uuid(`${s.handle} item ${k}`), label, price * 100, item.minutes ?? null, item.minutes ? 15 : 0])
   }
-  for (let k = 0; k < 3; k++) await db.query('insert into customers (id, store_id, phone, name) values ($1, $2, $3, $4)', [uuid(`${s.handle} buyer ${k}`), storeId, `+9197${String(76500000 + n * 10 + k)}`, BUYERS[k + n]])
+  for (let k = 0; k < 3; k++) await db.query('insert into customers (id, store_id, phone, name, whatsapp_allowed_at) values ($1, $2, $3, $4, now())', [uuid(`${s.handle} buyer ${k}`), storeId, `+9197${String(76500000 + n * 10 + k)}`, BUYERS[k + n]])
 
   const chat = async (token: string, label: string, first: string) => {
     const chatId = (await db.query(`select c.id from chats c left join quotes q on q.id = c.quote_id left join orders o on o.id = c.order_id where $1 in (q.token_hash, o.access_token_hash)`, [sha256(token)])).rows[0].id

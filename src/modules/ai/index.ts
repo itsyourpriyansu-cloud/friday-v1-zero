@@ -7,7 +7,6 @@ import { checkAndFill, sellerOnly } from './checks.ts'
 import { type Context, readContext } from './facts.ts'
 import { MODELS } from './models.ts'
 
-const FREE_DRAFTS_A_MONTH = 20
 const REPORTS = ['wrong_fact', 'wrong_tone', 'misunderstood', 'other']
 const month = `date_trunc('month', now() at time zone 'Asia/Kolkata')::date`
 
@@ -17,9 +16,6 @@ function sellersOnly(who: Access) { if (who.side !== 'seller') throw new AppErro
 export async function requestDraft(who: Access): Promise<{ draftId: string }> {
   sellersOnly(who)
   return withStore(who.storeId, async db => {
-    const used = await db.query(`select 1 from stores s join usage_counters u on u.store_id = s.id and u.metric = 'ai_drafts' and u.period = ${month}
-      where s.id = $1 and s.plan = 'free' and u.used >= $2`, [who.storeId, FREE_DRAFTS_A_MONTH])
-    if (used.rowCount) throw new AppError('DRAFT_LIMIT', 429)
     // "do update" changes nothing, but returns the open request, even one another tab made at this moment.
     const { rows } = await db.query(`insert into ai_drafts (store_id, chat_id) values ($1, $2)
       on conflict (chat_id) where status in ('waiting','working') do update set chat_id = excluded.chat_id returning id`, [who.storeId, who.chatId])
@@ -38,9 +34,10 @@ export async function reportDraft(who: Access, draftId: string, report: unknown)
 
 export async function saveAnswer(storeId: string, topic: string, body: unknown) {
   if (!/^[a-z][a-z_]{1,28}[a-z]$/.test(topic) || typeof body !== 'string' || !body.trim() || body.length > 500 || body.includes('\0')) throw new AppError('BAD_ANSWER', 400)
-  await withStore(storeId, db => db.query(`insert into store_answers (store_id, topic, body) values ($1, $2, $3)
-    on conflict (store_id, topic) do update set body = excluded.body, updated_at = now()`, [storeId, topic, body.trim()]))
+  await withStore(storeId, db => saveAnswerIn(db, storeId, topic, body.trim()))
 }
+export const saveAnswerIn = (db: PoolClient, storeId: string, topic: string, body: string) => db.query(`insert into store_answers (store_id, topic, body) values ($1, $2, $3)
+    on conflict (store_id, topic) do update set body = excluded.body, updated_at = now()`, [storeId, topic, body])
 
 /** Removes a saved answer. The AI then has no such fact, so that question goes to the seller. */
 export const deleteAnswer = (storeId: string, topic: string) =>
@@ -103,7 +100,7 @@ export async function saveItemDetail(storeId: string, itemId: string, key: strin
   })
 }
 
-export type Result = { status: string; model?: string; template?: string; body?: string; note?: string; reason?: string }
+export type Result = { status: string; model?: string; template?: string; body?: string; note?: string; reason?: string; item?: string }
 
 /** Takes one waiting draft and finishes it. Returns false when nothing is waiting. */
 export async function workOnce(leaseSeconds: number): Promise<boolean> {
@@ -123,8 +120,8 @@ export async function workOnce(leaseSeconds: number): Promise<boolean> {
     const final: Result = reason ? { status: 'stale', model: result.model, reason } : result
     // "attempts" makes sure a slow worker cannot overwrite the one that replaced it.
     const saved = await db.query(`update ai_drafts set status = $3, model_id = $4, template = $5, body = $6, note = $7, reason = $8,
-        for_seq = $9, took_ms = $10, facts_rev = $11, finished_at = now(), lease_until = null where id = $1 and attempts = $2 and status = 'working'`,
-      [job.id, job.attempts, final.status, final.model, final.template, final.body, final.note, final.reason, context.lastSeq, tookMs, context.factsRev])
+        for_seq = $9, took_ms = $10, facts_rev = $11, item = $12, finished_at = now(), lease_until = null where id = $1 and attempts = $2 and status = 'working'`,
+      [job.id, job.attempts, final.status, final.model, final.template, final.body, final.note, final.reason, context.lastSeq, tookMs, context.factsRev, final.item])
     if (saved.rowCount && final.status === 'ready') await db.query(`insert into usage_counters values ($1, ${month}, 'ai_drafts', 1)
       on conflict (store_id, period, metric) do update set used = usage_counters.used + 1`, [job.store_id])
     return saved.rowCount ? final.status : 'replaced'
@@ -144,7 +141,7 @@ export async function think(context: Context, model?: { id: string; kind: string
     if (answer.action === 'nothing') return { status: 'no_reply', model: model.id, reason: 'NOTHING_TO_ANSWER' }
     const checked = checkAndFill(answer.reply, { ...context.facts, ...answer.facts })
     return checked.ok
-      ? { status: 'ready', model: model.id, template: answer.reply, body: checked.body, note: answer.note }
+      ? { status: 'ready', model: model.id, template: answer.reply, body: checked.body, note: answer.note, item: answer.facts?.listing }
       // Reaching for a fact we do not have means the seller knows something the system does not.
       : { status: checked.reason === 'UNKNOWN_FACT' ? 'needs_seller' : 'blocked', model: model.id, note: answer.note, reason: checked.reason }
   } catch (err) {

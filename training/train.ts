@@ -1,14 +1,19 @@
-// Trains topics-v3 on this PC in about a minute, with no download:  node training/train.ts
-// It learns from training/examples.txt only. Any line that is also a test question is thrown out first.
+// Trains our own small models on this PC in about a minute, with no download.
+//   node training/train.ts            what buyers ask, from training/examples.txt
+//   node training/train.ts commands   what a seller tells the assistant, from training/commands.txt
+// Any line that is also a test question is thrown out first.
 import { readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { fold } from '../src/modules/ai/text.ts'
 import { features, LANGUAGES, SIZE } from '../src/modules/ai/topics.ts'
+import { readable } from '../src/modules/assistant/understand.ts'
 
+const commands = process.argv[2] === 'commands'
 const tests = new Set(['practice', 'tuning', 'edge', 'locked'].flatMap(set => readFileSync(`test/${set}/questions.tsv`, 'utf8').trim().split('\n').slice(1).map(l => fold(l.split('\t')[6]!))))
 for (const l of readFileSync('blueprint/16-test-messages.md', 'utf8').split('\n')) if (l.split('|').length === 5) tests.add(fold(l.split('|')[1]!.trim()))
+for (const set of ['questions', 'fresh']) for (const l of readFileSync(`test/commands/${set}.tsv`, 'utf8').trim().split('\n')) tests.add(fold(l.split('\t')[1]!))
 const examples: { text: string; topic: string; language: string }[] = []
 let removed = 0
-for (const block of readFileSync('training/examples.txt', 'utf8').split(/^== /m).slice(1)) {
+for (const block of readFileSync(`training/${commands ? 'commands' : 'examples'}.txt`, 'utf8').split(/^== /m).slice(1)) {
   const [head, ...rest] = block.split('\n'), [topic, language] = head!.trim().split(' ')
   for (const text of rest.filter(l => !l.startsWith('#')).join(' ').split(' | ').map(t => t.trim()).filter(Boolean)) {
     // Short everyday words such as "ok" may be in both.
@@ -25,13 +30,15 @@ const pick = <T>(list: T[]) => list[Math.floor(random() * list.length)]!
 const BEFORE: Record<string, string[]> = { en: ['Hi', 'Hello', 'Hi mam', 'please tell me', 'Actually'], hi: ['Hi', 'Namaste', 'didi', 'suniye', 'mam'], te: ['Hi andi', 'Namaskaram', 'akka', 'mam', 'andi'] }
 // Names of things shops sell. Mixed into sentences with {item}, so new item names do not confuse it.
 const ITEMS = ['blouse', 'silk blouse', 'saree', 'lehenga', 'kurti', 'gown', 'anarkali', 'sharara', 'kids frock', 'dupatta', 'cake', 'chocolate cake', 'photo cake', 'cheesecake', 'cookies', 'brownies', 'cupcakes', 'macarons', 'banana bread', 'donuts', 'facial', 'hair spa', 'haircut', 'hair colour', 'manicure', 'pedicure', 'gel nails', 'nail extensions', 'lash lift', 'eyebrow threading', 'bridal makeup', 'party makeup', 'mehendi', 'saree draping', 'logo', 'logo design', 'poster', 'website', 'reel', 'video editing', 'photo shoot', 'wedding album', 'invitation card', 'brand kit', 'coaching call', 'bouquet', 'candle set', 'gift hamper', 'resin tray', 'flower garland']
+const NAMES = ['Divya', 'Sneha', 'Ananya', 'Priya', 'Rahul', 'Farah', 'Lakshmi', 'Joseph', 'Meera', 'Arjun', 'Pooja', 'Kiran', 'Zoya', 'Harsha', 'Swathi', 'Imran', 'Geeta', 'Nikhil', 'Tara', 'Vikram']
+const fill = (text: string) => text.replace(/\{(item|name|n|ref)\}/g, (_, what) => what === 'item' ? pick(ITEMS) : what === 'name' ? pick(NAMES) : what === 'n' ? String(50 * (1 + Math.floor(random() * 120))) : `TZ-${Math.floor(random() * 1e8).toString(36).toUpperCase()}`)
 // Polite openings and endings that say nothing about the topic.
 const POLITE = ['Could you please tell me', "I'd like to know", "I'd love to know if", 'I wanted to ask', 'Can you tell me', 'Just checking', 'I was wondering', 'Please let me know']
 const ENDING = ['for my upcoming party', 'for a special event', 'before I order', 'when you get time', 'if possible', 'for this occasion', 'for me', 'so I can plan']
 const AFTER: Record<string, string[]> = { en: ['please', 'mam', 'pls', 'thanks'], hi: ['ji', 'please', 'bataiye', 'na'], te: ['andi', 'please', 'cheppandi', 'akka'] }
 /** The same message as a hurried person would type it. */
 function messy({ text, topic, language }: { text: string; topic: string; language: string }): string {
-  if (topic !== 'chat' && random() < 0.3) { const extra = pick(chat[language]!).text; text = random() < 0.35 ? `${extra}. ${text}` : `${text}. ${extra}` }
+  if (chat[language] && topic !== 'chat' && random() < 0.3) { const extra = pick(chat[language]!).text; text = random() < 0.35 ? `${extra}. ${text}` : `${text}. ${extra}` }
   if (language === 'en' && topic !== 'chat') {
     if (random() < 0.2) text = `${pick(POLITE)} ${text}`
     if (random() < 0.12) text = `${text} ${pick(ENDING)}`
@@ -50,7 +57,7 @@ const weights = new Float32Array(SIZE * outputs), speed = new Float32Array(SIZE 
 for (let pass = 0; pass < PASSES; pass++) {
   for (let i = examples.length - 1; i > 0; i--) { const j = Math.floor(random() * (i + 1)); [examples[i], examples[j]] = [examples[j]!, examples[i]!] }
   for (const e of examples) {
-    const named = { ...e, text: e.text.replace('{item}', pick(ITEMS)) }, slots = [...features(pass % 3 ? messy(named) : named.text)]
+    const named = { ...e, text: fill(e.text) }, slots = [...features(((t: string) => commands ? readable(t) : t)(pass % 3 ? messy(named) : named.text))]
     const scores = bias.map((b, k) => slots.reduce((s, [slot, v]) => s + weights[slot * outputs + k]! * v, b))
     for (const [from, to, right] of [[0, topics.length, topics.indexOf(e.topic)], [topics.length, outputs, topics.length + LANGUAGES.indexOf(e.language as 'en')]] as const) {
       const top = Math.max(...scores.slice(from, to)), sum = scores.slice(from, to).reduce((s, x) => s + Math.exp(x - top), 0)
@@ -68,5 +75,5 @@ for (let pass = 0; pass < PASSES; pass++) {
 }
 const scale = weights.reduce((m, w) => Math.max(m, Math.abs(w)), 0) / 127
 const small = Int8Array.from(weights, w => Math.round(w / scale))
-writeFileSync('src/modules/ai/topics.json', JSON.stringify({ topics, scale, bias, weights: Buffer.from(small.buffer).toString('base64') }))
+writeFileSync(commands ? 'src/modules/assistant/commands.json' : 'src/modules/ai/topics.json', JSON.stringify({ topics, scale, bias, weights: Buffer.from(small.buffer).toString('base64') }))
 console.log(`Learned ${topics.length} topics from ${examples.length} examples. ${removed} removed because they are test questions.`)

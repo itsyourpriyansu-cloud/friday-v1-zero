@@ -1,9 +1,11 @@
-import { readFileSync } from 'node:fs'
+import { existsSync, readFileSync } from 'node:fs'
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http'
 import type { AddressInfo } from 'node:net'
+import { ask, decide, openAssistant } from './src/modules/assistant/index.ts'
 import { AppError, listen, log, pool, requireWall, withStore } from './src/db.ts'
 import { deleteAnswer, latestDraft, missingDetails, reportDraft, requestDraft, saveAnswer, saveItemDetail, sendReady } from './src/modules/ai/index.ts'
-import { type Access, buyerAccess, inbox, messagesAfter, sellerAccess, sellerStore, send } from './src/modules/chat/index.ts'
+import { proveAddress, whatsappNews } from './src/modules/notify/index.ts'
+import { type Access, buyerAccess, inbox, messagesAfter, sellerAccess, sellerMember, sellerStore, send } from './src/modules/chat/index.ts'
 
 const DEMO = process.env.DEMO === '1' && process.env.NODE_ENV !== 'production'
 const FROM_DATABASE: Record<string, number> = { CHAT_NOT_FOUND: 404, DRAFT_OUT_OF_DATE: 409 }
@@ -15,17 +17,21 @@ function reply(res: ServerResponse, status: number, data: unknown) {
   res.writeHead(status, { ...HEADERS, 'content-type': 'application/json' }).end(JSON.stringify(data))
 }
 
-async function readJson(req: IncomingMessage): Promise<Record<string, unknown>> {
-  // Other websites cannot send this type with a seller's cookie, which stops forged requests.
-  if (!req.headers['content-type']?.startsWith('application/json')) throw new AppError('JSON_ONLY', 415)
+async function readBody(req: IncomingMessage, most = 16_384): Promise<Buffer> {
   const parts: Buffer[] = []
   let size = 0
   for await (const part of req) {
-    if ((size += part.length) > 16_384) throw new AppError('TOO_BIG', 413)
+    if ((size += part.length) > most) throw new AppError('TOO_BIG', 413)
     parts.push(part)
   }
+  return Buffer.concat(parts)
+}
+async function readJson(req: IncomingMessage): Promise<Record<string, unknown>> {
+  // Other websites cannot send this type with a seller's cookie, which stops forged requests.
+  if (!req.headers['content-type']?.startsWith('application/json')) throw new AppError('JSON_ONLY', 415)
+  const body = await readBody(req)
   try {
-    const data = JSON.parse(Buffer.concat(parts).toString() || '{}')
+    const data = JSON.parse(body.toString() || '{}')
     if (data && typeof data === 'object' && !Array.isArray(data)) return data
   } catch { /* falls through */ }
   throw new AppError('BAD_JSON', 400)
@@ -52,6 +58,8 @@ async function stream(req: IncomingMessage, res: ServerResponse, url: URL, autho
         const [messages, draft] = await withStore(who.storeId, async db =>
           [await messagesAfter(db, chatId, seen), who.side === 'seller' ? await latestDraft(db, chatId) : null] as const)
         for (const m of messages) { res.write(`id: ${m.seq}\nevent: message\ndata: ${JSON.stringify(m)}\n\n`); seen = m.seq }
+        // Seen on the buyer's screen, so WhatsApp stays quiet.
+        if (who.side === 'buyer' && messages.some(m => m.sender === 'seller')) await withStore(who.storeId, db => db.query('update chats set buyer_seen_seq = $2 where id = $1 and buyer_seen_seq < $2', [chatId, seen]))
         const now = JSON.stringify(draft)
         if (now !== lastDraft) { res.write(`event: draft\ndata: ${now}\n\n`); lastDraft = now }
         if (messages.length === 200) again = true
@@ -78,6 +86,11 @@ async function route(req: IncomingMessage, res: ServerResponse) {
   const path = url.pathname.split('/').slice(1), is = (method: string, ...rest: string[]) => req.method === method && path.slice(-rest.length).join('/') === rest.join('/')
   if (url.pathname === '/health') { await pool.query('select 1'); return reply(res, 200, { ok: true }) }
 
+  if (url.pathname === '/api/whatsapp') {
+    if (req.method === 'GET') return void res.writeHead(200, { ...HEADERS, 'content-type': 'text/plain' }).end(proveAddress(url))
+    if (req.method === 'POST') { await whatsappNews(await readBody(req, 1_000_000), String(req.headers['x-hub-signature-256'] ?? '')); return reply(res, 200, { ok: true }) }
+  }
+
   if (path[0] === 'api' && path[1] === 'chat' && path.length === 4) {
     const who = () => buyerAccess(path[2]!)
     if (is('GET', 'events')) return stream(req, res, url, who)
@@ -89,18 +102,24 @@ async function route(req: IncomingMessage, res: ServerResponse) {
     if (is('GET', 'chats') && path.length === 4) return reply(res, 200, await inbox(await sellerStore(session, storeId)))
     if (is('GET', 'missing') && path.length === 4) return reply(res, 200, await missingDetails(await sellerStore(session, storeId)))
     if (is('POST', 'drafts', 'send') && path.length === 5) { const store = await sellerStore(session, storeId); return reply(res, 200, await sendReady(store, (await readJson(req)).draftIds)) }
+    if (path[3] === 'assistant') {
+      const who = await sellerMember(session, storeId), step = path[6]
+      if (is('GET', 'assistant') && path.length === 4) return reply(res, 200, await openAssistant(who))
+      if (is('POST', 'assistant') && path.length === 4) return reply(res, 200, await ask(who, await readJson(req)))
+      if (req.method === 'POST' && path[4] === 'actions' && path.length === 7 && (step === 'confirm' || step === 'cancel' || step === 'undo')) { await readJson(req); return reply(res, 200, await decide(who, path[5]!, step)) }
+    }
     if (req.method === 'PUT' && path[3] === 'items' && path.length === 6) {
-      const store = await sellerStore(session, storeId)
+      const store = await sellerStore(session, storeId, 'edit_shop')
       await saveItemDetail(store, path[4]!, path[5]!, (await readJson(req)).value)
       return reply(res, 200, { ok: true })
     }
     if (req.method === 'DELETE' && path[3] === 'answers' && path[4] && path.length === 5) {
       if (req.headers['sec-fetch-site'] === 'cross-site') throw new AppError('NOT_YOUR_STORE', 403)
-      await deleteAnswer(await sellerStore(session, storeId), path[4])
+      await deleteAnswer(await sellerStore(session, storeId, 'edit_shop'), path[4])
       return reply(res, 200, { ok: true })
     }
     if (req.method === 'PUT' && path[3] === 'answers' && path[4] && path.length === 5) {
-      const store = await sellerStore(session, storeId)
+      const store = await sellerStore(session, storeId, 'edit_shop')
       await saveAnswer(store, path[4], (await readJson(req)).body)
       return reply(res, 200, { ok: true })
     }
@@ -124,6 +143,8 @@ async function route(req: IncomingMessage, res: ServerResponse) {
     res.writeHead(200, { ...HEADERS, 'content-type': 'text/html; charset=utf-8', 'set-cookie': `session=${seller.session}; HttpOnly; SameSite=Lax; Path=/` })
     return void res.end(readFileSync('test/playground.html', 'utf8').replace('/*DATA*/{}', () => JSON.stringify({ chats, shops: demo.sellers.map((s: { name: string; type: string }) => `${s.name} (${s.type})`), shop: demo.sellers.indexOf(seller) }).replaceAll('<', '\\u003c')))
   }
+  if (DEMO && req.method === 'GET' && url.pathname === '/demo/whatsapp') return reply(res, 200, existsSync('.local/whatsapp.jsonl') ? readFileSync('.local/whatsapp.jsonl', 'utf8').trim().split('\n').slice(-8).reverse().map(l => JSON.parse(l)) : [])
+  if (DEMO && req.method === 'GET' && path[0] === 'c' && path.length === 2) return void res.writeHead(200, { ...HEADERS, 'content-type': 'text/html; charset=utf-8' }).end(readFileSync('test/buyer.html'))
   throw new AppError('NOT_FOUND', 404)
 }
 

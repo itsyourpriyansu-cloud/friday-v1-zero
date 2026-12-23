@@ -54,7 +54,7 @@ create table stores (
   fssai_number text check (fssai_number ~ '^[0-9]{14}$'),
   theme jsonb not null default '{}',
   facts_rev int not null default 0,                          -- goes up when a fact the AI uses changes
-  auto_drafts boolean not null default true,                 -- Pro and Ultra: replies are prepared before the seller asks
+  auto_drafts boolean not null default true,                 -- replies are prepared before the seller asks
   approved_at timestamptz,                                   -- you checked their Instagram and phone
   approved_by uuid references users(id),
   release_group text not null default 'all' check (release_group in ('test','first','five','all')),
@@ -129,6 +129,7 @@ create table offering_variants (
   capacity_units int not null default 1 check (capacity_units > 0),
   duration_minutes int check (duration_minutes > 0),
   buffer_minutes int not null default 0 check (buffer_minutes >= 0),
+  stock int check (stock >= 0),                              -- how many are left. Empty means made to order
   foreign key (store_id, offering_id) references offerings(store_id, id)
 );
 
@@ -258,7 +259,8 @@ create table order_items (
   unit_price_paise bigint not null check (unit_price_paise > 0),
   quantity int not null check (quantity > 0),
   personalisation jsonb not null default '{}',
-  foreign key (store_id, order_id) references orders(store_id, id)
+  foreign key (store_id, order_id) references orders(store_id, id),
+  took_stock boolean not null default false                 -- this line lowered a stock count, so ending the order gives it back
 );
 create index order_items_order_idx on order_items (order_id);
 
@@ -434,6 +436,7 @@ create table chats (
   last_seq int not null default 0,
   facts_rev int not null default 0,                          -- goes up when this order or quote changes
   waiting_since timestamptz,                                 -- the buyer's oldest unanswered message
+  buyer_seen_seq int not null default 0,                     -- the newest message the buyer's screen has shown
   delete_after timestamptz,
   created_at timestamptz not null default now(),
   foreign key (store_id, customer_id) references customers(store_id, id),
@@ -455,6 +458,16 @@ create table messages (
   unique (chat_id, sender, client_id),
   foreign key (store_id, chat_id) references chats(store_id, id) on delete cascade
 );
+
+-- Links sent on WhatsApp. Each opens one chat, like the link from the order, and dies with the chat.
+create table chat_links (
+  token_hash text primary key,
+  store_id uuid not null,
+  chat_id uuid not null,
+  expires_at timestamptz not null default now() + interval '30 days',
+  foreign key (store_id, chat_id) references chats(store_id, id) on delete cascade
+);
+create index chat_links_chat_idx on chat_links (chat_id);
 
 -- ───────── ai ─────────
 -- The boutique's own words. The AI may use these as facts.
@@ -492,6 +505,7 @@ create table ai_drafts (
   template text,                                             -- what the AI wrote, with {{blanks}}
   body text,                                                 -- the same, filled by our code
   note text,                                                 -- for the seller only
+  item text,                                                 -- the listing it is about, to see what buyers ask for
   reason text,                                               -- why it was blocked or failed
   outcome text check (outcome in ('sent','edited','ignored')),
   report text check (report in ('wrong_fact','wrong_tone','misunderstood','other')),
@@ -509,12 +523,54 @@ create index ai_drafts_queue_idx on ai_drafts (created_at) where status in ('wai
 create index ai_drafts_chat_idx on ai_drafts (chat_id, created_at desc);
 create index ai_drafts_unsent_idx on ai_drafts (store_id) where status = 'ready' and outcome is null;
 
+-- ───────── the seller's assistant ─────────
+create table assistant_messages (
+  id bigint generated always as identity primary key,
+  store_id uuid not null references stores(id),
+  user_id uuid not null references users(id),
+  sender text not null check (sender in ('seller','assistant')),
+  body text not null,
+  reply jsonb,                                               -- what the screen shows
+  about jsonb,                                               -- what "it" means next time
+  created_at timestamptz not null default now()
+);
+create index assistant_messages_idx on assistant_messages (store_id, user_id, id desc);
+
+-- Every change the assistant proposes. Nothing happens until the seller confirms. This is also the history.
+create table assistant_actions (
+  id uuid primary key default gen_random_uuid(),
+  store_id uuid not null references stores(id),
+  user_id uuid not null references users(id),
+  tool text not null,
+  summary text not null,
+  input jsonb not null,                                      -- which row
+  before jsonb not null,                                     -- the value the seller was shown
+  after jsonb not null,
+  status text not null default 'waiting' check (status in ('waiting','done','cancelled','undone')),
+  created_at timestamptz not null default now(),
+  decided_at timestamptz
+);
+create index assistant_actions_idx on assistant_actions (store_id, created_at desc);
+
+create function guard_action() returns trigger language plpgsql as $$
+begin
+  if (old.status, new.status) not in (('waiting','done'), ('waiting','cancelled'), ('done','undone'))
+     or (new.store_id, new.user_id, new.tool, new.summary, new.input, new.before, new.after, new.created_at)
+        is distinct from (old.store_id, old.user_id, old.tool, old.summary, old.input, old.before, old.after, old.created_at) then
+    raise exception 'HISTORY_IS_FIXED';
+  end if;
+  return new;
+end $$;
+create trigger assistant_actions_guard before update on assistant_actions for each row execute function guard_action();
+
 -- ───────── notify, jobs, audit ─────────
 create table whatsapp_messages (
   id uuid primary key default gen_random_uuid(),
   store_id uuid not null,
   customer_id uuid not null,
   order_id uuid references orders(id),
+  chat_id uuid references chats(id) on delete set null,
+  outbox_id bigint,
   template text not null,
   status text not null default 'queued' check (status in ('queued','sent','delivered','read','failed')),
   provider_id text unique,
@@ -532,6 +588,7 @@ create table outbox (
   run_at timestamptz not null default now(),
   attempts int not null default 0,
   done_at timestamptz,
+  outcome text,                                              -- SENT, SEEN, NO_PERMISSION, FAILED ...
   last_error text
 );
 create index outbox_due_idx on outbox (run_at) where done_at is null;
@@ -694,10 +751,36 @@ begin
 exception when exclusion_violation then raise exception 'CAPACITY_FULL';
 end $$;
 
+-- Counted items go down when ordered and come back if the order ends unpaid or cancelled. Never below zero.
+create function item_takes_stock() returns trigger language plpgsql as $$
+begin
+  update offering_variants set stock = stock - new.quantity where id = new.variant_id and stock >= new.quantity;
+  new.took_stock := found;
+  if not found and exists (select from offering_variants where id = new.variant_id and stock is not null) then raise exception 'OUT_OF_STOCK'; end if;
+  return new;
+end $$;
+create trigger order_items_stock before insert on order_items for each row execute function item_takes_stock();
+create function move_stock(p_order uuid, p_way int) returns void language plpgsql as $$
+declare i record;
+begin
+  for i in select variant_id, sum(quantity)::int q from order_items where order_id = p_order and took_stock group by 1 order by 1 loop
+    update offering_variants set stock = stock + p_way * i.q where id = i.variant_id and stock + p_way * i.q >= 0;
+    if not found and exists (select from offering_variants where id = i.variant_id and stock is not null) then raise exception 'OUT_OF_STOCK'; end if;
+  end loop;
+end $$;
+create function ended_order_returns_stock() returns trigger language plpgsql as $$
+begin
+  perform move_stock(new.id, 1);
+  return new;
+end $$;
+create trigger orders_stock after update of state on orders for each row
+  when (new.state in ('expired','cancelled') and old.state not in ('expired','cancelled')) execute function ended_order_returns_stock();
+
 -- Makes an order's holds permanent. If they had already lapsed, tries to take the places again.
 create function confirm_reservations(p_order uuid) returns boolean language plpgsql as $$
 declare r reservations;
 begin
+  if exists (select from orders where id = p_order and state = 'expired') then perform move_stock(p_order, -1); end if;
   for r in select * from reservations where order_id = p_order and state <> 'confirmed'
            order by bucket_id for update loop
     if r.state = 'released' and r.bucket_id is not null then
@@ -789,6 +872,14 @@ begin
   insert into messages (chat_id, seq, store_id, sender, client_id, body)
   values (p_chat, c.last_seq + 1, c.store_id, p_sender, p_client_id, p_body) returning * into m;
   perform pg_notify('chat', p_chat::text);                   -- the ID only, never the words
+  -- One WhatsApp alert for each turn and day, however many messages the seller types. The worker first checks that the buyer has not seen it.
+  if p_sender = 'seller' then
+    insert into outbox (store_id, topic, payload, dedupe_key, run_at)
+    values (c.store_id, 'chat.message', jsonb_build_object('chat_id', p_chat, 'seq', m.seq),
+            format('chat:%s:%s:%s', p_chat, (select coalesce(max(seq), 0) from messages where chat_id = p_chat and sender = 'buyer'), (now() at time zone 'Asia/Kolkata')::date), now() + interval '20 seconds')
+    -- They had seen the first message and left before this one.
+    on conflict (dedupe_key) do update set done_at = null, outcome = null, attempts = 0, run_at = excluded.run_at where outbox.outcome = 'SEEN';
+  end if;
   return m;
 end $$;
 
@@ -802,6 +893,16 @@ create trigger orders_facts after update on orders for each row
   when ((old.state, old.total_paise, old.paid_paise, old.cash_paise, old.due_at, old.fulfilment, old.tracking_number, old.fabric_received_at)
         is distinct from (new.state, new.total_paise, new.paid_paise, new.cash_paise, new.due_at, new.fulfilment, new.tracking_number, new.fabric_received_at))
   execute function order_facts_changed();
+
+create function order_ready_tells_buyer() returns trigger language plpgsql as $$
+begin
+  insert into outbox (store_id, topic, payload, dedupe_key)
+  select new.store_id, 'order.ready', jsonb_build_object('chat_id', c.id), 'ready:' || new.id from chats c where c.order_id = new.id
+  on conflict (dedupe_key) do nothing;
+  return new;
+end $$;
+create trigger orders_ready_alert after update of state on orders for each row
+  when (new.state = 'ready' and old.state <> 'ready') execute function order_ready_tells_buyer();
 
 create function item_facts_changed() returns trigger language plpgsql as $$
 begin
@@ -889,7 +990,7 @@ declare n int;
 begin
   insert into ai_drafts (store_id, chat_id)
   select c.store_id, c.id from chats c join stores s on s.id = c.store_id join messages m on m.chat_id = c.id and m.seq = c.last_seq
-   where c.waiting_since is not null and s.auto_drafts and s.plan <> 'free' and s.status = 'live' and m.created_at < now() - interval '3 seconds'
+   where c.waiting_since is not null and s.auto_drafts and s.status = 'live' and m.created_at < now() - interval '3 seconds'
      and not exists (select from ai_drafts d where d.chat_id = c.id and (d.status in ('waiting','working')
            or (d.status = 'failed' and d.created_at > m.created_at) or (d.for_seq = c.last_seq and d.status <> 'stale')))
    order by c.waiting_since limit 200
@@ -905,6 +1006,8 @@ declare n int;
 begin
   update ai_drafts d set template = null, body = null, note = null, status = case when d.status = 'ready' then 'stale' else d.status end
     from chats c where c.id = d.chat_id and c.delete_after < now();
+  delete from assistant_messages where created_at < now() - interval '30 days';
+  delete from outbox where done_at < now() - interval '60 days' and topic in ('chat.message','order.ready');
   delete from chats where delete_after < now();
   get diagnostics n = row_count;
   return n;
@@ -918,6 +1021,7 @@ language sql stable security definer set search_path = public, pg_temp as $$
     when 'order_token'   then (select store_id from orders where access_token_hash = p_key)
     when 'order_ref'     then (select store_id from orders where public_ref = p_key)
     when 'quote_token'   then (select store_id from quotes where token_hash = p_key)
+    when 'chat_link'     then (select store_id from chat_links where token_hash = p_key and expires_at > now())
     when 'merchant'      then (select store_id from payment_connections where merchant_id = p_key)
   end
 $$;
@@ -940,7 +1044,15 @@ language sql security definer set search_path = public, pg_temp as $$
   from store_private_locations l join store_members m on m.store_id = l.store_id
   where l.store_id = p_store and m.user_id = p_user
 $$;
-revoke execute on function find_store(text, text), pickup_address_for_buyer(text), address_for_member(uuid, uuid),
+-- One WhatsApp number serves every shop, so STOP counts for all of them.
+create function whatsapp_stop(p_phone text) returns void language sql security definer set search_path = public, pg_temp as $$
+  update customers set whatsapp_stopped_at = now() where phone = p_phone and whatsapp_stopped_at is null;
+$$;
+create function whatsapp_status(p_id text, p_status text) returns void language sql security definer set search_path = public, pg_temp as $$
+  update whatsapp_messages set status = p_status where provider_id = p_id and p_status in ('delivered','read','failed')
+    and array_position(array['queued','sent','failed','delivered','read'], status) < array_position(array['queued','sent','failed','delivered','read'], p_status);
+$$;
+revoke execute on function whatsapp_stop(text), whatsapp_status(text, text), find_store(text, text), pickup_address_for_buyer(text), address_for_member(uuid, uuid),
   claim_draft(interval), queue_auto_drafts(), delete_old_chats() from public;
 
 -- ═════════ Store isolation: a request can touch only the store set in app.store_id ═════════

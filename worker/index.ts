@@ -1,6 +1,7 @@
 // Runs beside the server. Prepares AI drafts by itself, one at a time, and deletes ended chats.
 import { listen, log, pool, requireWall } from '../src/db.ts'
 import { queueDrafts, workOnce } from '../src/modules/ai/index.ts'
+import { alertOne } from '../src/modules/notify/index.ts'
 
 const AUTO = process.env.AUTO_DRAFTS !== '0'
 const LEASE_SECONDS = Number(process.env.LEASE_SECONDS ?? 90)  // must be longer than the model's time limit
@@ -12,6 +13,10 @@ const deleteOld = () => pool.query('select delete_old_chats() n')
   .then(r => log('chats_deleted', { count: r.rows[0].n }), err => log('chat_delete_failed', { code: err.code }))
 deleteOld()
 const hourly = setInterval(deleteOld, 3_600_000)
+
+// Alerts run beside the drafts, so a slow WhatsApp never delays a reply.
+let alerting: Promise<void> | undefined
+const alerts = setInterval(() => { alerting ??= (async () => { while (await alertOne()); })().catch(err => log('alert_error', { code: err.code, name: err.name })).finally(() => { alerting = undefined }) }, Number(process.env.ALERT_MS ?? 3_000))
 
 let running = true
 for (const signal of ['SIGINT', 'SIGTERM'] as const) process.on(signal, () => { running = false; wake() })
@@ -26,6 +31,7 @@ while (running) {
   await Promise.race([woken, new Promise(done => { timer = setTimeout(done, 5_000) })])
   clearTimeout(timer)
 }
-clearInterval(hourly)
+clearInterval(hourly); clearInterval(alerts)
+await alerting
 await stopListening()
 await pool.end()

@@ -376,7 +376,7 @@ Situation: `/bakery`
 | Padi mandiki entha cake kavali? | servings / seller | ✅ 1 kg is enough for 8 to 10 people. |
 | Which flavours do you make? | services | ✅ Custom cakes, cupcakes and brownies. Flavours: chocolate, butterscotch, red velvet and pineapple. |
 | Kaunse flavour milte hain? | services | ✅ Custom cakes, cupcakes and brownies. Flavours: chocolate, butterscotch, red velvet and pineapple. |
-| Do you also make brownies? | services / services+newprice / newprice | ✅ Custom cakes, cupcakes and brownies. Flavours: chocolate, butterscotch, red velvet and pineapple. |
+| Do you also make brownies? | services / services+newprice / newprice | ✅ We do Fudge brownies, box of 9. It is ₹540. |
 | Do you deliver the cake to my home? | delivery | ✅ Pickup only, or book your own cab. We pack the cake safely. |
 | Can a Swiggy or Uber rider collect it? | delivery / seller | ✅ Left for the seller |
 | Cake ghar pe bhej doge? | delivery | ✅ Pickup only, or book your own cab. We pack the cake safely. |

@@ -15,8 +15,10 @@
     "try": "node test/try.ts",
     "try:all": "node test/sheet.ts",
     "model": "node worker/model.ts",
+    "ai:report": "node worker/report.ts",
+    "ai:train": "node training/train.ts && node training/train.ts commands",
     "check": "tsc",
-    "test": "node --test --test-concurrency=1 \"test/*.test.ts\""
+    "test": "node test/all.ts"
   },
   "dependencies": {
     "pg": "^8.23.1"
