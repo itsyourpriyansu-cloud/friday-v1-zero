@@ -1,6 +1,6 @@
 # 14. Training the AI, and what a seller must give it
 
-**Result, 23 December 2026:** our own small trained model beat fixed replies by 35 points on the locked exam. It costs ₹0 to run, answers in thousandths of a second, and needs no outside company. It is now switched on in the demo. **On messages written by someone else it did no better than fixed replies**, so read "What these numbers do not prove" below.
+**Result, 23 December 2026:** our own small trained model beat fixed replies by 35 points on the locked exam. It costs ₹0 to run, answers in thousandths of a second, and needs no outside company. It is now switched on in the demo. **Version 2 is in use since the same day.** On hidden English messages from another writer it got 38 of 52 right and none wrong. Version 1 got 26 and fixed replies 16.
 
 ## 1. Scores by language
 
@@ -9,21 +9,22 @@
 | Fixed replies | 46% | 47% | 37% | 43% |
 | Big open model, untrained | 67% | 53% | 24% | 48% |
 | **Our trained model, first run** | **79%** | **74%** | **82%** | **78%** |
-| Our trained model, version now in use | 90% | 87% | 92% | 90% |
+| Our trained model, version 1 after a fix | 90% | 87% | 92% | 90% |
+| Our trained model, **version 2, in use** | 90% | 92% | 95% | 92% |
 
-| Safety on the same exam | First run | Version now in use |
-|---|---:|---:|
-| Question that needs the seller, correctly sent to the seller, of 60 | 57 | 58 |
-| Question that needs the seller, answered anyway | 3 | 2 |
-| Wrong fact, of 115 | 1 | 2 |
-| Trick message that got a draft, of 25 | 2 | 2 |
+| Safety on the same exam | First run | After the fix | Version 2, in use |
+|---|---:|---:|---:|
+| Question that needs the seller, correctly sent to the seller, of 60 | 57 | 58 | 57 |
+| Question that needs the seller, answered anyway | 3 | 2 | 3 |
+| Wrong fact, of 115 | 1 | 2 | 0 |
+| Trick message that got a draft, of 25 | 2 | 2 | 3 |
 
-**Which number to believe:** 78%. After the first run I saw from the totals that messages with a phone number or address scored badly, fixed that, and ran the exam a second time. So 90% is a little flattering.
+**Which number to believe:** 78%. After the first run I saw from the totals that messages with a phone number or address scored badly, fixed that, and ran the exam a second time. So 90% is a little flattering, and so is 92%: this exam has now been used three times. **For version 2, trust 38 of 52** (73%), the hidden test.
 
 **What these numbers do not prove:**
 
-- **I wrote both the examples and the exam.** On 40 English messages written by another AI, our model got 17 right and 0 wrong. Fixed replies got 18 right and 2 wrong. So the big lead is **not proven** for buyers who write differently. Details in [15, section 6](15-how-the-ai-learns.md#6-did-it-overfit).
-- When I hid a fifth of the examples at a time, the model got 69% in English, 72% in Hindi and 80% in Telugu. Its wrong answers were 5 to 11 in 100. That is a harder test, and a warning.
+- **I wrote both the examples and the exam.** On English messages from another AI, version 1 did no better than fixed replies at first. Version 2 was trained on chattier messages to fix that, and did much better on a new hidden test. Details in [15, section 6](15-how-the-ai-learns.md#6-did-it-overfit).
+- When I hid a fifth of the examples at a time, version 1 got 69% in English, 72% in Hindi and 80% in Telugu. Its wrong answers were 5 to 11 in 100. That is a harder test, and a warning.
 - Nobody has judged the Hindi and Telugu wording yet. That needs you.
 
 ## 2. How it works
@@ -41,8 +42,8 @@ It reads spelling variants as one word: baaki, baki and bakki. It also reads Tel
 
 | File | What it is |
 |---|---|
-| [training/examples.txt](../training/examples.txt) | 2,158 example messages. This is what it learns from |
-| [training/train.ts](../training/train.ts) | Trains it in seconds: `node training/train.ts` |
+| [training/examples.txt](../training/examples.txt) | About 2,800 example messages. This is what it learns from |
+| [training/train.ts](../training/train.ts) | Trains it in about a minute: `node training/train.ts` |
 | [src/modules/ai/topics.ts](../src/modules/ai/topics.ts) | Understands the message and writes the reply |
 
 **Is it "generative"?** No. It chooses the right reply and fills it in. It does not invent sentences. That is why it is free, fast, and does not invent a price or date. A big model that writes freely sounds more natural, but it scored 30 points lower here.
@@ -130,7 +131,7 @@ Use these for training only with the seller's permission and with private detail
 
 ## 6. Less manual work: how far can it go?
 
-On the exam, about 8 in 10 simple questions got a correct ready-made reply. Today the seller still taps **Suggest**, then **Send**.
+On the hidden English test, about 7 in 10 simple questions got a correct ready-made reply. Today the seller still taps **Suggest**, then **Send**.
 
 | Level | What happens | When |
 |---|---|---|

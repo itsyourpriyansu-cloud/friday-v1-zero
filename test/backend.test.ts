@@ -202,7 +202,7 @@ test('a draft uses real facts, appears live to the seller only, and is sent only
 })
 
 test('our own model answers in Telugu with this order\'s facts, and says which detail is missing', async () => {
-  await useModel('topics-v1')
+  await useModel('topics-v2')
   const w = await worker(), c = orderChat('in progress', 0, 2)
   await sellerSays(c, 'Cheppandi')
   await buyerSays(c, 'Inka entha kattali andi?')

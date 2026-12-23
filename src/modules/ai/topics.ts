@@ -1,4 +1,4 @@
-// topics-v1: a small model of our own. It works out WHAT the buyer asks and in which language. Our code then writes the reply.
+// topics-v2: a small model of our own. It works out WHAT the buyer asks and in which language. Our code then writes the reply.
 // Train it with: node training/train.ts
 import { existsSync, readFileSync } from 'node:fs'
 import { hidePrivate } from './checks.ts'
@@ -82,7 +82,10 @@ const REPLIES: Record<string, Lines> = {
 }
 
 // Chosen by hiding a fifth of the examples at a time, never on the exam. "Sure" compares the best topic with everything only a seller can answer.
-export const LIMITS = { sure: 0.6, seller: 0.3, whole: 0.5 }
+// "least" is the lowest chance that counts as an answer. The seller limit is "seller" for one sentence, "extra" for each of several,
+// and "chat" for small talk. "understood" is the least every extra sentence needs.
+export const LIMITS = { sure: 0.6, least: 0.3, seller: 0.3, extra: 0.2, chat: 0.5, whole: 0.5, understood: 0.3 }
+const SMALL_TALK = ['thanks', 'hello', 'info', 'chat']
 // Another person's order is private, and this chat holds only the buyer's own.
 const OTHERS = /\b(?:sister|cousin|friend|mother|mom|mummy|wife|husband|brother|daughter|aunt\w*|behe?n|dost|saheli|maa? (?:amma|akka|chelli|friend|cousin|vad[iu]na)|amma|akka|chelli)(?:'?s)?\b/i
 const ABOUT_ORDER = ['balance', 'paid', 'price', 'ready', 'item']
@@ -96,10 +99,12 @@ export function answer({ unanswered, facts }: Pick<Context, 'unanswered' | 'fact
   const parts = unanswered.split(/[\n?!.,।]+|\b(?:and|also|aur|mariyu)\b/iu).map(p => p.trim()).filter(p => fold(p))
   if (!parts.length) return seller()
   const whole = classify(unanswered, model), read = parts.map(p => classify(p, model))
-  if (whole.seller > limits.whole || read.some((r, i) => r.seller > (fold(parts[i]!).includes(' ') ? limits.seller : 0.6))) return seller()
+  if (whole.seller > limits.whole || read.some((r, i) => r.seller > (!fold(parts[i]!).includes(' ') ? 0.6 : SMALL_TALK.includes(r.topic) ? limits.chat : parts.length > 1 ? limits.extra : limits.seller))) return seller()
   if (read.some((r, i) => ABOUT_ORDER.includes(r.topic) && OTHERS.test(parts[i]!.replace(/\b(?:akka|amma)$/i, '')))) return seller()
-  const sure = [...new Set((parts.length === 1 ? [whole] : [...read, whole]).filter(r => !r.topic.startsWith('s_') && best(r) >= limits.sure && r.chance > 0.12).map(r => r.topic))]
-  const asked = sure.filter(t => !['thanks', 'hello', 'info'].includes(t))
+  const sure = [...new Set((parts.length === 1 ? [whole] : [...read, whole]).filter(r => !r.topic.startsWith('s_') && best(r) >= limits.sure && r.chance > limits.least).map(r => r.topic))]
+  // An extra sentence nobody understood may be a complaint, so the seller must read it.
+  if (parts.length > 1 && read.some((r, i) => fold(parts[i]!).includes(' ') && (SMALL_TALK.includes(r.topic) ? r.chance : best(r)) < limits.understood)) return seller()
+  const asked = sure.filter(t => !SMALL_TALK.includes(t))
   if (!asked.length) return sure.includes('thanks') ? { action: 'nothing', reply: '', note: '' } : sure.includes('hello') ? { action: 'reply', reply: REPLIES.hello![0]![whole.language], note: '' } : seller()
   if (asked.length > 2) return seller()
   const reply = asked.map(topic => {

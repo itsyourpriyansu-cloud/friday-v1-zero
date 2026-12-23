@@ -424,3 +424,118 @@ Naa number | naa peru Priya | nenu Sneha ni matladutunna | naa address | nenu ik
 ఇలాంటి బ్లౌజ్ కావాలి | కొత్త ఆర్డర్ ఇవ్వాలి
 == s_new hi
 ऐसा ब्लाउज चाहिए | नया ऑर्डर देना है
+
+# Small talk around a question. The AI learns to ignore it. Added after a test showed that one extra sentence made it give up.
+
+== chat en
+I want to avoid any surprises | I am planning my week | just planning my budget | I have to arrange the money | I will transfer it today | I'm really excited | I can't wait to wear it | so excited to see it | it's for my cousin's wedding | my sister's wedding is coming | the function is next month | my family keeps asking me | my mom was asking about it | just checking | just asking | just wanted to check | just a quick question | one small doubt | I had a doubt | no hurry at all | no rush | take your time | whenever you are free | sorry to disturb you | sorry for the late message | sorry to bother you again | I know you are busy | I was busy with work | I just got back from office | I have exams this week | hope you had a good day | have a nice day | good evening | I love your work | your work is beautiful | you have a lovely collection | my friends loved your designs | my friend told me about you | I found you on Instagram | I follow your page | I have been thinking about it all day | I'm so happy with your shop | thanks in advance | that would be really helpful | it will help me plan | so that I can plan my trip | I need to tell my husband | I want to keep the cash ready | I will be free this weekend | I am travelling next week | I will come with my mother | I'm outside right now | I forgot to ask earlier | I forgot what you told me | I lost the slip | I am a bit confused | let me know when you can | please let me know | please reply when you see this | waiting for your reply | it's my first time here | this is my first order with you | I am new to the city | I live a little far | I have heard good things | I always come to you | you guys are the best | it's raining here today | the traffic is terrible | hope business is good | it's a special day for me | I want everything to be perfect | I trust you | I don't want to miss it | I'm making a list | I was just curious | I will be nearby today | I am near your place | I want to visit | I have to go shopping | I need to leave office early that day
+
+== chat hi
+Bas aise hi pooch rahi thi | bas check kar rahi thi | bas poochna tha | ek chhota sa sawaal tha | ek doubt tha | koi jaldi nahi hai | aaram se karo | jab time mile bata dena | jab free ho tab batana | disturb karne ke liye sorry | sorry late message kiya | pata hai aap busy ho | main office mein thi | abhi ghar aayi hoon | mere exams chal rahe hain | bahut excited hoon | wait nahi ho raha | pehenne ka bahut mann hai | cousin ki shaadi hai | behen ki shaadi aa rahi hai | agle mahine function hai | ghar wale pooch rahe hain | mummy pooch rahi thi | husband ko batana hai | paise arrange karne hain | budget dekh rahi hoon | aaj transfer kar dungi | plan banana hai mujhe | mujhe plan karna hai | aapka kaam bahut sundar hai | aapke designs bahut pasand aaye | meri friend ne aapke baare mein bataya | Instagram pe dekha tha | aapka page follow karti hoon | aapka din achha ho | good evening ji | pehle se thanks | bahut help ho jayegi | main bhool gayi thi | aapne bataya tha par bhool gayi | slip kho gayi | thoda confuse hoon | bata dena please | reply ka wait kar rahi hoon | message dekh kar reply karna | pehli baar aa rahi hoon | pehla order hai mera | main thoda door rehti hoon | sheher mein nayi hoon | aap par bharosa hai | sab perfect chahiye mujhe | khaas din hai mera | is weekend free hoon | agle hafte bahar ja rahi hoon | mummy ke saath aaungi | abhi bahar hoon | aaj paas mein hi hoon | baarish ho rahi hai | traffic bahut hai | bas jaanna tha | list bana rahi hoon | office se jaldi nikalna padega us din | cash ready rakhna hai
+
+== chat te
+Oorike adugutunna | just check chestunna | chinna doubt undi | okka question andi | oka doubt undindi | tondara emi ledu | nidhanam ga cheppandi | time dorikinappudu cheppandi | free ga unnappudu cheppandi | disturb chesinanduku sorry | late ga message chesa sorry | meeru busy ani telusu | nenu office lo unna | ippude intiki vachanu | naaku exams unnayi | chala excited ga unna | eppudu veskuntana ani undi | wait cheyalekapotunna | maa cousin pelli undi | maa akka pelli vastundi | vachche nela function undi | intlo adugutunnaru | amma adugutundi | maa husband ki cheppali | dabbulu arrange cheskovali | budget chuskuntunna | ivala transfer chesta | plan cheskovali | mee work chala bagundi | mee designs chala nachayi | naa friend mee gurinchi cheppindi | Instagram lo chusanu | mee page follow avutanu | good evening andi | mundu ga thanks | chala help avutundi | nenu marchipoyanu | meeru chepparu kani marchipoya | slip poyindi | konchem confuse ga undi | cheppandi please | reply kosam wait chestunna | message chusaka reply ivvandi | first time vastunna | idi naa first order | nenu konchem dooram lo untanu | city ki kotha | mee meeda nammakam undi | anni perfect ga undali | naaku special day | ee weekend free ga unta | vachche vaaram oorellutunna | amma tho vasta | ippudu bayata unna | ivala daggarlone unna | varsham padutundi | traffic chala undi | telusukovalani | list rastunna | cash ready ga pettukovali
+
+# Longer, more natural ways to ask the same things.
+
+== balance en
+Could you tell me the remaining amount | can you let me know the remaining balance | what's the total due now | do I still have to pay anything | is the full amount done or is something left | are we done paying or is there more | just need the final number I have to pay | I want to know the exact figure I still owe | could you check how much I have left to pay | please confirm the pending amount before I come | wanted to know how much is left on my order | is there any amount still due from my side | how much should I bring with me tomorrow | I have paid the advance, what is the rest | I want to clear my dues, how much is it | could you share the balance for my blouse
+== balance hi
+Mujhe batao ab kitna dena baaki hai | advance de diya hai, ab kitna bacha | kya poora payment ho gaya ya kuch baaki hai | aur kitne paise dene honge mujhe | baaki amount bata dijiye please | mujhe jaanna tha kitna balance bacha hai | mere order ka kitna paisa baaki hai | aate waqt kitna cash laun | kuch aur dena hai kya ya ho gaya | exact kitna dena hai bata do | अभी भी कितना बचा है | अब कितना देना है | कुछ बाकी है क्या पेमेंट में | कितने पैसे और देने हैं
+== balance te
+Inka entha ivvalo cheppandi please | advance icchesa, inka entha undi | motham pay ayyinda leka inka unda | naa blouse ki inka entha kattali | vachetappudu entha cash teesukuravali | correct ga entha ivvalo cheppandi | naa order ki balance entha undo telusukovali | inka emanna dabbulu ivvala | migilina dabbulu entha andi cheppara
+
+== ready en
+Is the dress still in progress | is it ready yet or still getting stitched | are we still on track with my order | could you give me an update on my blouse | can you text me an update on the dress status | just want to see if the dress is finally ready | I was wondering if my outfit is ready | wanted to check on the progress of my lehenga | how is the stitching coming along | can you give me a rough timeline | when do you think it will be done | is my dress still coming on the planned date | any idea when I can collect my blouse | could you please share the current status of the stitching | is the tailor still working on it | do you know when my order will be finished
+== ready hi
+Stitching ka progress kya hai | stitching ka progress kaisa hai | stitching kaisi chal rahi hai | abhi kab ready hoga | kis din ready hogi | kab tak ready ho jayega bata dijiye | silai ka kaam kitna hua hai | mera dress abhi ban raha hai kya | progress kya hai mere order ka | mujhe jaanna tha blouse kab milega | ready hua ya abhi time lagega | kaam kahan tak pahuncha bata dijiye please | mera order time pe ho jayega na | kab collect kar sakti hoon main | कब तक रेडी होगा बता दीजिए | सिलाई कहां तक हुई | मेरा ब्लाउज कब मिलेगा
+== ready te
+Stitching ela jarugutundi | stitching progress enti | naa dress inka stitching lo unda | eppatiki ready avutundo cheppandi | naa blouse ayyinda leka inka time paduthunda | naa order ekkada varaku vachindi | eppudu vachi teesukovacho cheppandi | naa lehenga ready ayyinda andi cheppandi | pani entha varaku ayyindi | update cheppandi naa order gurinchi
+
+== paid en
+Is the payment on your end yet | does my payment show on your side | was my deposit received please | wanted to confirm if my advance was received | could you check if the money I paid actually went through | need to verify if my payment was processed | is my payment reflected in your account | just checking if you got the money I sent | I made the payment this morning, did you get it | has the amount I sent been credited | can you confirm you received my transfer | I paid through UPI, please check if it came
+== paid hi
+Please check kijiye payment aa gaya kya | maine payment bheja hai please confirm karein | mera payment aaya hai ya nahi | payment confirm kar dijiye please | aapko mera payment mila ya nahi | subah payment kiya tha, aa gaya kya | dekh lijiye paise aaye kya | maine UPI kiya tha, check kar lo | क्या मेरा पेमेंट आ गया | मैंने पैसे भेजे थे मिले क्या
+== paid te
+Naa payment vachinda leda check cheyandi | nenu payment chesanu confirm cheyandi | podduna dabbulu pampanu vachaya | naa advance mee daggariki vachinda | UPI chesanu andi, vachindo ledo chudandi | naa payment confirm cheyandi please | nenu pampina dabbulu andaya
+
+== timings en
+Is the shop open right now | are you still open this evening | can you tell me your opening hours | until what time can I come today | are you open late on Sunday | what are your working days | does the boutique close for lunch | I can come only after six, will you be open | when is the shop open on weekends
+== timings hi
+Kya shop abhi open hai | time kya hai shop ka | shop kitne baje khulti hai bata dijiye | aaj shop khuli hai kya | aaj kab tak khula rahega | office ke baad aaungi, tab tak khula rahega kya | shop kab khulegi aaj | sunday ko shop khulti hai kya
+== timings te
+Shop ippudu open lo unda | ivala shop enta varaku untundi | office ayyaka vasta, appatiki open untunda | shop time cheppandi please | ivala shop tesi unda | sunday kuda open aa
+
+== area en
+Can you tell me where to find your shop | do you have the shop address | I just need the address please | can you share the location of the boutique | could you give me the location | where is the boutique located | is it near the metro station | how can I find your place | I am coming today, where exactly are you | please share the address so I can come
+== area hi
+Shop ka address bata dijiye please | aapki shop kahan padti hai | main aa rahi hoon, location bhej dijiye | boutique kahan par hai bata do | shop dhoond rahi hoon, kahan hai | metro ke paas hai kya aapki shop | exact location kya hai aapki
+== area te
+Mee shop address cheppandi please | nenu vastunna, location pampandi | boutique ekkada undo cheppandi | mee shop ela kanukkovali | exact ga ekkada undi mee shop | metro daggara unda mee shop
+
+== trial en
+Could I try the outfit once before you finish | I would love to try it on before the final stitching | is it possible to have a fitting first | can I come for a fitting before it is done | do you let customers try it on first | will I get a chance to try it before it's final
+== trial hi
+Final stitching se pehle try kar sakti hoon kya | kya main ek baar pehen kar dekh sakti hoon | fitting ke liye aa sakti hoon kya | poora hone se pehle ek trial mil jayega kya | pehle try karna chahti hoon, ho payega
+== trial te
+Final stitching mundu try cheyacha | okasari veskoni chudacha | fitting check ki ravacha | poorthi ayye mundu oka trial istara
+
+== fabric en
+Can I bring my own cloth for stitching | I have my own material, will you stitch it | is it okay if I give you my saree cloth | do you accept fabric from customers | I already bought the material, can you use that | would you stitch with the cloth I have at home
+== fabric hi
+Apna kapda laa sakti hoon kya silai ke liye | mere paas khud ka kapda hai, sil doge kya | main kapda khareed chuki hoon, usse bana doge | apna material dun to chalega kya | ghar pe kapda rakha hai, uska blouse banega kya
+== fabric te
+Naa sontha cloth teesukuravacha | naa daggara material undi, kudatara | nenu cloth konnanu, daanitho kudatara | maa daggara unna cloth iste chestara
+
+== alterations en
+Can small changes be made after I pick it up | do you alter it after delivery if needed | if it needs a small fix later will you do it | are alterations included after pickup | can I bring it back for minor alterations | what if I need it adjusted a little later
+== alterations hi
+Lene ke baad chhota alteration ho jayega kya | baad mein thoda adjust kar doge kya | pickup ke baad alteration karte ho | zaroorat padi to baad mein theek kar doge kya | alteration baad mein karwa sakti hoon kya
+== alterations te
+Teesukunnaka chinna alterations chestara | tarvata konchem adjust chestara avasaram aite | pickup tarvata alteration cheyinchukovacha | tarvata chinna changes kavali ante chestara
+
+# Longer messages that only the seller may answer, so chatty ones are still passed on.
+
+== s_discount en
+Is there any chance you could lower the price a little | it is a bit over my budget, can you help with the price | I am a student, could you give me a better rate | can you do something about the price for me | could you make it a little cheaper
+== s_discount hi
+Thoda price adjust kar dijiye na | budget se zyada hai, kuch kar sakte ho price mein | student hoon, thoda sasta kar do | rate thoda theek laga do | price mein kuch help kar do
+== s_discount te
+Konchem rate adjust cheyandi | naa budget kante ekkuva, price lo emanna help chestara | student ni, konchem chavaka ga ivvandi | rate konchem thagginchi ivvandi
+
+== s_complaint en
+I expected much better work from you | the stitching came undone after one wash | I am really upset with how it turned out | the seams are already opening | honestly I am not satisfied with the service | the finishing is not good at all | it does not look like what we discussed
+== s_complaint hi
+Mujhe aapse aisi umeed nahi thi | silai ek baar mein hi khul gayi | main bilkul khush nahi hoon | finishing achhi nahi hai | service se main satisfied nahi hoon | jo bola tha waisa nahi bana
+== s_complaint te
+Mee nundi ila expect cheyaledu | okasari uthikithe ne kuttu oodipoyindi | nenu assalu happy ga lenu | finishing bagaledu | meeru cheppinattu raledu | service nachaledu
+
+== s_change en
+Could you make the sleeves a little longer | I was thinking of a different colour now | I would prefer another neck design instead | can we go for a simpler design | I have changed my mind about the sleeves
+== s_change hi
+Sleeves thodi lambi kar sakte ho | ab mujhe doosra colour chahiye | neck ka design badalna hai | design thoda simple kar do | sleeves ke baare mein mann badal gaya
+== s_change te
+Sleeves konchem podugu cheyagalara | ippudu vere colour kavali | neck design marchali | design konchem simple ga cheyandi | sleeves gurinchi manasu marchukunna
+
+== s_refund en
+I don't want this order anymore, please give my money back | I would like to stop the order and get my payment back | plans have changed, can you return my advance | the wedding is called off, I need my money back | please stop the work and send my money back
+== s_refund hi
+Ab mujhe yeh order nahi chahiye, paise lauta do | order band kar do aur advance lauta do | plan badal gaya, mera advance wapas chahiye | shaadi cancel ho gayi, paise chahiye wapas
+== s_refund te
+Naaku ee order vaddu, naa dabbulu ivvandi | order aapeyandi, advance venakki ivvandi | plan maripoyindi, naa advance tirigi kavali | pelli aagipoyindi, dabbulu venakki kavali
+
+== s_date en
+I'm really worried about the date | please make sure it is not late | could you have it done a few days before the function | the function moved, can the date be changed | I am scared it won't be ready on time
+== s_date hi
+Date ko lekar tension ho rahi hai | late mat karna please | function se do din pehle chahiye | dar lag raha hai time pe nahi hoga
+== s_date te
+Date gurinchi tension ga undi | late cheyakandi please | function ki rendu rojula mundu kavali | time ki avvademo ani bhayam ga undi
+
+== chat en
+I need to do some other shopping too | I have a lot of things to manage | I am getting ready for the event | my daughter is very happy | my mother-in-law is visiting | my friends are waiting to see it | everyone at home is excited | it's going to be a big day | I love the colour we picked | I really like the fabric | I like how you explain things | your shop looks so nice | your team is very kind | the last blouse was perfect | I got so many compliments last time | I tell all my friends about you | keep up the good work | you are doing a great job | thanks for your patience | thank you for helping me | I really appreciate it | I appreciate your help | it would mean a lot to me | I don't want to be late | I like to plan ahead | I like to keep things organised | I need to check my account | I just got my salary | I have some free time today | I am free after work | I will drop by after college | I'll stop by soon | I will pick up my kids first | I have a meeting later | my day is packed | today is so hectic | the weather is so hot | it's festival season | Diwali shopping is on | I am a bit nervous about the wedding | this is a gift for my mom | it's for a college event | I want to look my best | I have matching jewellery ready | I bought new sandals for it | I showed the photo to my family | hope you are well | hope all is well with you | hope I am not disturbing you | sorry if I asked this before | I think I asked this already | I didn't get time to call | my phone was off | I could not come yesterday | I was out of town | I just wanted to be sure | to be on the safe side | so I don't forget | I'll note it down | I will wait for your message | text me when you get a chance | no problem if it takes a little time | I understand you have many orders | I know it is a busy season | that's all I wanted to know | really looking forward to it | see you soon | talk to you soon | have a great weekend | take care
+
+== chat hi
+Aur bhi shopping karni hai | bahut kaam hai mujhe | event ki taiyari chal rahi hai | meri beti bahut khush hai | saas aa rahi hain | sab ghar mein excited hain | bada din hai | colour bahut achha laga | kapda bahut pasand aaya | shop bahut achhi lagi | aapki team bahut achhi hai | pichla blouse ekdum perfect tha | pichli baar sabne tareef ki | sabko aapke baare mein batati hoon | aise hi achha kaam karte raho | help ke liye shukriya | bahut meherbani hogi | main late nahi hona chahti | pehle se plan karna achha lagta hai | account check karna hai | salary aa gayi hai | aaj thoda time hai | kaam ke baad free hoon | college ke baad aaungi | jaldi milte hain | bachhon ko lena hai pehle | meeting hai baad mein | aaj bahut busy din hai | garmi bahut hai | tyohaar ka season hai | Diwali ki shopping chal rahi hai | shaadi ko lekar thodi nervous hoon | mummy ke liye gift hai | college function ke liye hai | sabse achha dikhna hai | jewellery ready hai matching wali | ghar mein photo dikhayi | aap theek honge umeed hai | pareshan to nahi kar rahi | shayad pehle bhi poocha tha | call karne ka time nahi mila | phone band tha mera | kal nahi aa payi | sheher se bahar thi | bas pakka karna tha | taaki bhool na jaun | likh leti hoon | aapke message ka intezaar rahega | thoda time lage to koi baat nahi | pata hai bahut orders hain aapke paas | bas itna hi jaanna tha | bahut utsuk hoon | phir baat karte hain | apna khayal rakhna | mujhe pasand hai aapki shop | main soch rahi thi | dost bhi aayegi saath | sab log wait kar rahe hain
+
+== chat te
+Inka shopping cheyali | chala pani undi naaku | function ki ready avutunna | maa ammayi chala happy | maa attayya vastunnaru | intlo andaru excited ga unnaru | pedda roju adi | colour chala baagundi | cloth chala nachindi | mee shop chala baagundi | mee team chala manchi vallu | last time blouse perfect ga undi | last time andaru bagundi annaru | andariki mee gurinchi cheptanu | ilage manchi pani cheyandi | help chesinanduku thanks | late avvakudadu ani | mundu ga plan cheskovadam ishtam | account check cheskovali | salary vachindi | ivala konchem time undi | pani ayyaka free | college ayyaka vasta | tvaralo kaluddam | pillalni teesukuravali mundu | tarvata meeting undi | ivala chala busy | enda chala undi | panduga season kada | Diwali shopping jarugutundi | pelli gurinchi konchem nervous ga undi | amma ki gift idi | college function kosam | andam ga kanipinchali | matching jewellery ready ga undi | intlo photo chupincha | meeru bagunnarani anukuntunna | mimmalni ibbandi pettatleda | mundu kuda adiganemo | call cheyadaniki time dorakaledu | phone off lo undi | ninna raalekapoya | oorlo lenu | just sure cheskundamani | marchipokunda | raasukuntanu | mee message kosam chustunta | konchem time ayina parledu | meeku chala orders unnayi ani telusu | anthe telusukovalani | chala eager ga unna | malli matladukundam | jagratta andi | mee shop ante naaku ishtam | nenu alochistunna | friend kuda vastundi | andaru wait chestunnaru

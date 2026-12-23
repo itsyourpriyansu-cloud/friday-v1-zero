@@ -10,7 +10,7 @@
 | Example | "We courier to Bangalore" | "Cheti ki eppudu vastundi" means "when will it be ready" |
 | When | **At once.** The next draft uses it | About once a month, when you ask me |
 | Who does it | The seller, on the *Teach it* screen | You and me |
-| Training needed | No | Yes. It takes seconds |
+| Training needed | No | Yes. It takes about a minute |
 
 Most improvement will come from the first kind. It costs nothing and needs no training.
 
@@ -50,7 +50,7 @@ Start when there are about **100 new checked questions**, or once a month. Say: 
 | 2. Check | You | Mark the right topic for each. About 30 minutes for 100. A Telugu and a Hindi speaker check their own language |
 | 3. Lock a new exam | Me | One in five goes into a new exam **before** training. All questions from one shop stay on one side |
 | 4. Add lessons | Me | The rest go into `training/examples.txt` |
-| 5. Train | Me | `node training/train.ts`, a few seconds |
+| 5. Train | Me | `node training/train.ts`, about a minute |
 | 6. Compare | Me | Old and new version on the same exam, for each language |
 | 7. Decide | You | Use it only if it passes section 5 |
 | 8. Release | Me | Test shop, then one shop, then five, then all |
@@ -78,7 +78,7 @@ If one fails, the old version stays. That is a normal result, not a failure.
 
 **Overfitting** means learning the practice answers by heart and failing on new questions. Like a student who memorised last year's paper.
 
-**Short answer: it did not memorise the exam. But it learned my way of writing, so 78% is too hopeful for real buyers.**
+**Short answer, for version 1: it did not memorise the exam. But it learned my way of writing, so 78% is too hopeful for real buyers.**
 
 **Check 1: did it see the exam?** No. 13 practice lines that matched exam questions were removed before training.
 
@@ -118,6 +118,36 @@ My practice messages were short and direct. Real people chat. **The fix is more 
 3. It reads spelling variants and Telugu and Hindi letters as the same word.
 4. The practice messages and the exam had the same writer, me. **This part of the gain will not carry over to real buyers.**
 
+### What we did about it: version 2
+
+Added the same day, and now in use in the demo:
+
+- About 650 new practice messages: longer, more natural questions, and small talk that the AI learns to ignore.
+- In training, small talk is now added around some questions, in all three languages.
+- If one sentence in a message is not understood, the seller gets the whole message. It may be a complaint.
+- The AI must be at least 30% sure of a topic. Before, 12% was enough, and "the shoulders feel uncomfortable" got a reply about the balance.
+- Fixed a small bug: notes in the practice file were read as practice messages.
+
+Then Qwen wrote a **new hidden test**, and nothing was changed after I looked at the scores:
+
+| Hidden English messages, 52 questions | Right | Wrong | Left for the seller |
+|---|---:|---:|---:|
+| Fixed replies | 16 | 5 | 31 |
+| Version 1 | 26 | 4 | 22 |
+| **Version 2** | **38** | **0** | 14 |
+
+All 24 messages about discounts, complaints, changes and refunds were left for the seller. Nine lines with no real words were removed for every version. Shop timings were lost that way, so they were not tested.
+
+**Hindi and Telugu:** Qwen could not write usable messages. So I hid part of my own practice messages instead. This is weaker proof, because I wrote them:
+
+| Question with small talk, answered right | Version 1 | Version 2 |
+|---|---:|---:|
+| English | 19% | 55% |
+| Hindi | 14% | 56% |
+| Telugu | 22% | 58% |
+
+**What got slightly worse:** when a buyer asks a question and also complains in the same message, the AI answered only the question in 10 of 100 hidden messages. Version 1 did so in 6. The seller still reads the message before sending. This is the first thing to improve with real chats.
+
 **How we guard against it from now on**
 
 1. The exam is locked before training, and questions that match the exam are removed from training.
@@ -132,7 +162,7 @@ These are goals, not promises.
 
 | When | Real, checked questions | Aim on a new, real exam |
 |---|---:|---|
-| Now | 0 | About 4 in 10 on 40 English messages from another writer. Real buyers: unknown |
+| Now, version 2 | 0 | 38 of 52 English messages from another writer. Real buyers: unknown |
 | First 5 shops | 100 to 300 | Find the real score. Fix the biggest gaps |
 | 20 shops | 1,000 | 80% right, 2 in 100 wrong or fewer |
 | 100 shops | 5,000 | 85% or more in every language |

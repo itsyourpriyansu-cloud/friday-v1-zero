@@ -44,3 +44,11 @@ test('every reply passes the safety checks', async () => {
     assert.ok(checkAndFill(a.reply, facts).ok, `${t} -> ${a.reply}`)
   }
 })
+
+test('small talk around a question does not stop the reply, but a complaint does', async () => {
+  assert.equal((await ask('Could you tell me the remaining amount? I want to avoid any surprises.')).reply, 'Your balance is {{balance}}.')
+  assert.equal((await ask("Ma'am, stitching ka progress kya hai aur kab ready hogi?")).note, 'ready')
+  assert.equal((await ask('Good evening andi. Inka entha ivvali? Tondara emi ledu')).note, 'balance')
+  for (const t of ['I am planning my week. It has a hole', 'Kab ready hoga? Silai khul gayi hai', 'I just got back from office', 'Hope you are well. Can you reduce the price a little?'])
+    assert.equal((await ask(t)).action, 'seller', t)
+})

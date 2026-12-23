@@ -11,7 +11,7 @@ Last updated: 23 December 2026
 | A | Database, demo data | Done |
 | B | Live chat, server, worker, tests | Done |
 | C | Big open AI connected and scored | Done. 48% on the exam, not good enough |
-| **D** | **Our own trained AI** | **Built. 78% on the exam, fixed replies 43%. But only 17 of 40 on messages from another writer, so it needs more practice messages. Waiting for you to try it and check the wording** |
+| **D** | **Our own trained AI** | **Built, version 2. On hidden English messages from another writer: 38 of 52 right, 0 wrong. Fixed replies: 16. Waiting for you to try it and check the wording** |
 | E | Final report against every target | Next, after you try D |
 | Screens | Code the app screens | After you say yes to E |
 
@@ -30,6 +30,7 @@ Last updated: 23 December 2026
 | 23 Dec | List of what a seller must provide | [14, section 5](14-ai-training-and-vendor-data.md#5-what-a-seller-must-give-us) |
 | 23 Dec | Seller's AI dashboard, setup, teaching and permission: 40 screens in canvas 13 | [13](13-ai-screens.md#canvas-13-the-sellers-ai-dashboard) |
 | 23 Dec | Plan for learning from real chats, and an overfitting check | [15](15-how-the-ai-learns.md) |
+| 23 Dec | AI version 2: understands chatty messages | [15, section 6](15-how-the-ai-learns.md#what-we-did-about-it-version-2) |
 
 ## Waiting for you
 
@@ -57,7 +58,7 @@ Last updated: 23 December 2026
 
 ## Next for the AI
 
-Teach it chatty messages. One extra sentence, such as "I want to avoid any surprises", makes it give up and pass the question to the seller. See [15, section 6](15-how-the-ai-learns.md#6-did-it-overfit).
+Real buyer messages, above all in Hindi and Telugu, which no one else has tested yet. Then messages that mix a question with a complaint. See [15, section 6](15-how-the-ai-learns.md#6-did-it-overfit).
 
 ## Rules for staying on track
 

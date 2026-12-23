@@ -1,4 +1,4 @@
-// Trains topics-v1 on this PC in under a minute, with no download:  node training/train.ts
+// Trains topics-v2 on this PC in about a minute, with no download:  node training/train.ts
 // It learns from training/examples.txt only. Any line that is also a test question is thrown out first.
 import { readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { features, fold, LANGUAGES, SIZE } from '../src/modules/ai/topics.ts'
@@ -8,13 +8,14 @@ const examples: { text: string; topic: string; language: string }[] = []
 let removed = 0
 for (const block of readFileSync('training/examples.txt', 'utf8').split(/^== /m).slice(1)) {
   const [head, ...rest] = block.split('\n'), [topic, language] = head!.trim().split(' ')
-  for (const text of rest.join(' ').split(' | ').map(t => t.trim()).filter(Boolean)) {
+  for (const text of rest.filter(l => !l.startsWith('#')).join(' ').split(' | ').map(t => t.trim()).filter(Boolean)) {
     // Short everyday words such as "ok" may be in both.
     if (tests.has(fold(text)) && fold(text).includes(' ')) removed++
     else examples.push({ text, topic: topic!, language: language! })
   }
 }
 const topics = [...new Set(examples.map(e => e.topic))]
+const chat = Object.groupBy(examples.filter(e => e.topic === 'chat'), e => e.language)
 
 let seed = 7
 const random = () => { seed = Math.imul(seed ^ (seed >>> 15), 2246822519) + 0x9e3779b9 | 0; return ((seed ^ (seed >>> 13)) >>> 0) / 2 ** 32 }
@@ -22,7 +23,8 @@ const pick = <T>(list: T[]) => list[Math.floor(random() * list.length)]!
 const BEFORE: Record<string, string[]> = { en: ['Hi', 'Hello', 'Hi mam', 'please tell me', 'Actually'], hi: ['Hi', 'Namaste', 'didi', 'suniye', 'mam'], te: ['Hi andi', 'Namaskaram', 'akka', 'mam', 'andi'] }
 const AFTER: Record<string, string[]> = { en: ['please', 'mam', 'pls', 'thanks'], hi: ['ji', 'please', 'bataiye', 'na'], te: ['andi', 'please', 'cheppandi', 'akka'] }
 /** The same message as a hurried person would type it. */
-function messy({ text, language }: { text: string; language: string }): string {
+function messy({ text, topic, language }: { text: string; topic: string; language: string }): string {
+  if (topic !== 'chat' && random() < 0.3) { const extra = pick(chat[language]!).text; text = random() < 0.35 ? `${extra}. ${text}` : `${text}. ${extra}` }
   if (random() < 0.25) text = `${pick(BEFORE[language]!)} ${text}`
   if (random() < 0.25) text = `${text} ${pick(AFTER[language]!)}`
   return text.split(' ').map(w => {
