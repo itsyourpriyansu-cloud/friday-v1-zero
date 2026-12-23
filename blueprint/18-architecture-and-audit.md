@@ -174,8 +174,8 @@ English, Hindi and Telugu, in everyday spelling.
 | A price or order changes | Old prepared replies are removed and made again | Works |
 | The seller writes and the buyer has not read it | One WhatsApp alert after about 20 seconds, with a link to that chat | Works with a pretend WhatsApp |
 | An order is marked ready | The buyer is told | Works with a pretend WhatsApp |
-| An order comes in | Counted stock goes down. It returns if the order is cancelled | Works |
-| A buyer leaves without paying | The date is freed | Works |
+| An order comes in | Counted stock goes down. It returns if the order is cancelled | The rule works. **Buyers cannot place an order yet** |
+| A buyer leaves without paying | The date is freed | The rule works in the database. Nothing runs it every minute yet |
 | 14 days after an order ends | The chat is deleted | Works |
 | Every morning | Today's tasks sent to the seller on WhatsApp | To build, after Meta |
 

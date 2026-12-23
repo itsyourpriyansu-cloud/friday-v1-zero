@@ -14,7 +14,7 @@ You earn a monthly subscription. You never touch the buyer's money.
 
 | File | What it answers |
 |---|---|
-| [00-progress.md](00-progress.md) | **Where we are now**, what is done and what waits for you |
+| [00-progress.md](00-progress.md) | **Where we are now**, what the backend can and cannot do, the next stages, and what waits for you |
 | [01-corrections.md](01-corrections.md) | What was wrong or risky in the old plan, and the fix |
 | [02-market-moat-money.md](02-market-moat-money.md) | Who competes, why you could win, how you earn |
 | [03-high-level-design.md](03-high-level-design.md) | The system on AWS, its services and the monthly bill |

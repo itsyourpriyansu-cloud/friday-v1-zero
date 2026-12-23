@@ -151,5 +151,5 @@ Run on your PC with `npm test`: **72 of 72 passed**, in about a minute. Four gro
 |---|---|
 | Learning from the seller's edits by itself | After real use, with permission |
 | Login screens. Demo sellers have a ready-made login | With the screens |
-| Checkout and quotes. Their tables exist | After stage E |
+| Checkout, quotes, login and more. The full list is in [00](00-progress.md#is-the-backend-ready) | Stage F |
 | The real WhatsApp connection | After your Meta business account |

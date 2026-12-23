@@ -13,8 +13,53 @@ Last updated: 23 December 2026
 | C | Big open AI connected and scored | Done. 48% on the exam, not good enough |
 | **D** | **Our own trained AI** | **Built, version 3: all four shop types, reads every listing, replies are approved in bulk. Scores are in [17](17-the-backbone.md#7-results). Waiting for you to try it and check the wording** |
 | **D2** | **Seller's assistant, permissions, stock, WhatsApp alerts, AI report** | **Built and tested with a pretend WhatsApp. What is good and what is weak: [18](18-architecture-and-audit.md)** |
-| E | Final report against every target | Next, after you try D |
-| Screens | Code the app screens | After you say yes to E |
+| E | Final report against every target | Next, together with F |
+| **F** | **Orders backend: login, items, quotes, orders, payment, handover** | **Not started. My suggestion for what comes next** |
+| G | Code the boutique screens, phone and laptop | After F |
+| H | Show it to 20 sellers | After G |
+| I | Go live: AWS, Cashfree, WhatsApp, admin, legal pages, security check | Only if 5 of the 20 pay |
+
+## Is the backend ready?
+
+Checked against the code on 23 December 2026. **The AI and chat half is ready to test. The buying and selling half is not built.** The orders you see in the demo are made by a script. No buyer can place one.
+
+| Part | Database rules | Code that uses them |
+|---|---|---|
+| Live chat, buyer replies by the AI, bulk approval | Done | **Done** |
+| Seller's assistant, permissions, history, undo | Done | **Done** |
+| WhatsApp alert to the buyer, two kinds | Done | Done with a pretend WhatsApp |
+| Keeping shops apart | Done | **Done** |
+| Seller login and joining | Tables only | **Missing.** The demo has a ready-made login |
+| Adding items, photos, free dates | Done | Partly. Items, prices and stock by chat. No photos or dates |
+| Public shop page data | Tables only | **Missing** |
+| Quote: ask, send, accept, 48-hour end | Done | **Missing** |
+| Order, holding the date, freeing unpaid dates | Done and tested | **Missing** |
+| Payment, late payment, refunds | Done and tested | **Missing.** No Cashfree code |
+| Order steps, cash, fabric | Done | Partly, by chat. Confirming measurements is missing |
+| Balance, pickup code, address, cancel, price change | Done and tested | **Missing** |
+| Telling the **seller** about a new message or order | | **Missing.** Only an open screen shows it |
+| Other WhatsApp messages, email, permission code | Tables only | **Missing** |
+| Reviews, coupons, drops, time slots for salons | Done | **Missing.** Later releases |
+| Your admin: approve, suspend, stuck refunds | Tables only | **Missing.** Only `npm run ai:report` |
+| AWS, backups, alarms, deploy | | **Missing** |
+
+None of the 23 addresses planned in [04, section 4](04-low-level-design.md#4-api) exists yet. The assistant already does small parts of three of them.
+
+## Stage F, in order
+
+Boutique first. Each step ends with its own tests, then you try it.
+
+| Step | What gets built | Done when |
+|---|---|---|
+| F1 | Seller login by email code, joining, items, photos, daily limits | A new boutique can be made from nothing, without the demo script |
+| F2 | Shop page data, quote request with measurements, seller sends a quote, buyer accepts | Ananya's request becomes an accepted quote |
+| F3 | Order and **pretend payment**: hold the date for 5 minutes, pay, fail, pay late, pay twice, refund | 40 buyers fight for 10 places through the real server, and nobody gets an 11th |
+| F4 | Steps, trial, balance, cash, price change, cancel, 4-digit code, address after payment | One order goes from request to handover |
+| F5 | Updates list, seller alerts, reminders, timed jobs with retry | A failed message tries again, and none is sent twice |
+| F6 | The AI on orders made this way, attacks between shops on every address, stage E report | All tests pass. **You say yes, then screens** |
+
+The real Cashfree replaces the pretend payment later, in one file. It waits for your Udyam certificate.
+
 
 ## Finished
 
@@ -64,7 +109,6 @@ Last updated: 23 December 2026
 
 | What | When |
 |---|---|
-| Login screens | With the screens |
 | Warn the seller when a buyer was already told an old ready date | With order screens |
 | Warn when the same order is edited in two tabs | With order screens |
 | The inbox page, with groups by kind of question | With the chat screen |
