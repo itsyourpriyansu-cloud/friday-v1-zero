@@ -134,7 +134,7 @@ On a faster 4-processor server, Arm measured a 4.5-billion-size model at [about 
 
 **Honest comparison:** an outside API would cost about 6 to 12 paise a draft and need no training. Your own model wins on privacy and control, not on price.
 
-**Limits:** Free sellers get 20 drafts a month (my suggestion). A daily cap for the whole platform stops a surprise bill.
+**Limits:** Version 1 has no limit by plan. A daily cap for the whole platform stops a surprise bill.
 
 ## 7. When to do it
 

@@ -12,6 +12,7 @@ Last updated: 23 December 2026
 | B | Live chat, server, worker, tests | Done |
 | C | Big open AI connected and scored | Done. 48% on the exam, not good enough |
 | **D** | **Our own trained AI** | **Built, version 3: all four shop types, reads every listing, replies are approved in bulk. Scores are in [17](17-the-backbone.md#7-results). Waiting for you to try it and check the wording** |
+| **D2** | **Seller's assistant, permissions, stock, WhatsApp alerts, AI report** | **Built and tested with a pretend WhatsApp. What is good and what is weak: [18](18-architecture-and-audit.md)** |
 | E | Final report against every target | Next, after you try D |
 | Screens | Code the app screens | After you say yes to E |
 
@@ -36,11 +37,21 @@ Last updated: 23 December 2026
 | 23 Dec | 414 test messages, tested with one command | [16](16-test-messages.md) |
 | 23 Dec | Limit of 20 buyer messages a minute. The server refuses to start if shops are not kept apart | [17, section 3](17-the-backbone.md#3-what-a-buyer-can-ask-about-themselves) |
 | 23 Dec | Inbox and founder control: 23 phone and 23 laptop screens, in canvas 14 | [13](13-ai-screens.md#canvas-14-the-inbox-and-your-controls) |
+| 23 Dec | Seller's assistant: today's tasks, questions, and changes with a yes, undo and history | [18, section 6](18-architecture-and-audit.md#6-what-the-seller-can-say) |
+| 23 Dec | Owner and helper permissions, stock counts, follow-up questions | [18, section 5](18-architecture-and-audit.md#5-who-may-do-what) |
+| 23 Dec | WhatsApp alert with a link to the same chat, tested without Meta | [09](09-whatsapp-and-alerts.md#built-so-far) |
+| 23 Dec | `npm run ai:report`: AI results for every shop type | [11](11-how-the-code-works.md) |
+| 23 Dec | One single plan for version 1 | [07](07-your-decisions.md) |
+| 23 Dec | Honest check of the whole AI system, with costs and the graphics-card plan | [18](18-architecture-and-audit.md) |
+| 23 Dec | Seller's assistant: 29 phone and 27 laptop screens, in canvas 15 | [13](13-ai-screens.md#canvas-15-the-sellers-assistant) |
 | 23 Dec | AI version 2: understands chatty messages | [15, section 6](15-how-the-ai-learns.md#what-we-did-about-it-version-2) |
 
 ## Waiting for you
 
 - [ ] Say yes or no to keeping cleaned questions for 12 months, for learning only ([15](15-how-the-ai-learns.md#3-what-to-save-from-each-real-chat))
+- [ ] Decide: only our own model for version 1, or a small paid helper for messages it does not understand ([18, section 10](18-architecture-and-audit.md#10-what-it-costs))
+- [ ] Try the seller's assistant: `npm run demo`, then ask "What are my tasks today?"
+- [ ] Open a Meta business account, so WhatsApp can be tested for real ([09](09-whatsapp-and-alerts.md#6-setting-it-up))
 - [ ] Try the AI with `npm run try` and mark each draft good or bad
 - [ ] Collect about 100 real buyer questions, with permission and without names or numbers
 - [ ] Check the Telugu and Hindi replies in `src/modules/ai/topics.ts`
@@ -57,6 +68,8 @@ Last updated: 23 December 2026
 | Warn the seller when a buyer was already told an old ready date | With order screens |
 | Warn when the same order is edited in two tabs | With order screens |
 | The inbox page, with groups by kind of question | With the chat screen |
+| Pages for the assistant, change history and team | With the chat screen |
+| An outside security check | Before real buyers |
 | Pages for the on and off switches, per shop and for everyone, and alerts | Before real sellers get AI |
 | Admin pages for the AI: results and reports | Before real sellers get AI |
 | The seller's AI dashboard, and the learning parts listed in [15](15-how-the-ai-learns.md#8-to-build-before-the-first-real-training) | Before real sellers get AI |

@@ -87,6 +87,8 @@ Your answers for the first version, boutiques. Where this disagrees with another
 
 ## Stage 6: plans, launch and support
 
+**Changed on 23 December: version 1 has one single plan.** Every shop gets everything, with no limits by plan. Free, Pro and Ultra below are kept only for later.
+
 | Question | Your answer |
 |---|---|
 | Free plan | 15 orders a month, any number of quotes. Orders already accepted are never blocked |
@@ -120,7 +122,19 @@ Full plan in [17-the-backbone.md](17-the-backbone.md).
 | When the seller types | Only when a detail is missing, or for a complaint, refund, discount, date or health question |
 | Main goal | As little work for the seller as possible |
 | Which shops | All four types |
-| Which plans (my choice, not asked yet) | Pro and Ultra: prepared by itself. Free: one at a time, 20 a month |
+| Which plans | One plan for version 1. Every shop gets ready replies |
+
+## The seller's assistant
+
+Full design in [18-architecture-and-audit.md](18-architecture-and-audit.md).
+
+| Question | Your answer |
+|---|---|
+| What it does | Tells the seller about orders, stock, money and customers, shows today's tasks, and changes records when asked |
+| Most important question | "What are my tasks today?" |
+| Tools | High quality and free. I may choose better ones than you named |
+| How a change happens (my choice) | It shows the old and new value. Nothing changes until the seller says yes |
+| Helpers (my choice) | A helper runs orders and chats. Only the owner sees earnings or changes the shop |
 
 ## Changes your answers need in the database
 

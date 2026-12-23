@@ -70,7 +70,7 @@ Ordered by how much they can hurt.
 | 13 | Photos and voice notes | "[photo]" | Goes to the seller | Keep. The AI only reads text |
 | 15 | Private details in unusual forms | An address without "flat" or "house" | May reach the AI. It stays on our own server | More examples for the hiding rules |
 | 16 | The seller edits a draft and types a wrong amount | | We do not check the seller's edits | The edit screen warns them |
-| 17 | Each message is read without the earlier chat | "And the other one?" | Goes to the seller | Use the last question as a hint, later |
+| 17 | It remembers only the last 12 messages | "Like I said last week" | "And the other one?" and "sorry, I meant pineapple" now work. Older talk goes to the seller | Enough for now |
 | 18 | Hindi and Telugu wording is not checked by a person | | It may sound odd | You check the replies in `topics.ts` |
 
 **Awkward messages, 33:** our model got 8 of 10 answerable ones right, and all 12 seller ones went to the seller. These were used for tuning, so they are not a fair score.
@@ -85,6 +85,16 @@ Ordered by how much they can hurt.
 | 22 | Files asked for in Hindi | "Files kaise milengi?" | Lists the file types, not how they arrive | More Hindi examples |
 | 23 | A seller sends 20 replies without reading them | | A wrong one could go out | The last look screen, IB-03. Watch the reports |
 | 24 | More than 200 listings in a shop | | Only the first 200 are read | Search by name, when a shop needs it |
+
+### Added with the seller's assistant
+
+| # | Problem | Example | What happens | Next step |
+|---|---|---|---|---|
+| 25 | It does not know the seller's wording | "Do the usual for the wedding lot" | 14 of 81 new sentences: it asks again | Add real sentences to `training/commands.txt` |
+| 26 | It understands the wrong thing | | 5 of 81 new sentences. 1 showed a wrong change, which needs a yes | Real sentences. The preview stays |
+| 27 | The seller taps yes without reading | ₹2,600 for ₹26,000 | A warning at 40% or more, and undo | Watch how often undo is used |
+| 28 | Marking ready and reminders cannot be undone | | Says so before the yes | Keep |
+| 29 | The real WhatsApp may behave differently | | Only the pretend one was tested | One test with Meta's free test number |
 
 ## 4. What is protected, and how
 

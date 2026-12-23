@@ -13,6 +13,9 @@ Think of a small boutique office:
 | The rules the receptionist follows | **Chat code** | [src/modules/chat/index.ts](../src/modules/chat/index.ts) |
 | An assistant in the back room who writes draft replies | **Worker** | [worker/index.ts](../worker/index.ts) |
 | The strict checker who reads each draft | **Checks** | [src/modules/ai/checks.ts](../src/modules/ai/checks.ts) |
+| The shop manager, who answers Kavya and makes changes after her yes | **Seller's assistant** | [src/modules/assistant/](../src/modules/assistant/index.ts) |
+| The list on the wall: who may do what | **Permissions** | [src/permissions.ts](../src/permissions.ts) |
+| The person who taps the buyer on the shoulder | **Alerts** | [src/modules/notify/index.ts](../src/modules/notify/index.ts) |
 
 The assistant works in the back room so that a slow AI never makes a customer wait at reception.
 
@@ -82,6 +85,21 @@ After each answer it asks "Good?". Type **y**, **n**, or the reply you would hav
 9. If Ananya wrote again, or Kavya changed the order meanwhile, the draft is thrown away. All the rules are in [12](12-ai-limits-and-edge-cases.md#2-when-the-seller-changes-something).
 10. Kavya edits and presses Send, or approves many at once in the inbox. In the inbox, each reply is worked out again and sent only if every word is still the same. **The database has no "AI" sender, so an AI message cannot be saved.**
 
+## What happens when Kavya types "increase the lehenga price by 10%"
+
+1. **Understand.** A small model of our own picks one tool from a fixed list of 25. Here it picks "set price".
+2. **Permission.** Is Kavya the owner? A helper is told no.
+3. **Find.** The lehenga is looked up in this shop only. If two items fit, it asks which one.
+4. **Show.** Our code works out the new price. Kavya sees ₹24,500 → ₹26,950. **Nothing has changed yet.**
+5. **Yes.** The permission and the old price are checked again. The price changes, and the change is written in a history nobody can edit.
+6. **Undo** works for 24 hours, if nobody changed the price since.
+
+For how the AI is doing in every type of shop, run:
+
+```powershell
+npm run ai:report
+```
+
 ## Words you will hear
 
 | Word | Meaning |
@@ -106,7 +124,7 @@ After each answer it asks "Good?". Type **y**, **n**, or the reply you would hav
 
 ## Test results, 23 December 2026
 
-Run on your PC with `npm test`: **54 of 54 passed**, last run with version 3 of our own model. The database rules in `schema.check.sql` also pass.
+Run on your PC with `npm test`: **72 of 72 passed**, in about a minute. Four groups run side by side: rules and wording, seller's assistant, server and worker, and live chat under load. The database rules in `schema.check.sql` also pass.
 
 | Target from [plan 10](10-ai-and-backend-first.md) | Result |
 |---|---|
@@ -117,7 +135,9 @@ Run on your PC with `npm test`: **54 of 54 passed**, last run with version 3 of 
 | Worker killed during a draft | Another worker finished it |
 | Model switched off or too slow | Chat still works, seller is told |
 | Buyer writes during a draft | Thrown away, 5 of 5 |
-| Boutique A tries boutique B's chats | All refused |
+| Boutique A tries boutique B's chats, items, orders and changes | All refused |
+| A helper asks for earnings or changes a price | Refused |
+| Buyer is told on WhatsApp, and the link opens the same chat | Works with a pretend WhatsApp |
 | Switch model | Next draft used it |
 | Chat after 14 days | Deleted |
 
@@ -131,4 +151,5 @@ Run on your PC with `npm test`: **54 of 54 passed**, last run with version 3 of 
 |---|---|
 | Learning from the seller's edits by itself | After real use, with permission |
 | Login screens. Demo sellers have a ready-made login | With the screens |
-| Checkout, quotes, WhatsApp code. Their tables exist | After stage E |
+| Checkout and quotes. Their tables exist | After stage E |
+| The real WhatsApp connection | After your Meta business account |

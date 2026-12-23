@@ -99,7 +99,8 @@ Measured on your PC. AWS will be slower, so measure again there:
 
 - If the order changed since the reply was prepared, that one is **held back** and prepared again. The rest still go.
 - Tapping twice never sends twice.
-- **Pro and Ultra:** replies prepare themselves. **Free:** the seller taps Suggest, 20 a month. This split is my choice for you, and easy to change.
+- Version 1 has one plan, so replies prepare themselves for every shop.
+- The seller can also **ask and change things by chat**. See [18](18-architecture-and-audit.md#6-what-the-seller-can-say).
 
 The day looks different in each shop:
 

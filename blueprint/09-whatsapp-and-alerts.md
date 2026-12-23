@@ -4,6 +4,8 @@
 
 ## 1. What each plan gets
 
+**Version 1 has one plan.** Every shop gets the alerts in "Built so far" below, under the TheZeroApp name. The table is for later.
+
 | | Free | Pro | Ultra (later) |
 |---|---|---|---|
 | Customer sees the sender as | TheZeroApp | TheZeroApp | The boutique's own name and number |
@@ -15,6 +17,19 @@
 Every message names the boutique, whoever the sender is.
 
 Ultra is still not sold at launch. Its own-number feature needs an extra approval from Meta, explained in section 6.
+
+### Built so far
+
+| Part | State |
+|---|---|
+| Alert to the buyer when the seller writes and it was not read, after about 20 seconds | Works with a pretend WhatsApp |
+| Alert when an order is marked ready | Works with a pretend WhatsApp |
+| Private link that opens the same chat, for 30 days | Works |
+| STOP, delivered and read news, Meta's signature check | Written from Meta's documents and tested here. **Never run on the real service** |
+| Limit of 3,000 alerts a month for the whole platform | Works |
+| The other messages in section 2, the permission code and the automatic buttons | To build |
+
+The alert never holds the message, a price or an address.
 
 ## 2. The messages
 

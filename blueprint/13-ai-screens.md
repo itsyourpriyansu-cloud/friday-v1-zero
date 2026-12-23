@@ -33,7 +33,7 @@ I searched all 12 canvases. AI appeared in these places, mostly from the older p
 | RA-10 | Buyer wrote again, old draft removed | Works |
 | RA-11 | You changed the order, old draft removed | Works |
 | RA-12 | No suggestion this time (blocked, off, slow or too old) | Works |
-| RA-13 | 20 of 20 used | Works |
+| RA-13 | A photo or voice note: only you can answer | Photos work. Voice notes: to build |
 | RA-14 to 16 | Saved answers: list, edit, delete | Save and delete work. "3 buyers asked": to build |
 | RA-17 | Settings, with an off switch | **To build** |
 | RA-18 | Ready date moved, tell the buyer | **To build** |
@@ -48,7 +48,7 @@ You asked if the seller has a place to manage the AI. **There was none.** The ol
 
 | Screen | What it shows | Backend today |
 |---|---|---|
-| AS-01 | **Dashboard**: is it on, results, suggestions left, things to do | Sent, edited, reported and monthly use are saved. Page: to build |
+| AS-01 | **Dashboard**: is it on, results, things to do | Sent, edited, reported are saved. Page: to build |
 | AS-02 to 06 | Its other states: first day, setup not finished, turned off, not working, loading | To build. Off switch: to build |
 | AS-07 | Setup 1: shop name, area, languages | Name and area are saved. Languages: to build |
 | AS-08, 09 | Setup 2: the ten answers, one question at a time | Saving answers works. Progress and page: to build |
@@ -77,13 +77,35 @@ Added for your bulk approval idea: **`14 - Inbox and Control`**, 12 boards, 23 s
 | IB-06, 07 | Add a missing detail once, and the list of all missing details | Works. Count of buyers waiting: to build |
 | IB-08 | A listing with the details its shop type needs | Works |
 | IB-09 to 11 | Being prepared, all answered, paused or offline | Partly |
-| IB-12 | Free plan, one at a time | Works |
+| IB-12 | Ready replies turned off, one at a time | Works. The switch needs a page |
 | IB-13 to 15 | The same inbox for a bakery, a salon and a service seller | Works |
 | IB-16 to 18 | Buyer: asks about their own order, asks for private details, sends too many messages | Works. Quick question buttons: to build |
 | AC-01, 02, 05 | You: is it working, which shops use it, pause for everyone | Data is saved. Pages: to build |
 | AC-03, 04 | You: change or undo a version, limits and alerts | Versions work. Alerts: to build |
 
-"Works" means the backend does it and the test page shows it. The designed page is not coded yet. Shop numbers are samples. I checked pictures of every board, but have not opened this canvas inside Brilliant. Pictures are in `docs/preview_14_*.png`.
+"Works" means the backend does it and the test page shows it. The designed page is not coded yet. Shop numbers are samples. The canvas opens in Brilliant. Pictures are in `docs/preview_14_*.png`.
+
+## Canvas 15: the seller's assistant
+
+**`15 - Seller Assistant`**, 14 boards: 29 phone and 27 laptop screens. The design behind it is [18](18-architecture-and-audit.md).
+
+| Screen | What it shows | Backend today |
+|---|---|---|
+| SA-01, 02 | First open, and **today's tasks** | Works |
+| SA-03 to 07 | Asks which item, shows old and new, warns, undo, and "something changed" | Works |
+| SA-08 to 11 | Stock, a new hidden item, order ready, payment reminder | Works |
+| SA-12 to 14 | Earnings and dues, what sells, changing a saved answer | Works |
+| SA-15 to 17 | Not understood, what it never does, a helper asks about money | Works |
+| SA-18 | Offline | Safe to send again. The message: to build |
+| SA-19 to 21 | Morning in a bakery, a salon and a service shop | Works |
+| SA-22, 23 | History with undo, and who can do what | Rules and history work. Pages, and adding a helper: to build |
+| SA-24 | How is the AI doing? | Works |
+| WA-01 to 04 | WhatsApp alert, the link to the same chat, an old link, STOP | Works with a pretend WhatsApp. Old link page: to build |
+| AC-06 | You: AI results for every shop type | `npm run ai:report` works. Page: to build |
+
+**One plan now.** I removed the Free and Pro wording and the "20 of 20 used" screens from canvases 12, 13 and 14, because version 1 has one plan. Older canvases (01 to 11) still mention plans.
+
+Pictures are in `docs/preview_15_*.png`. Canvases 12, 14 and 15 opened in Brilliant with all their boards, but I did not look at them closely inside the app. If a canvas looks empty, the view has moved away from the boards: open the project again.
 
 ## Rules these screens follow
 
