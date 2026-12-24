@@ -91,6 +91,7 @@ Checked against the code on 24 December 2026. **Yes, ready for you to test on th
 | 24 Dec | Honest check of rivals, moat and business risks | [02](02-market-moat-money.md#moat-the-honest-version) |
 | 24 Dec | Repo management & SOP system: `AGENTS.md`, `CLAUDE.md`, `MODEL_CARD.md`, 7 SOPs (dev, AI, design files, ops, GitHub), 5 ADRs, quarantined `docs/archive/`, and GitHub CI | [sops/](../sops/README.md) |
 | 24 Dec | Your own WhatsApp, Facebook and Instagram can connect. Tested with a stand-in for Meta, not yet with a real account | [SOP-08](../sops/08-test-with-real-accounts.md) |
+| 24 Dec | Plan for connecting other sellers' accounts, with 17 issues and answers. Not built | [27](27-connecting-accounts.md) |
 | 23 Dec | AI version 2: understands chatty messages | [15, section 6](15-how-the-ai-learns.md#what-we-did-about-it-version-2) |
 
 ## Waiting for you

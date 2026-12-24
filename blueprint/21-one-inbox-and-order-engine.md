@@ -363,7 +363,7 @@ Create these yourself and never send me a password or a secret key in chat.
 
 **Your own accounts can now connect** with keys in a file on your PC: [steps](../sops/08-test-with-real-accounts.md). Tested against a stand-in for Meta, **not yet with a real account**.
 
-**Still to build for other sellers:** signing in with Instagram, a locked key for each shop, and renewing it.
+**Still to build for other sellers:** the Connect button and a locked key for each shop. Full plan and issues: [27](27-connecting-accounts.md).
 
 **What the real Meta does differently, and what we built**
 

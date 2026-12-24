@@ -40,6 +40,7 @@ You earn a monthly subscription. You never touch the buyer's money.
 | [24-voice-assistant.md](24-voice-assistant.md) | Is a voice assistant needed, Amazon or open source, and the cost |
 | [25-screen-check-and-numbers.md](25-screen-check-and-numbers.md) | Your screen plan checked: what was true, what was wrong, and what we measure |
 | [26-ml-review.md](26-ml-review.md) | For an ML engineer: the business, the app, the model, honest scores, and what we want checked |
+| [27-connecting-accounts.md](27-connecting-accounts.md) | **How a seller connects Instagram, WhatsApp and Facebook:** the taps, each part of the app, the AI, 17 issues with answers, and the order of work |
 | [21-one-inbox-and-order-engine.md](21-one-inbox-and-order-engine.md) | **The flow from photo to pickup, and all screens.** Built with pretend channels: Instagram, Facebook and WhatsApp messages and comments in one inbox, with rules, costs and free projects to learn from |
 | [schema.sql](../db/schema.sql) and [schema.check.sql](../db/schema.check.sql) | The database, and the test that proves its rules |
 
