@@ -25,13 +25,13 @@ const GROUPS = { open: OPEN, unpaid: ['pending_payment'], done: ['handed_over', 
 export const orderList = (who: Member, url: URL) => withStore(who.storeId, async db => {
   const group = oneOf(url.searchParams.get('show') ?? 'open', 'show', ['open', 'unpaid', 'done', 'ended']), page = int(Number(url.searchParams.get('page') ?? 1), 'page', 1, 1000)
   return (await db.query(`select o.id, o.public_ref "ref", c.name "buyer", o.state, o.due_at "due", o.fulfilment "handover", ${LEFT} "leftPaise", ${may(who, 'see_money') ? 'o.total_paise::float8' : 'null'} "totalPaise",
-      (select string_agg(title || case when quantity > 1 then ' × ' || quantity else '' end, ', ' order by title) from order_items where order_id = o.id) "items", (select id from chats where order_id = o.id) "chatId"
+      (select string_agg(title || case when quantity > 1 then ' × ' || quantity else '' end, ', ' order by title) from order_items where order_id = o.id) "items", chat_of(o.id, null) "chatId"
     from orders o join customers c on c.id = o.customer_id where o.state = any($1) order by case when $2 then o.due_at end, o.due_at desc limit 50 offset $3`, [GROUPS[group], group === 'open' || group === 'unpaid', (page - 1) * 50])).rows
 }, true)
 
 /** Everything about one order, except the pickup code. The seller has to hear that from the buyer. */
 export const orderDetail = (who: Member, id: string) => withStore(who.storeId, async db => {
-  const o = (await db.query(`select o.*, ${LEFT} left_paise, s.vertical, c.name buyer, c.phone, (select id from chats where order_id = o.id) chat_id,
+  const o = (await db.query(`select o.*, ${LEFT} left_paise, s.vertical, c.name buyer, c.phone, chat_of(o.id, null) chat_id,
       (select jsonb_build_object('source', source, 'sizes', sizes, 'confirmed', confirmed_at is not null) from measurements where order_id = o.id) sizes from orders o join stores s on s.id = o.store_id join customers c on c.id = o.customer_id where o.id = $1`, [id])).rows[0]
   if (!o) throw new AppError('ORDER_NOT_FOUND', 404)
   const rows = async (sql: string) => (await db.query(sql, [id])).rows, owner = may(who, 'see_money')
@@ -58,7 +58,7 @@ export const today = (who: Member) => withStore(who.storeId, async db => {
     due: await rows(`select ${order} ${from} o.state in ('confirmed','in_progress') and o.due_at < ${end} order by o.due_at limit 50`),
     next: await rows(`select ${order} ${from} o.state in ('confirmed','in_progress') and o.due_at >= ${end} order by o.due_at limit 10`),
     toHandOver: await rows(`select ${order} ${from} o.state = 'ready' order by o.state_at limit 50`),
-    requests: await rows(`select q.id, c.name "buyer", q.brief->>'item' "item", q.wanted_on::text "wantedOn", q.created_at "at" from quotes q join customers c on c.id = q.customer_id where q.status = 'requested' order by q.created_at limit 50`),
+    requests: await rows(`select q.id, chat_of(null, q.id) "chatId", c.name "buyer", q.brief->>'item' "item", q.wanted_on::text "wantedOn", q.created_at "at" from quotes q join customers c on c.id = q.customer_id where q.status = 'requested' order by q.created_at limit 50`),
     changes: await rows(`select ${order}, r.round, r.request, r.is_paid_extra "extra" from revisions r join orders o on o.id = r.order_id join customers c on c.id = o.customer_id where r.status = 'open' limit 50`),
     waitingChats: (await rows('select count(*)::int n from chats where waiting_since is not null'))[0].n,
     ...(may(who, 'handle_money') ? {

@@ -14,6 +14,8 @@ export class AppError extends Error {
 }
 
 export const sha256 = (text: string) => createHash('sha256').update(text).digest('hex')
+/** The same text always gives the same ID, so news that arrives twice is saved once. */
+export const uuidOf = (text: string) => sha256(text).replace(/^(.{8})(.{4}).(.{3}).(.{3})(.{12}).*$/, '$1-$2-5$3-8$4-$5')
 
 /** One JSON line. Never pass names, phones, tokens or message text here. */
 export function log(event: string, data: Record<string, unknown> = {}) {

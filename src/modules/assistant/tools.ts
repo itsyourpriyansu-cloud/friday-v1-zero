@@ -307,7 +307,7 @@ export const TOOLS: Record<string, Read | Write> = {
     async plan(db, ask) {
       const o = await pickOrder(db, ask, OPEN)
       if (isReply(o)) return o
-      const slots = { orderId: o.id }, chat = (await db.query('select id, last_seq from chats where order_id = $1', [o.id])).rows[0]
+      const slots = { orderId: o.id }, chat = (await db.query('select id, last_seq from chats where id = chat_of($1, null)', [o.id])).rows[0]
       if (!o.balance || !OPEN.includes(o.state)) return { text: `${o.ref} has nothing left to pay.`, slots }
       if (!chat) return { text: `${o.ref} has no chat.`, slots }
       const name = /^\p{L}{2,20}(?=\s|$)/u.exec(o.buyer)?.[0], body = `Hi${name && name !== 'Buyer' ? ` ${name}` : ''}! ${o.state === 'ready' ? `Your order (${o.item}) is ready. ` : ''}A gentle reminder: ${rupees(o.balance)} is left to pay for order ${o.ref}.`
@@ -315,7 +315,7 @@ export const TOOLS: Record<string, Read | Write> = {
     },
     async set(db, { chatId, orderId, messageId, balance }, from, body) {
       // If the buyer wrote or paid meanwhile, a reminder would be rude.
-      if (!(await db.query('select from chats c join orders o on o.id = c.order_id where c.id = $1 and c.last_seq = $2 and o.id = $3 and o.total_paise - o.paid_paise - o.cash_paise = $4 for update', [chatId, from, orderId, balance])).rowCount) return false
+      if (!(await db.query('select from chats c join orders o on chat_of(o.id, null) = c.id where c.id = $1 and c.last_seq = $2 and o.id = $3 and o.total_paise - o.paid_paise - o.cash_paise = $4 for update', [chatId, from, orderId, balance])).rowCount) return false
       await db.query(`select post_message($1, 'seller', $2, $3)`, [chatId, messageId, body])
       return true
     } },

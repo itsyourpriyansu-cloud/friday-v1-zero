@@ -9,6 +9,7 @@ const parts: Record<string, string[]> = {
   'rules and wording': ['--test', 'test/checks.test.ts', 'test/topics.test.ts'],
   'seller assistant': ['--test', 'test/assistant.test.ts'],
   'buying and selling': ['--test', 'test/shop.test.ts'],
+  'one inbox': ['--test', 'test/inbox.test.ts'],
   'database rules': ['test/rules.ts'],
   'live chat under load': ['--test', `--test-name-pattern=${LOAD}`, 'test/backend.test.ts'],
   'server and worker': ['--test', `--test-skip-pattern=${LOAD}`, 'test/backend.test.ts'],

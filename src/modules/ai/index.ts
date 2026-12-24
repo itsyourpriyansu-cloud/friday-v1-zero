@@ -73,7 +73,8 @@ export async function sendReady(storeId: string, draftIds: unknown): Promise<{ d
       // The draft's own ID is the message's ID, so sending twice still makes one message.
       await db.query(`select post_message($1, 'seller', $2, $3, $2)`, [d.chat_id, draftId, d.body])
       return { draftId, sent: true }
-    }).catch(err => { if (err?.message !== 'DRAFT_OUT_OF_DATE' && err?.message !== 'CHAT_NOT_FOUND') throw err; return { draftId, sent: false, reason: 'CHANGED' } }))
+    }).catch(err => { if (['REPLY_TIME_OVER', 'CHANNEL_OFF', 'TOO_LONG_FOR_INSTAGRAM'].includes(err?.message)) return { draftId, sent: false, reason: err.message as string }
+      if (err?.message !== 'DRAFT_OUT_OF_DATE' && err?.message !== 'CHAT_NOT_FOUND') throw err; return { draftId, sent: false, reason: 'CHANGED' } }))
   }
   return results
 }
@@ -132,6 +133,7 @@ export async function workOnce(leaseSeconds: number): Promise<boolean> {
 /** Rules first, then the model, then the checks. The test scorer runs this same function. */
 export async function think(context: Context, model?: { id: string; kind: string }): Promise<Result> {
   if (!context.unanswered) return { status: 'no_reply', reason: 'NOTHING_TO_ANSWER' }
+  if (context.photo) return { status: 'needs_seller', reason: 'PHOTO' }
   if (sellerOnly(context.unanswered)) return { status: 'needs_seller', reason: 'SELLER_TOPIC' }
   if (!model) return { status: 'failed', reason: 'NO_MODEL' }
   try {

@@ -1,5 +1,6 @@
 // Runs beside the server. Prepares AI drafts by itself, one at a time, and deletes ended chats.
 import { listen, log, pool, requireWall } from '../src/db.ts'
+import { receiveOne, sendOne } from '../src/modules/channels/index.ts'
 import { queueDrafts, workOnce } from '../src/modules/ai/index.ts'
 import { alertOne } from '../src/modules/notify/index.ts'
 import { askBank, refundOne } from '../src/modules/payments/index.ts'
@@ -35,6 +36,10 @@ const minute = setInterval(() => { ticking ??= everyMinute().finally(() => { tic
 let alerting: Promise<void> | undefined
 const alerts = setInterval(() => { alerting ??= (async () => { while (await alertOne() || await refundOne()); })().catch(err => log('alert_error', { code: err.code, name: err.name })).finally(() => { alerting = undefined }) }, Number(process.env.ALERT_MS ?? 3_000))
 
+// Instagram, Facebook and WhatsApp talks: read what came in, send what the seller approved.
+let talking: Promise<void> | undefined
+const talks = setInterval(() => { talking ??= (async () => { while (await receiveOne() || await sendOne()); })().catch(err => log('talk_error', { code: err.code, name: err.name })).finally(() => { talking = undefined }) }, Number(process.env.TALK_MS ?? 1_000))
+
 let running = true
 for (const signal of ['SIGINT', 'SIGTERM'] as const) process.on(signal, () => { running = false; wake() })
 log('worker_started')
@@ -48,7 +53,7 @@ while (running) {
   await Promise.race([woken, new Promise(done => { timer = setTimeout(done, 5_000) })])
   clearTimeout(timer)
 }
-clearInterval(hourly); clearInterval(alerts); clearInterval(minute)
-await alerting; await ticking
+clearInterval(talks); clearInterval(hourly); clearInterval(alerts); clearInterval(minute)
+await talking; await alerting; await ticking
 await stopListening()
 await pool.end()

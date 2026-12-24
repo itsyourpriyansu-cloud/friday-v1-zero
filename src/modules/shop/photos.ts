@@ -7,7 +7,7 @@ import { AppError, pool, withStore } from '../../db.ts'
 // shortcut: photos are saved on this computer, S3 takes over when the app moves to AWS.
 const FOLDER = process.env.PHOTO_FOLDER ?? '.local/photos'
 export const PHOTO_LIMIT = 10_000_000
-export type Purpose = 'offering' | 'logo' | 'brief' | 'proof' | 'deliverable'
+export type Purpose = 'offering' | 'logo' | 'brief' | 'proof' | 'deliverable' | 'chat'
 
 const u16 = (n: number) => Buffer.from([n >> 8, n & 255])
 /** Only the "which way is up" number from the camera's notes, so photos do not turn sideways. */

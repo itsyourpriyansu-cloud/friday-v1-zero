@@ -128,9 +128,9 @@ export const connectMoney = (who: Member, b: Body) => withStore(who.storeId, asy
 
 // ───────── items ─────────
 /** Marks photos as used, so the 30-day clean-up leaves them. Refuses photos of another shop or another kind. */
-export async function usePhotos(db: PoolClient, ids: string[], purpose: string) {
+export async function usePhotos(db: PoolClient, ids: string[], ...purposes: string[]) {
   if (!ids.length) return
-  if ((await db.query('update media set delete_after = null where id = any($1) and purpose = $2', [ids, purpose])).rowCount !== new Set(ids).size) throw new AppError('PHOTO_NOT_FOUND', 404)
+  if ((await db.query('update media set delete_after = null where id = any($1) and purpose = any($2)', [ids, purposes])).rowCount !== new Set(ids).size) throw new AppError('PHOTO_NOT_FOUND', 404)
 }
 export const items = (who: Member) => withStore(who.storeId, db => itemRows(db, true))
 const itemRows = async (db: PoolClient, hidden: boolean) => (await db.query(`select o.id, o.title, o.description, o.kind, o.is_live "live", o.starts_from_paise::float8 "startsFromPaise", o.fabric, o.needs_trial "trial",

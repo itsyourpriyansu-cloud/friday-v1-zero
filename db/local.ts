@@ -2,7 +2,7 @@
 import { execFileSync } from 'node:child_process'
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import pg from 'pg'
-import { seed } from './demo.ts'
+import { dress, seed } from './demo.ts'
 
 const BIN = process.env.PG_BIN ?? 'C:/Program Files/PostgreSQL/18/bin'
 const DATA = '.local/pg'
@@ -33,7 +33,9 @@ export async function reset(database: 'thezeroapp' | `thezeroapp_test${string}`)
   try {
     await db.query(readFileSync('db/schema.sql', 'utf8'))
     await db.query('alter role app_user login')
-    return await seed(db)
+    const demo = await seed(db)
+    if (database === 'thezeroapp') await dress(db, '.local/photos')
+    return demo
   } finally { await db.end() }
 }
 

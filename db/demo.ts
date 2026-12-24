@@ -1,5 +1,6 @@
 // Made-up shops of every type, with buyers, orders and chats. Same result every time, except that dates follow today.
 import { createHash } from 'node:crypto'
+import { copyFileSync, mkdirSync } from 'node:fs'
 import type { Client } from 'pg'
 import { SHOP_TYPES } from '../src/shop-types.ts'
 
@@ -319,5 +320,45 @@ export async function otherShop(db: Client, demo: Demo, s: typeof OTHER_SHOPS[nu
       if (step === state || (step === 'advance' && state === 'confirmed')) break
     }
     await chat(token, `${BUYERS[k % 3 + n]}, ${item.title}, ${state.replace('_', ' ')}`, s.orderChats[k]!)
+  }
+}
+
+// ───────── only for the demo you click through: photos, and people writing on Instagram, Facebook and WhatsApp ─────────
+const PHOTOS: Record<string, { cover: string; logo?: string; items: (string | null)[]; wish: string }> = {
+  boutique: { cover: 'boutique-atelier-hero', logo: 'boutique-zari-logo', items: ['boutique-maggam-blouse', 'boutique-bridal-lehenga', 'boutique-organza-saree', 'boutique-kasu-blouse', null, 'boutique-fabric-drop'], wish: 'boutique-kasu-blouse' },
+  bakery: { cover: 'baker-studio-kitchen-hero', logo: 'crumb-studio-logo', items: ['food-truffle-cake', 'food-bento-cake', 'custom-unicorn-2tier', 'food-biscoff-cheesecake', 'food-brownie-box', 'truffle-cake-slice'], wish: 'custom-unicorn-2tier' },
+  salon: { cover: 'salon-home-studio', logo: 'salon-glaze-logo', items: ['salon-chrome-nails', 'salon-lash-brow', 'salon-bridal-mua', 'salon-hygiene-kit', 'salon-saree-draping', 'salon-bridal-mehendi'], wish: 'salon-russian-nails' },
+  services: { cover: 'services-studio-hero', items: ['services-brand-kit', 'services-packaging-design', 'services-product-shoot', 'services-ugc-reel', 'services-website-ui', 'services-audit-call'], wish: 'services-packaging-design' },
+}
+/** The talks go through the same list of news that Meta's would, so the worker reads them when the demo starts. */
+export async function dress(db: Client, folder: string) {
+  mkdirSync(`${folder}/pretend`, { recursive: true })
+  const photo = async (storeId: string, file: string, purpose: string) => {
+    const id = uuid(`${storeId} ${purpose} ${file}`)
+    copyFileSync(`assets/${file}.jpg`, `${folder}/${id}`)
+    await db.query(`insert into media (id, store_id, purpose, s3_key, is_private, content_type) values ($1, $2, $3, $1::uuid::text, false, 'image/jpeg') on conflict do nothing`, [id, storeId, purpose])
+    return id
+  }
+  for (const s of (await db.query('select id, handle, name, vertical, array(select id from offerings where store_id = stores.id order by sort_order) items, array(select title from offerings where store_id = stores.id order by sort_order) titles from stores')).rows) {
+    const look = PHOTOS[s.vertical]
+    if (look) {
+      await db.query('update stores set theme = $2 where id = $1', [s.id, { color: null, cover: await photo(s.id, look.cover, 'logo'), logo: look.logo ? await photo(s.id, look.logo, 'logo') : null }])
+      for (const [i, file] of look.items.entries()) if (file) await db.query('update offerings set photos = $2 where id = $1', [s.items[i], [await photo(s.id, file, 'offering')]])
+    }
+    for (const channel of ['instagram', 'facebook', 'whatsapp']) await db.query('insert into channel_accounts (store_id, channel, external_id, name) values ($1, $2, $3, $4)', [s.id, channel, `${channel}_${s.handle}`, channel === 'instagram' ? `@${s.handle}` : s.name])
+    const wish = look && uuid(`wish ${s.handle}`)
+    if (wish) copyFileSync(`assets/${look.wish}.jpg`, `${folder}/pretend/${wish}`)
+    const say = async (channel: string, person: string, name: string, kind: 'message' | 'comment', text: string, more: { post?: string; photo?: string } = {}) => {
+      const id = `demo_${s.handle}_${person}_${text.slice(0, 20)}`, account = `${channel}_${s.handle}`
+      await db.query('insert into demo_meta (external_id, channel, account, person, kind, from_shop, on_comment, body, photo) values ($1, $2, $3, $4, $5, false, $6, $7, $8)', [id, channel, account, person, kind === 'comment' ? 'comment' : 'dm', more.post ?? null, text, more.photo ?? null])
+      await db.query(`insert into webhook_events (provider, event_id, payload) values ('meta', $1, $2)`, [`${channel}:${kind}:${id}`, { kind, id, channel, account, person, name, handle: channel === 'instagram' ? person : channel === 'whatsapp' ? `+${person}` : undefined, text, photo: more.photo && `pretend:${more.photo}`, post: more.post && `post_${more.post}`, postTitle: more.post }])
+    }
+    await say('instagram', 'sana.styles', 'Sana', 'message', 'Hi, I want something like this for my sister', { photo: wish })
+    await say('instagram', 'ritu_92', 'Ritu', 'comment', 'price?', { post: s.titles[0] })
+    await say('instagram', 'pinky.p', 'Pinky', 'comment', 'So pretty 😍', { post: s.titles[0] })
+    await say('facebook', 'fb_mahesh', 'Mahesh', 'comment', 'How much is this one?', { post: s.titles[1] })
+    await say('facebook', 'fb_anita', 'Anita Rao', 'message', 'What time are you open?')
+    await say('whatsapp', '919811122233', 'Farah', 'message', 'How do I order?')
+    await db.query(`insert into tasks (store_id, title, due_on) values ($1, 'Film a short reel of today''s work', current_date), ($1, 'Buy packing boxes', current_date + 2)`, [s.id])
   }
 }

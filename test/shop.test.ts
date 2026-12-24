@@ -405,7 +405,7 @@ test('attacks: another seller, a helper, a stranger with a link, and leaks of th
   // Every seller address there is, first with another shop's login, then with this shop's ID inside the thief's own shop.
   const source = readFileSync('src/routes.ts', 'utf8'), routes = [...source.matchAll(/^seller\('(\w+) ([^']+)'/gm)].map(m => [m[1]!, m[2]!] as const)
   assert.ok(routes.length >= 35, `only ${routes.length} found`)
-  const body = { to: 'ready', reason: 'x', newTotalPaise: 500_000, amountPaise: 100, code, received: true, totalPaise: 100_000, readyOn: workday(9), included: 'x', title: 'Stolen', reply: 'x', closed: true, name: 'X', phone: '9000000099', mode: 'demo', link: 'https://x.example' }
+  const body = { clientId: randomUUID(), publicReply: 'x', to: 'ready', reason: 'x', newTotalPaise: 500_000, amountPaise: 100, code, received: true, totalPaise: 100_000, readyOn: workday(9), included: 'x', title: 'Stolen', reply: 'x', closed: true, name: 'X', phone: '9000000099', mode: 'demo', link: 'https://x.example' }
   for (const [method, path] of routes) {
     const real = path.replace('orders/:id', `orders/${id}`).replace('items/:id', `items/${itemId}`).replace(':round', '1').replace(':day', workday(9)).replace(':purpose', 'proof').replace(/:id/, id), send = method === 'GET' ? undefined : path.startsWith('photos/') ? PNG : body
     assert.equal((await call(method, s.at(real), send, thief.session, path.startsWith('photos/') ? 'image/png' : undefined)).status, 403, `${method} ${path} with a stranger's login`)

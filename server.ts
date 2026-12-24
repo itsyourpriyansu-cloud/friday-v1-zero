@@ -8,11 +8,11 @@ import { isUuid } from './src/modules/chat/index.ts'
 import { Cookie, File_, findRoute } from './src/routes.ts'
 import { SHOP_TYPES } from './src/shop-types.ts'
 import { PRETEND_FILE, proveAddress, whatsappNews } from './src/modules/notify/index.ts'
-import { type Access, buyerAccess, inbox, messagesAfter, sellerAccess, sellerMember, sellerStore, send } from './src/modules/chat/index.ts'
+import { type Access, buyerAccess, inbox, messageNews, messagesAfter, sellerAccess, sellerMember, sellerStore, send } from './src/modules/chat/index.ts'
 
 const DEMO = process.env.DEMO === '1' && process.env.NODE_ENV !== 'production'
 /** Rules the database itself refuses to break, and what the screen is told. */
-const FROM_DATABASE: Record<string, number> = { CHAT_NOT_FOUND: 404, DRAFT_OUT_OF_DATE: 409, CAPACITY_FULL: 409, OUT_OF_STOCK: 409, MEASUREMENTS_NOT_CONFIRMED: 409, FABRIC_NOT_RECEIVED: 409, BAD_ORDER_STEP: 409, PRICE_CHANGE_CLOSED: 409, QUOTE_FROZEN: 409 }
+const FROM_DATABASE: Record<string, number> = { CHAT_NOT_FOUND: 404, DRAFT_OUT_OF_DATE: 409, CAPACITY_FULL: 409, OUT_OF_STOCK: 409, MEASUREMENTS_NOT_CONFIRMED: 409, FABRIC_NOT_RECEIVED: 409, BAD_ORDER_STEP: 409, PRICE_CHANGE_CLOSED: 409, QUOTE_FROZEN: 409, REPLY_TIME_OVER: 409, CHANNEL_OFF: 409, TOO_LONG_FOR_INSTAGRAM: 409 }
 
 /** Who is calling, for the limits. shortcut: trusts the last address added by our own front door, so set BEHIND_PROXY only on AWS. */
 const address = (req: IncomingMessage) => (process.env.BEHIND_PROXY === '1' ? String(req.headers['x-forwarded-for'] ?? '').split(',').at(-1)!.trim() : '') || req.socket.remoteAddress || 'unknown'
@@ -50,6 +50,7 @@ const wakeAll = () => { for (const set of watching.values()) for (const pump of 
 /** Keeps a line open to one screen and sends what it has not seen yet. Asks for permission again every time. */
 async function stream(req: IncomingMessage, res: ServerResponse, url: URL, authorise: () => Promise<Access>) {
   const { chatId } = await authorise()
+  let lastNews = ''
   let seen = Number(req.headers['last-event-id'] ?? url.searchParams.get('after') ?? 0)
   if (!Number.isInteger(seen) || seen < 0 || seen > 2 ** 31 - 1) seen = 0
   let busy = false, again = false, lastDraft = 'null'
@@ -61,11 +62,13 @@ async function stream(req: IncomingMessage, res: ServerResponse, url: URL, autho
       do {
         again = false
         const who = await authorise()
-        const [messages, draft] = await withStore(who.storeId, async db =>
-          [await messagesAfter(db, chatId, seen), who.side === 'seller' ? await latestDraft(db, chatId) : null] as const)
+        const [messages, draft, news] = await withStore(who.storeId, async db =>
+          [await messagesAfter(db, who, seen), who.side === 'seller' ? await latestDraft(db, chatId) : null, JSON.stringify(await messageNews(db, who))] as const)
         for (const m of messages) { res.write(`id: ${m.seq}\nevent: message\ndata: ${JSON.stringify(m)}\n\n`); seen = m.seq }
         // Seen on the buyer's screen, so WhatsApp stays quiet.
         if (who.side === 'buyer' && messages.some(m => m.sender === 'seller')) await withStore(who.storeId, db => db.query('update chats set buyer_seen_seq = $2 where id = $1 and buyer_seen_seq < $2', [chatId, seen]))
+        // Taken back, delivered or refused after it was shown.
+        if (news !== lastNews) { res.write(`event: news\ndata: ${news}\n\n`); lastNews = news }
         const now = JSON.stringify(draft)
         if (now !== lastDraft) { res.write(`event: draft\ndata: ${now}\n\n`); lastDraft = now }
         if (messages.length === 200) again = true

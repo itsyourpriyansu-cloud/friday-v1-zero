@@ -7,10 +7,10 @@ import { SHOP_TYPES, stage } from '../../shop-types.ts'
 import { checkCode, sendCode } from '../identity/index.ts'
 import { cancelAndRefund, openBill, settle } from '../payments/index.ts'
 import { publicShop, refundRule } from '../shop/index.ts'
-import { advanceOf, already, type Buyer, buyer, buyerOrder, customer, type Line, placeOrder, quantity, readHandover, readMeasurements } from './place.ts'
+import { advanceOf, already, type Buyer, buyer, buyerOrder, customer, fromTalk, type Line, newLink, placeOrder, quantity, readHandover, readMeasurements } from './place.ts'
 
 export * from './seller.ts'
-export { advanceOf, already, type Buyer, buyer, buyerOrder, customer, type Line, placeOrder, readHandover, readMeasurements } from './place.ts'
+export { advanceOf, already, type Buyer, buyer, buyerOrder, customer, fromTalk, type Line, linkTyped, newLink, placeOrder, readHandover, readMeasurements } from './place.ts'
 
 const wholeNumber = (v: unknown) => { const n = /\d+/.exec(String(v ?? ''))?.[0]; return n ? Number(n) : null }
 
@@ -34,7 +34,7 @@ export async function checkout(handle: string, b: Body, ip: string) {
     if (total > 500_000_000) throw new AppError('BAD_INPUT', 400, { field: 'items' })
     const advancePaise = Math.min(total, lines.reduce((n, l) => n + advanceOf(l.price * l.quantity, l.advance_percent ?? shop.advancePercent), 0) + (courierPaise && advanceOf(courierPaise, shop.advancePercent)))
     return placeOrder(db, shop, {
-      screenKey, customerId, courierPaise, advancePaise, ...handover, due: india(day, at ?? shop.closes), minutes, cleanup: Math.max(...lines.map(l => l.cleanup)), bookedWith: maybe(b.bookedWith, v => uuid(v, 'bookedWith')),
+      screenKey, customerId, personId: await fromTalk(db, shop.id, b.from, customerId), courierPaise, advancePaise, ...handover, due: india(day, at ?? shop.closes), minutes, cleanup: Math.max(...lines.map(l => l.cleanup)), bookedWith: maybe(b.bookedWith, v => uuid(v, 'bookedWith')),
       lines: lines.map((l): Line => ({ variantId: l.id, title: l.label === 'Standard' ? l.title : `${l.title}, ${l.label}`, pricePaise: l.price, quantity: l.quantity, choices: l.choices })),
       places: lines.reduce((n, l) => n + l.places * l.quantity, 0),
       needsMeasurements: Boolean(SHOP_TYPES[shop.type]!.tailored) && lines.some(l => l.stock === null), needsFabric: lines.some(l => l.fabric === 'buyer_brings'), needsTrial: lines.some(l => l.needs_trial),
@@ -143,15 +143,18 @@ export async function askUpdates(link: string, ip: string) {
   return { sentTo: p.slice(-4) }
 }
 export async function allowUpdates(link: string, code: unknown) {
-  const { storeId, customerId } = await buyerCustomer(link)
+  const { storeId, customerId, orderId, sellerSaw } = await buyerCustomer(link)
   const p = await withStore(storeId, async db => (await db.query('select phone from customers where id = $1', [customerId])).rows[0].phone)
   await checkCode(p, 'updates', code)
   await withStore(storeId, db => db.query('update customers set phone_proven_at = coalesce(phone_proven_at, now()), whatsapp_allowed_at = now(), whatsapp_stopped_at = null where id = $1', [customerId]))
-  return { ok: true }
+  // They proved it is their number, so they get a link of their own. This one never appears in the talk.
+  return { ok: true, link: sellerSaw && orderId ? await withStore(storeId, async db => newLink(db, storeId, (await db.query('select chat_of($1, null) id', [orderId])).rows[0].id, { order: orderId })) : undefined }
 }
 async function buyerCustomer(link: string) {
   const b = await buyer(link)
-  return { storeId: b.storeId, customerId: await withStore(b.storeId, async db => (await db.query('select coalesce((select customer_id from orders where id = $1), (select customer_id from quotes where id = $2)) id', [b.orderId, b.quoteId])).rows[0].id as string) }
+  const customerId = await withStore(b.storeId, async db => (await db.query('select coalesce((select customer_id from orders where id = $1), (select customer_id from quotes where id = $2)) id', [b.orderId, b.quoteId])).rows[0].id as string | null)
+  if (!customerId) throw new AppError('NO_PHONE_YET', 409)
+  return { ...b, customerId }
 }
 /** Lost link: it goes to the proven number on the order. The screen always says the same, so nobody can test which orders exist. */
 export async function recover(b: Body, ip: string) {

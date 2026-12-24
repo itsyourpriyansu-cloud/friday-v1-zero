@@ -2,7 +2,7 @@
 // The message itself, prices, sizes and addresses are never sent. They stay behind the link.
 import { createHmac, randomBytes, timingSafeEqual } from 'node:crypto'
 import { appendFileSync, mkdirSync } from 'node:fs'
-import { AppError, log, pool, sha256, withStore } from '../../db.ts'
+import { AppError, log, pool, sha256, uuidOf, withStore } from '../../db.ts'
 
 /** The pretend WhatsApp keeps its messages here. */
 export const PRETEND_FILE = process.env.WHATSAPP_FILE ?? '.local/whatsapp.jsonl'
@@ -76,16 +76,17 @@ const sender = WHATSAPP_TOKEN && WHATSAPP_PHONE_ID ? metaSender : demoSender
 /** Sends the next message that is due. Returns false when nothing is due. */
 export async function alertOne(send: (a: Alert) => Promise<Sent> = sender): Promise<boolean> {
   const job = (await pool.query(`update outbox set attempts = attempts + 1, run_at = now() + make_interval(mins => 2 * (attempts + 1)) where id = (
-    select id from outbox where done_at is null and run_at <= now() and topic <> 'refund.requested' order by run_at limit 1 for update skip locked) returning id, store_id, topic, payload, attempts`)).rows[0]
+    select id from outbox where done_at is null and run_at <= now() and topic <> 'refund.requested' and topic not like 'channel.%' order by run_at limit 1 for update skip locked) returning id, store_id, topic, payload, attempts`)).rows[0]
   if (!job) return false
   const t = TEXT[job.topic], token = randomBytes(18).toString('base64url')
   const ready = await withStore(job.store_id, async (db): Promise<string | { alert: Alert; row: string }> => {
     if (!t) return 'NO_TEXT'
     const toSeller = t.page === 'studio'
-    const c = (await db.query(`select s.name shop, c.id, c.buyer_seen_seq, u.id customer_id, u.name, u.phone, u.whatsapp_allowed_at is not null and u.whatsapp_stopped_at is null allowed, o.id order_id, o.state, q.status quote_status,
+    const c = (await db.query(`select s.name shop, c.id, c.person_id, c.reply_until > now() and reply_goes(c.id) = 'channel' talking, c.waiting_since is not null waiting, q.id quote_id, c.buyer_seen_seq, u.id customer_id, u.name, u.phone, u.whatsapp_allowed_at is not null and u.whatsapp_stopped_at is null allowed, o.id order_id, o.state, q.status quote_status,
         (select max(seq) from messages where chat_id = c.id and sender = 'seller') last_seller, coalesce((select string_agg(title, ', ' order by title) from order_items where order_id = o.id), q.brief->>'item') item
-      from stores s left join orders o on o.id = $3 left join quotes q on q.id = coalesce($4, o.quote_id) left join chats c on c.id = $2 or ($2::uuid is null and (c.order_id = o.id or c.quote_id = q.id))
-      left join customers u on u.id = coalesce(o.customer_id, q.customer_id, c.customer_id) where s.id = $1 limit 1`, [job.store_id, job.payload.chat_id ?? null, job.payload.order_id ?? null, job.payload.quote_id ?? null])).rows[0]
+      from stores s left join channel_people p on p.id = (select person_id from chats where id = $2) left join orders o on o.id = coalesce($3, (select id from orders where person_id = p.id order by created_at desc limit 1))
+      left join quotes q on q.id = coalesce($4, o.quote_id, (select id from quotes where person_id = p.id order by created_at desc limit 1)) left join chats c on c.id = coalesce($2, chat_of(o.id, q.id))
+      left join customers u on u.id = coalesce(o.customer_id, q.customer_id, c.customer_id, p.customer_id) where s.id = $1 limit 1`, [job.store_id, job.payload.chat_id ?? null, job.payload.order_id ?? null, job.payload.quote_id ?? null])).rows[0]
     let to: string
     if (toSeller) {
       if (job.topic === 'seller.waiting' && !(await db.query('select from chats where waiting_since is not null limit 1')).rowCount) return 'SEEN'
@@ -94,6 +95,14 @@ export async function alertOne(send: (a: Alert) => Promise<Sent> = sender): Prom
       to = owner.phone
     } else {
       if (!c?.id) return 'GONE'
+      // No WhatsApp permission, but they are talking to the shop on Instagram right now. The news goes there, and never over an unanswered question.
+      if (!c.allowed && c.talking && t.page !== 'c' && (!t.only || t.only === (t.page === 'q' ? c.quote_status : c.state))) {
+        if (c.waiting) return job.attempts < TRIES ? 'AGAIN' : 'NO_PERMISSION'
+        await db.query('insert into chat_links (token_hash, store_id, chat_id, quote_id, order_id, seller_saw) values ($1, $2, $3, $4, $5, true)', [sha256(token), job.store_id, c.id, c.quote_id, c.order_id])
+        const word = /^\p{L}{2,20}(?=\s|$)/u.exec(c.name?.trim() ?? '')?.[0] ?? 'there'
+        await db.query(`select post_message($1, 'seller', $2, $3)`, [c.id, uuidOf(`outbox:${job.id}`), `${t.say(word, c.shop, String(c.item ?? 'your order').slice(0, 60))}\n\n${SITE}/${t.page}/${token}`])
+        return 'IN_TALK'
+      }
       if (!c.allowed) return 'NO_PERMISSION'
       if (job.topic === 'chat.message' && c.buyer_seen_seq >= c.last_seller) return 'SEEN'
       if (t.only && t.only !== (t.page === 'q' ? c.quote_status : c.state)) return 'GONE'
@@ -103,7 +112,7 @@ export async function alertOne(send: (a: Alert) => Promise<Sent> = sender): Prom
     if ((await db.query(`update whatsapp_messages set status = 'failed', error_code = 'UNKNOWN' where outbox_id = $1 and status = 'queued'`, [job.id])).rowCount) return 'UNKNOWN'
     const month = (await db.query(`select count(*)::int n from outbox where outcome = 'SENT' and done_at >= date_trunc('month', now() at time zone 'Asia/Kolkata') at time zone 'Asia/Kolkata'`)).rows[0].n
     if (month >= MONTH_LIMIT) return 'MONTH_LIMIT'
-    if (!toSeller) await db.query('insert into chat_links (token_hash, store_id, chat_id) values ($1, $2, $3)', [sha256(token), job.store_id, c.id])
+    if (!toSeller) await db.query('insert into chat_links (token_hash, store_id, chat_id, quote_id, order_id) values ($1, $2, $3, $4, $5)', [sha256(token), job.store_id, c.id, c.person_id ? c.quote_id : null, c.person_id ? c.order_id : null])
     const row = (await db.query('insert into whatsapp_messages (store_id, customer_id, order_id, chat_id, outbox_id, template) values ($1, $2, $3, $4, $5, $6) returning id', [job.store_id, toSeller ? null : c.customer_id, c.order_id, c.id, job.id, job.topic])).rows[0].id
     // The buyer typed this name, so only one plain word of it is used.
     const words = [/^\p{L}{2,20}(?=\s|$)/u.exec(c.name?.trim() ?? '')?.[0] ?? (toSeller ? 'a buyer' : 'there'), c.shop, String(c.item ?? 'your order').slice(0, 60)]

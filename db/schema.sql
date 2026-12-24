@@ -119,7 +119,7 @@ create table payment_connections (
 create table media (
   id uuid primary key default gen_random_uuid(),
   store_id uuid not null references stores(id),
-  purpose text not null check (purpose in ('offering','brief','proof','deliverable','logo')),
+  purpose text not null check (purpose in ('offering','brief','proof','deliverable','logo','chat')),
   s3_key text not null unique,
   is_private boolean not null default true,
   content_type text not null check (content_type in ('image/jpeg','image/png')),
@@ -209,11 +209,67 @@ create table customers (
 
 
 
+-- ───────── channels: Instagram, Facebook and the seller's own WhatsApp ─────────
+create table channel_accounts (
+  id uuid primary key default gen_random_uuid(),
+  store_id uuid not null references stores(id),
+  channel text not null check (channel in ('instagram','facebook','whatsapp')),
+  external_id text not null,                                 -- Meta's ID for this account, Page or number
+  name text not null default '',
+  status text not null default 'on' check (status in ('on','reconnect','off')),   -- reconnect: Meta refused our key
+  created_at timestamptz not null default now(),
+  unique (channel, external_id),                             -- one account can never feed two shops
+  unique (store_id, channel),
+  unique (store_id, id)
+);
+
+-- A person as one channel knows them. Instagram gives no phone number, so this is not yet a customer.
+create table channel_people (
+  id uuid primary key default gen_random_uuid(),
+  store_id uuid not null,
+  account_id uuid not null,
+  external_id text not null,
+  name text,
+  handle text,                                               -- Instagram name, or the WhatsApp number
+  customer_id uuid,
+  linked_by text check (linked_by in ('phone','seller','typed')),   -- typed: they typed the number themselves, so it is not proven
+  created_at timestamptz not null default now(),
+  foreign key (store_id, account_id) references channel_accounts(store_id, id),
+  foreign key (store_id, customer_id) references customers(store_id, id),
+  unique (account_id, external_id),
+  unique (store_id, id),
+  check ((customer_id is null) = (linked_by is null))
+);
+create index channel_people_customer_idx on channel_people (customer_id) where customer_id is not null;
+
+create table comments (
+  id uuid primary key default gen_random_uuid(),
+  store_id uuid not null,
+  account_id uuid not null,
+  external_id text not null,
+  person_id uuid not null,
+  post_id text not null,
+  post_title text not null default '',
+  body text not null check (length(btrim(body)) between 1 and 2000),
+  topic text,                                                -- what it asks, for the seller's numbers
+  status text not null default 'waiting' check (status in ('waiting','answered','skipped')),
+  public_reply text,
+  public_status text check (public_status in ('held','sent','failed','unknown')),   -- held: waits until the private message has arrived
+  created_at timestamptz not null default now(),
+  foreign key (store_id, account_id) references channel_accounts(store_id, id),
+  foreign key (store_id, person_id) references channel_people(store_id, id),
+  unique (account_id, external_id),
+  unique (store_id, id)
+);
+create index comments_store_idx on comments (store_id, status, created_at);
+create index comments_person_idx on comments (person_id);
+
 -- ───────── quotes ─────────
 create table quotes (
   id uuid primary key default gen_random_uuid(),
   store_id uuid not null,
-  customer_id uuid not null,
+  customer_id uuid,                                          -- empty until an Instagram buyer says yes and gives a number
+  person_id uuid,                                            -- the Instagram, Facebook or WhatsApp talk it belongs to
   status text not null default 'requested'
     check (status in ('requested','sent','accepted','declined','expired')),
   brief jsonb not null,
@@ -230,6 +286,9 @@ create table quotes (
   reminded_at timestamptz,
   created_at timestamptz not null default now(),
   foreign key (store_id, customer_id) references customers(store_id, id),
+  foreign key (store_id, person_id) references channel_people(store_id, id),
+  constraint quote_needs_someone check (num_nonnulls(customer_id, person_id) > 0),
+  constraint yes_needs_customer check (status <> 'accepted' or customer_id is not null),
   check (advance_paise <= total_paise),
   constraint simple_version_complete check (
     num_nonnulls(simple_terms, simple_total_paise, simple_advance_paise) in (0, 3)
@@ -240,6 +299,7 @@ create table quotes (
          (terms is not null and total_paise is not null and advance_paise is not null
           and token_hash is not null and expires_at is not null))
 );
+create index quotes_person_idx on quotes (person_id) where person_id is not null;
 
 -- ───────── orders ─────────
 create table orders (
@@ -247,6 +307,7 @@ create table orders (
   public_ref text not null unique,                           -- "TZ-8K4M2Q", shown to people
   store_id uuid not null,
   customer_id uuid not null,
+  person_id uuid,                                            -- the talk this order came from
   quote_id uuid unique references quotes(id),
   checkout_key text not null unique,                         -- one per checkout screen: stops double orders
   access_token_hash text not null unique,                    -- opens the buyer's private order page
@@ -276,6 +337,7 @@ create table orders (
   notes text,
   created_at timestamptz not null default now(),
   foreign key (store_id, customer_id) references customers(store_id, id),
+  foreign key (store_id, person_id) references channel_people(store_id, id),
   unique (store_id, id),
   constraint courier_needs_address check (fulfilment <> 'courier' or ship_to is not null),
   check (advance_paise <= total_paise),
@@ -283,6 +345,7 @@ create table orders (
   constraint no_handover_before_full_payment
     check (state not in ('handed_over','completed') or paid_paise + cash_paise = total_paise)
 );
+create index orders_person_idx on orders (person_id) where person_id is not null;
 create index orders_studio_idx on orders (store_id, due_at) where state in ('confirmed','in_progress','ready');
 
 create table order_items (
@@ -394,13 +457,30 @@ create table demo_bank (
   refunds jsonb not null default '[]'
 );
 
+-- The pretend Instagram, Facebook and WhatsApp keep their talks here. Never used on the real site.
+create table demo_meta (
+  id bigint generated always as identity primary key,
+  external_id text not null unique,
+  channel text not null,
+  account text not null,
+  person text not null,
+  kind text not null check (kind in ('dm','comment','public_reply')),
+  from_shop boolean not null,
+  on_comment text,
+  body text not null default '',
+  photo text,
+  created_at timestamptz not null default clock_timestamp()
+);
+
 create table webhook_events (
   provider text not null,
   event_id text not null,
   store_id uuid references stores(id),
   payload jsonb not null,
+  attempts int not null default 0,
   processed_at timestamptz,
-  received_at timestamptz not null default now(),
+  outcome text,
+  received_at timestamptz not null default clock_timestamp(),
   primary key (provider, event_id)
 );
 
@@ -474,10 +554,14 @@ create table usage_counters (
 
 -- ───────── chat ─────────
 -- Opens with a quote request or an order. Deleted 14 days after it ends.
+-- A talk on Instagram, Facebook or WhatsApp belongs to a person instead, and holds everything they ask or buy.
+-- It is deleted 30 days after the last message.
 create table chats (
   id uuid primary key default gen_random_uuid(),
   store_id uuid not null,
-  customer_id uuid not null,
+  customer_id uuid,
+  person_id uuid unique,
+  reply_until timestamptz,                                   -- Meta lets us answer for 24 hours after the buyer's last message there
   quote_id uuid unique references quotes(id),
   order_id uuid unique references orders(id),
   last_seq int not null default 0,
@@ -487,8 +571,9 @@ create table chats (
   delete_after timestamptz,
   created_at timestamptz not null default now(),
   foreign key (store_id, customer_id) references customers(store_id, id),
+  foreign key (store_id, person_id) references channel_people(store_id, id),
   unique (store_id, id),
-  check (quote_id is not null or order_id is not null)
+  constraint chat_has_one_owner check (case when person_id is null then customer_id is not null and num_nonnulls(quote_id, order_id) > 0 else num_nonnulls(customer_id, quote_id, order_id) = 0 end)
 );
 create index chats_waiting_idx on chats (store_id, waiting_since) where waiting_since is not null;
 create index chats_delete_idx on chats (delete_after) where delete_after is not null;
@@ -500,21 +585,57 @@ create table messages (
   sender text not null check (sender in ('buyer','seller')), -- there is no 'ai' on purpose
   client_id uuid not null,                                   -- made by the sender's phone: stops double sends
   body text not null check (length(btrim(body)) between 1 and 2000),
+  via text not null default 'app' check (via in ('app','channel')),   -- typed on our page, or on Instagram, Facebook or WhatsApp
+  photo_ids uuid[] not null default '{}',
+  is_deleted boolean not null default false,                 -- the buyer took it back on Instagram, so the words are gone here too
   created_at timestamptz not null default now(),
   primary key (chat_id, seq),
   unique (chat_id, sender, client_id),
   foreign key (store_id, chat_id) references chats(store_id, id) on delete cascade
 );
 
+-- Did our reply reach Instagram, Facebook or WhatsApp?
+create table channel_sends (
+  chat_id uuid not null,
+  seq int not null,
+  store_id uuid not null,
+  comment_id uuid references comments(id) on delete set null,   -- the private reply to this comment
+  status text not null default 'queued' check (status in ('queued','sending','sent','failed','unknown')),
+  external_id text,
+  error_code text,
+  primary key (chat_id, seq),
+  foreign key (chat_id, seq) references messages(chat_id, seq) on delete cascade,
+  foreign key (store_id, chat_id) references chats(store_id, id) on delete cascade
+);
+-- Meta allows one private message for each comment. One that surely failed may be tried again.
+create unique index one_private_reply on channel_sends (comment_id) where status <> 'failed';
+create index channel_sends_external_idx on channel_sends (external_id) where external_id is not null;
+
 -- Links sent on WhatsApp. Each opens one chat, like the link from the order, and dies with the chat.
 create table chat_links (
   token_hash text primary key,
   store_id uuid not null,
   chat_id uuid not null,
+  quote_id uuid references quotes(id),                       -- for a talk on Instagram, Facebook or WhatsApp: what the link is about
+  order_id uuid references orders(id),
+  seller_saw boolean not null default false,                 -- it was posted in the talk, where the seller can read it too. So it never shows the pickup code
   expires_at timestamptz not null default now() + interval '30 days',
   foreign key (store_id, chat_id) references chats(store_id, id) on delete cascade
 );
 create index chat_links_chat_idx on chat_links (chat_id);
+
+-- The seller's own to-do list. Work that comes from orders, chats and quotes is worked out from them and never copied here.
+create table tasks (
+  id uuid primary key default gen_random_uuid(),
+  store_id uuid not null references stores(id),
+  title text not null check (length(btrim(title)) between 1 and 200),
+  due_on date,
+  order_id uuid,
+  done_at timestamptz,
+  created_at timestamptz not null default now(),
+  foreign key (store_id, order_id) references orders(store_id, id)
+);
+create index tasks_open_idx on tasks (store_id, due_on) where done_at is null;
 
 -- ───────── ai ─────────
 -- The boutique's own words. The AI may use these as facts.
@@ -716,7 +837,8 @@ end $$;
 -- One chat follows the buyer from quote to order, then gets its deletion date.
 create function quote_opens_chat() returns trigger language plpgsql as $$
 begin
-  insert into chats (store_id, customer_id, quote_id) values (new.store_id, new.customer_id, new.id);
+  -- Someone who came from Instagram keeps the one talk they already have.
+  if new.person_id is null then insert into chats (store_id, customer_id, quote_id) values (new.store_id, new.customer_id, new.id); end if;
   return new;
 end $$;
 create trigger quotes_open_chat after insert on quotes for each row execute function quote_opens_chat();
@@ -724,7 +846,7 @@ create trigger quotes_open_chat after insert on quotes for each row execute func
 create function order_opens_chat() returns trigger language plpgsql as $$
 begin
   update chats set order_id = new.id, delete_after = null where quote_id = new.quote_id;
-  if not found then
+  if not found and new.person_id is null then
     insert into chats (store_id, customer_id, order_id) values (new.store_id, new.customer_id, new.id);
   end if;
   return new;
@@ -907,16 +1029,58 @@ begin
   where b.id = f.bucket_id;
 end $$;
 
+-- The one chat where this order or quote is talked about.
+create function chat_of(p_order uuid, p_quote uuid) returns uuid language sql stable as $$
+  select coalesce((select id from chats where order_id = p_order), (select id from chats where quote_id = p_quote),
+    (select c.id from chats c where c.person_id = coalesce((select person_id from orders where id = p_order), (select person_id from quotes where id = p_quote))))
+$$;
+-- The quote or order a talk is about. Orders made elsewhere count only for a proven number, or when the seller has said who this is.
+-- With two open at once nobody can know which one "when ready?" means, so it gives nothing and the seller answers.
+create function deal_of(p_person uuid) returns table (quote_id uuid, order_id uuid) language sql stable as $$
+  with p as (select id, case when linked_by in ('phone','seller') then customer_id end customer from channel_people where id = p_person),
+  deals as (
+    select o.quote_id, o.id order_id, o.created_at made, o.state not in ('completed','cancelled','expired') is_open from p join orders o on o.person_id = p.id or o.customer_id = p.customer
+    union all
+    select q.id, null, q.created_at, q.status in ('requested','sent') from p join quotes q on q.person_id = p.id or q.customer_id = p.customer where not exists (select from orders where orders.quote_id = q.id))
+  select x.quote_id, x.order_id from (select d.*, count(*) filter (where is_open) over () n, row_number() over (order by is_open desc, made desc) r from deals d) x where r = 1 and n < 2
+$$;
+-- The pretend phone needs to know which pretend accounts exist. Only names a buyer could see anyway.
+create function demo_accounts() returns table (channel text, account text, shop text, handle text, posts text[]) language sql stable security definer set search_path = public, pg_temp as $$
+  select a.channel, a.external_id, s.name, s.handle, array(select title from offerings where store_id = s.id and is_live order by sort_order limit 4) from channel_accounts a join stores s on s.id = a.store_id where a.external_id in ('instagram_' || s.handle, 'facebook_' || s.handle, 'whatsapp_' || s.handle) order by s.created_at, s.name, a.channel
+$$;
+-- Where a reply goes: to the channel the buyer last wrote on, or to our page. late: Meta's 24 hours are over and they have no page yet. off: not connected.
+create function reply_goes(p_chat uuid) returns text language sql stable as $$
+  select case when c.person_id is null then 'page' when a.status = 'on' and c.reply_until > now() and not (x.page and x.typed_here) then 'channel' when x.page then 'page' when a.status = 'on' then 'late' else 'off' end
+  from chats c left join channel_people p on p.id = c.person_id left join channel_accounts a on a.id = p.account_id, lateral (select
+    exists (select from orders where person_id = c.person_id and state <> 'expired') or exists (select from quotes where person_id = c.person_id and customer_id is not null and status in ('requested','sent','accepted')) page,
+    coalesce((select via from messages where chat_id = c.id and sender = 'buyer' order by seq desc limit 1), 'channel') = 'app' typed_here) x where c.id = p_chat
+$$;
+-- Every chat that shows this order or quote.
+create function bump_facts(p_order uuid, p_quote uuid) returns void language sql as $$
+  with who as (select person_id, customer_id from orders where id = p_order union all select person_id, customer_id from quotes where id = p_quote)
+  update chats c set facts_rev = facts_rev + 1 where c.order_id = p_order or c.quote_id = p_quote
+    or c.person_id in (select person_id from who union all select p.id from who join channel_people p on p.customer_id = who.customer_id)
+$$;
+
 -- The only way a message is saved. Locking the chat row makes numbers follow the order of saving,
 -- so a screen that has seen message 7 can never miss message 6. Safe to call twice with one client_id.
-create function post_message(p_chat uuid, p_sender text, p_client_id uuid, p_body text, p_draft uuid default null)
+-- p_comment: this is the one private reply to a comment. p_from_channel: it was typed in Instagram, Facebook or WhatsApp itself.
+create function post_message(p_chat uuid, p_sender text, p_client_id uuid, p_body text, p_draft uuid default null, p_photos uuid[] default '{}', p_comment uuid default null, p_from_channel boolean default false)
 returns messages language plpgsql as $$
-declare c chats; m messages;
+declare c chats; m messages; a channel_accounts; v_goes text; v_send boolean := false;
 begin
   select * into c from chats where id = p_chat for update;
   if not found then raise exception 'CHAT_NOT_FOUND'; end if;
   select * into m from messages where chat_id = p_chat and sender = p_sender and client_id = p_client_id;
   if found then return m; end if;
+
+  if c.person_id is not null and p_sender = 'seller' and not p_from_channel then
+    select x.* into a from channel_accounts x join channel_people p on p.account_id = x.id where p.id = c.person_id;
+    v_goes := case when p_comment is null then reply_goes(p_chat) when a.status = 'on' then 'channel' else 'off' end;
+    if v_goes = 'late' then raise exception 'REPLY_TIME_OVER'; elsif v_goes = 'off' then raise exception 'CHANNEL_OFF'; end if;
+    v_send := v_goes = 'channel';
+    if v_send and a.channel = 'instagram' and octet_length(p_body) > 1000 then raise exception 'TOO_LONG_FOR_INSTAGRAM'; end if;
+  end if;
 
   if p_draft is not null then
     update ai_drafts set outcome = case when body = p_body then 'sent' else 'edited' end
@@ -929,15 +1093,21 @@ begin
   update ai_drafts set status = 'stale', outcome = case when p_sender = 'seller' then 'ignored' end
    where chat_id = p_chat and status = 'ready' and outcome is null;
 
-  update chats set last_seq = last_seq + 1, waiting_since = case when p_sender = 'buyer' then coalesce(waiting_since, now()) end where id = p_chat;
-  insert into messages (chat_id, seq, store_id, sender, client_id, body)
-  values (p_chat, c.last_seq + 1, c.store_id, p_sender, p_client_id, p_body) returning * into m;
+  update chats set last_seq = last_seq + 1, waiting_since = case when p_sender = 'buyer' then coalesce(waiting_since, now()) end,
+      reply_until = case when p_sender = 'buyer' and p_from_channel then now() + interval '24 hours' else reply_until end,
+      delete_after = case when person_id is not null then now() + interval '30 days' else delete_after end where id = p_chat;
+  insert into messages (chat_id, seq, store_id, sender, client_id, body, photo_ids, via)
+  values (p_chat, c.last_seq + 1, c.store_id, p_sender, p_client_id, p_body, p_photos, case when p_from_channel or v_send then 'channel' else 'app' end) returning * into m;
+  update media set delete_after = null where id = any(p_photos);
   perform pg_notify('chat', p_chat::text);                   -- the ID only, never the words
   -- One WhatsApp alert for each turn and day, however many messages the seller types. The worker first checks that the buyer has not seen it.
   if p_sender = 'buyer' then
     -- One alert for all waiting buyers, at most every half hour. It is not sent if the seller has answered by then.
     perform tell(c.store_id, 'seller.waiting', format('waiting:%s:%s', c.store_id, floor(extract(epoch from now()) / 1800)), p_after => interval '2 minutes');
-  else
+  elsif v_send then
+    insert into channel_sends (chat_id, seq, store_id, comment_id) values (p_chat, m.seq, c.store_id, p_comment);
+    insert into outbox (store_id, topic, payload, dedupe_key) values (c.store_id, 'channel.message', jsonb_build_object('chat_id', p_chat, 'seq', m.seq), format('channel:%s:%s', p_chat, m.seq));
+  elsif not p_from_channel then
     insert into outbox (store_id, topic, payload, dedupe_key, run_at)
     values (c.store_id, 'chat.message', jsonb_build_object('chat_id', p_chat, 'seq', m.seq),
             format('chat:%s:%s:%s', p_chat, (select coalesce(max(seq), 0) from messages where chat_id = p_chat and sender = 'buyer'), (now() at time zone 'Asia/Kolkata')::date), now() + interval '20 seconds')
@@ -947,10 +1117,25 @@ begin
   return m;
 end $$;
 
+-- The buyer took a message back. Meta requires that its words and photos disappear here as well.
+create function unsend_message(p_chat uuid, p_client_id uuid) returns void
+language plpgsql security definer set search_path = public, pg_temp as $$
+begin
+  perform from chats where id = p_chat and store_id = nullif(current_setting('app.store_id', true), '')::uuid for update;
+  if not found then return; end if;
+  update media set delete_after = now() where id in (select unnest(photo_ids) from messages where chat_id = p_chat and sender = 'buyer' and client_id = p_client_id);
+  update messages set body = 'Message deleted', photo_ids = '{}', is_deleted = true where chat_id = p_chat and sender = 'buyer' and client_id = p_client_id and not is_deleted;
+  if not found then return; end if;
+  -- When nothing else is waiting for an answer, neither is the chat.
+  update chats set facts_rev = facts_rev + 1, waiting_since = case when exists (select from messages x where x.chat_id = p_chat and x.sender = 'buyer' and not x.is_deleted
+      and x.seq > (select coalesce(max(seq), 0) from messages where chat_id = p_chat and sender = 'seller')) then waiting_since end where id = p_chat;
+  perform pg_notify('chat', p_chat::text);
+end $$;
+
 -- When the seller, a payment or a timer changes a fact, every unsent draft built on the old fact dies.
 create function order_facts_changed() returns trigger language plpgsql as $$
 begin
-  update chats set facts_rev = facts_rev + 1 where order_id = new.id;
+  perform bump_facts(new.id, null);
   return new;
 end $$;
 create trigger orders_facts after update on orders for each row
@@ -968,7 +1153,7 @@ create trigger orders_ready_alert after update of state on orders for each row
 
 create function item_facts_changed() returns trigger language plpgsql as $$
 begin
-  update chats set facts_rev = facts_rev + 1 where order_id = coalesce(new.order_id, old.order_id);
+  perform bump_facts(coalesce(new.order_id, old.order_id), null);
   return null;
 end $$;
 create trigger order_items_facts after insert or update or delete on order_items
@@ -978,9 +1163,10 @@ create trigger measurements_facts after insert or update on measurements
 
 create function quote_facts_changed() returns trigger language plpgsql as $$
 begin
-  update chats set facts_rev = facts_rev + 1 where quote_id = new.id;
+  perform bump_facts(null, new.id);
   return new;
 end $$;
+create trigger quotes_new_facts after insert on quotes for each row when (new.person_id is not null) execute function quote_facts_changed();
 create trigger quotes_facts after update on quotes for each row
   when ((old.status, old.total_paise, old.advance_paise, old.expires_at)
         is distinct from (new.status, new.total_paise, new.advance_paise, new.expires_at))
@@ -1066,6 +1252,8 @@ create function delete_old_chats() returns int
 language plpgsql security definer set search_path = public, pg_temp as $$
 declare n int;
 begin
+  -- Someone whose order is still open keeps their talk.
+  update chats c set delete_after = now() + interval '14 days' where delete_after < now() and exists (select from orders o where o.person_id = c.person_id and o.state in ('pending_payment','confirmed','in_progress','ready'));
   update ai_drafts d set template = null, body = null, note = null, status = case when d.status = 'ready' then 'stale' else d.status end
     from chats c where c.id = d.chat_id and c.delete_after < now();
   delete from assistant_messages where created_at < now() - interval '30 days';
@@ -1087,6 +1275,7 @@ language sql stable security definer set search_path = public, pg_temp as $$
     when 'quote_ref'     then (select store_id from quotes where id::text = p_key)
     when 'payment'       then (select store_id from payments where id::text = p_key)
     when 'public_photo'  then (select store_id from media where id::text = p_key and purpose in ('offering','logo'))
+    when 'channel'       then (select store_id from channel_accounts where channel || ':' || external_id = p_key)
     when 'merchant'      then (select store_id from payment_connections where merchant_id = p_key)
   end
 $$;
@@ -1099,7 +1288,7 @@ language sql security definer set search_path = public, pg_temp as $$
   from orders o join store_private_locations l on l.store_id = o.store_id
   where (o.access_token_hash = p_token_hash
       or o.quote_id = (select id from quotes where token_hash = p_token_hash)
-      or o.id = (select c.order_id from chat_links k join chats c on c.id = k.chat_id where k.token_hash = p_token_hash and k.expires_at > now()))
+      or exists (select from chat_links k join chats c on c.id = k.chat_id where k.token_hash = p_token_hash and k.expires_at > now() and (o.id in (c.order_id, k.order_id) or o.quote_id = k.quote_id)))
     and o.paid_paise > 0
     and o.fulfilment in ('pickup','buyer_cab','at_studio')
     and o.state in ('confirmed','in_progress','ready')
@@ -1165,6 +1354,14 @@ language plpgsql security definer set search_path = public, pg_temp as $$
 begin
   delete from sessions where expires_at < now();
   delete from phone_codes where expires_at < now();
+  delete from webhook_events where received_at < now() - interval '60 days';
+  delete from tasks where done_at < now() - interval '90 days';
+  delete from comments where created_at < now() - interval '30 days';
+  delete from channel_people p where customer_id is null and created_at < now() - interval '1 day' and not exists (select from chats where person_id = p.id)
+     and not exists (select from comments where person_id = p.id) and not exists (select from quotes where person_id = p.id) and not exists (select from orders where person_id = p.id);
+  -- Photos from chats go with the chat, unless a price request uses them.
+  update media m set delete_after = now() - interval '1 second' where purpose = 'chat' and delete_after is null and created_at < now() - interval '1 day'
+     and not exists (select from messages where m.id = any(photo_ids)) and not exists (select from quotes where brief->'photos' ? m.id::text);
   update orders set ship_to = '{}' where ship_to <> '{}' and state in ('handed_over','completed','cancelled') and state_at < now() - interval '90 days';
   update customers c set name = null, email = null where (c.name is not null or c.email is not null) and c.created_at < now() - interval '30 days'
      and not exists (select from orders o where o.customer_id = c.id and (o.state not in ('expired','cancelled') or o.paid_paise > 0))
@@ -1182,6 +1379,7 @@ language sql stable security definer set search_path = public, pg_temp as $$
   union all select 'pickup code locked', s.handle, o.public_ref, o.state_at from orders o join stores s on s.id = o.store_id where o.pin_attempts >= 5 and o.state = 'ready'
   union all select 'buyer says paid, seller silent', s.handle, o.public_ref, p.created_at from payments p join orders o on o.id = p.order_id join stores s on s.id = p.store_id where p.status = 'claimed' and p.created_at < now() - interval '24 hours'
   union all select 'message failed', s.handle, b.topic, b.done_at from outbox b left join stores s on s.id = b.store_id where b.outcome in ('FAILED','UNKNOWN') and b.done_at > now() - interval '7 days'
+  union all select 'message not read by us', s.handle, e.outcome, e.received_at from webhook_events e left join stores s on s.id = e.store_id where e.outcome like 'FAILED%' and e.received_at > now() - interval '7 days'
   union all select 'payment does not match', s.handle, l.data->>'ref', l.created_at from audit_log l left join stores s on s.id = l.store_id where l.action = 'payment.mismatch' and l.created_at > now() - interval '30 days'
   order by 4 limit 200
 $$;
@@ -1196,12 +1394,12 @@ create function whatsapp_status(p_id text, p_status text) returns void language 
     and array_position(array['queued','sent','failed','delivered','read'], status) < array_position(array['queued','sent','failed','delivered','read'], p_status);
 $$;
 revoke execute on function whatsapp_stop(text), whatsapp_status(text, text), find_store(text, text), pickup_address_for_buyer(text), address_for_member(uuid, uuid),
-  claim_draft(interval), queue_auto_drafts(), delete_old_chats(), release_all_holds(), expire_unpaid_orders(), run_timers(), payments_to_ask(), delete_old_data(), needs_admin() from public;
+  claim_draft(interval), queue_auto_drafts(), delete_old_chats(), release_all_holds(), expire_unpaid_orders(), run_timers(), payments_to_ask(), delete_old_data(), needs_admin(), unsend_message(uuid, uuid) from public;
 
 -- ═════════ Store isolation: a request can touch only the store set in app.store_id ═════════
 grant usage on schema public to app_user;
 grant select, insert, update on all tables in schema public to app_user;
-grant delete on offerings, offering_variants, drops, store_members, store_answers, sessions, phone_codes to app_user;
+grant delete on tasks, offerings, offering_variants, drops, store_members, store_answers, sessions, phone_codes to app_user;
 grant usage on all sequences in schema public to app_user;
 grant execute on all functions in schema public to app_user;
 revoke select on store_private_locations from app_user;

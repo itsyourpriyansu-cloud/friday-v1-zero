@@ -1,16 +1,19 @@
 // The list of addresses for buying, selling and running the site. Each line says who may use it and which module does the work.
 // Live chat, AI drafts and the assistant are in server.ts.
 import type { IncomingMessage } from 'node:http'
-import { AppError } from './db.ts'
+import { AppError, pool } from './db.ts'
 import { type Body, int, uuid } from './input.ts'
 import { limit } from './limit.ts'
 import * as admin from './modules/admin/index.ts'
+import * as chat from './modules/chat/index.ts'
 import { sellerMember } from './modules/chat/index.ts'
+import * as channels from './modules/channels/index.ts'
 import * as identity from './modules/identity/index.ts'
 import * as orders from './modules/orders/index.ts'
 import * as payments from './modules/payments/index.ts'
 import * as quotes from './modules/quotes/index.ts'
 import * as shop from './modules/shop/index.ts'
+import * as tasks from './modules/tasks/index.ts'
 import { type Action, allow, type Member } from './permissions.ts'
 
 export type Call = { url: URL; req: IncomingMessage; session: string | undefined; ip: string; id: (n: number) => string; word: (n: number) => string; json: () => Promise<Body>; bytes: (most: number) => Promise<Buffer> }
@@ -40,11 +43,24 @@ on('GET /api/shops/:handle', c => shop.shopPage(c.word(0)))
 on('GET /api/shops/:handle/dates', c => shop.shopDates(c.word(0), c.url))
 on('POST /api/shops/:handle/checkout', async c => orders.checkout(c.word(0), await c.json(), c.ip))
 on('POST /api/shops/:handle/quotes', async c => quotes.askQuote(c.word(0), await c.json(), c.ip))
+on('GET /api/shops/:handle/talk', async c => { const { storeId, ...t } = await quotes.talk(c.word(0), c.url.searchParams.get('from')); return t })
+on('GET /api/shops/:handle/talk/:id', async c => { const t = await quotes.talk(c.word(0), c.url.searchParams.get('from')); return photo(await shop.openPhoto(c.id(1), t.storeId, t.photos)) })
 on('POST /api/shops/:handle/photos', async c => { photoOnly(c); limit(`photo-ip:${c.ip}`, 40, 60); const s = await shop.publicShop(c.word(0), true); return shop.savePhoto(s.id, 'brief', await c.bytes(shop.PHOTO_LIMIT)) })
 on('GET /api/photos/:id', async c => photo(await shop.openPhoto(c.id(0))))
 on('POST /api/orders/recover', async c => orders.recover(await c.json(), c.ip))
 
+// Meta's news about Instagram, Facebook and WhatsApp talks. Only news signed with our secret is read.
+on('POST /api/meta', async c => {
+  const raw = await c.bytes(1_000_000)
+  if (!channels.believed(raw, String(c.req.headers['x-hub-signature-256'] ?? ''))) throw new AppError('NOT_META', 401)
+  let news: unknown
+  try { news = JSON.parse(raw.toString()) } catch { throw new AppError('BAD_JSON', 400) }
+  await channels.receive(news)
+})
+
 // ───────── a buyer with their private link ─────────
+on('POST /api/chat/:link/photos', async c => { photoOnly(c); limit(`photo-ip:${c.ip}`, 40, 60); const w = await chat.buyerAccess(c.word(0)); return shop.savePhoto(w.storeId, 'chat', await c.bytes(shop.PHOTO_LIMIT)) })
+on('GET /api/chat/:link/photos/:id', async c => { const w = await chat.buyerAccess(c.word(0)); return photo(await shop.openPhoto(c.id(1), w.storeId, await chat.chatPhotos(w))) })
 on('GET /api/orders/:link', c => orders.orderPage(c.word(0)))
 on('POST /api/orders/:link/pay', async c => { await c.json(); return orders.pay(c.word(0)) })
 on('POST /api/orders/:link/check', async c => { await c.json(); return orders.checkPaid(c.word(0)) })
@@ -66,6 +82,20 @@ on('POST /api/payments/news', async c => { await payments.bankNews(await c.bytes
 
 // ───────── a seller, signed in ─────────
 const seller = (where: string, may: Action, run: (who: Member, c: Call) => unknown) => on(where.replace(' ', ' /api/studio/:store/').replace(/\/$/, ''), async c => { const who = await sellerMember(c.session, c.word(0)); allow(who, may); return run(who, c) })
+seller('GET home', 'see_orders', who => tasks.home(who))
+seller('POST tasks', 'move_orders', async (who, c) => tasks.addTask(who, await c.json()))
+seller('PUT tasks/:id', 'move_orders', async (who, c) => tasks.tickTask(who, c.id(1), await c.json()))
+seller('DELETE tasks/:id', 'move_orders', (who, c) => { sameSite(c); return tasks.removeTask(who, c.id(1)) })
+seller('GET chats/:id', 'reply', async (_, c) => chat.thread(await chat.sellerAccess(c.session, c.word(0), c.id(1))))
+seller('POST chats/:id/quote', 'handle_money', async (who, c) => quotes.quoteFromTalk(who, c.id(1), await c.json()))
+seller('POST chats/:id/person', 'reply', async (who, c) => channels.linkPerson(who, c.id(1), await c.json()))
+seller('GET comments', 'reply', (who, c) => channels.commentList(who, c.url.searchParams.get('show') === 'other' ? 'other' : 'waiting'))
+seller('POST comments/:id/answer', 'reply', async (who, c) => channels.answerComment(who, c.id(1), await c.json()))
+seller('POST comments/:id/skip', 'reply', async (who, c) => { await c.json(); return channels.skipComment(who, c.id(1)) })
+seller('GET channels', 'edit_shop', who => channels.accounts(who))
+seller('POST channels', 'edit_shop', async (who, c) => channels.connect(who, await c.json()))
+seller('DELETE channels/:id', 'edit_shop', (who, c) => { sameSite(c); return channels.disconnect(who, c.id(1)) })
+seller('GET numbers', 'see_money', who => channels.numbers(who))
 seller('GET today', 'see_orders', who => orders.today(who))
 seller('GET updates', 'see_orders', who => orders.updates(who))
 seller('GET orders', 'see_orders', (who, c) => orders.orderList(who, c.url))
@@ -122,13 +152,24 @@ founder('POST orders/:ref/refund-again', async (you, c) => admin.retryRefund(you
 founder('POST orders/:ref/hide-review', async (you, c) => admin.hideReview(you, c.word(0), await c.json()))
 
 // ───────── pretend bank, only on this PC ─────────
-if (process.env.DEMO === '1' && process.env.NODE_ENV !== 'production') on('POST /demo/bank', async c => {
+const DEMO = process.env.DEMO === '1' && process.env.NODE_ENV !== 'production'
+if (DEMO) on('POST /demo/bank', async c => {
   const b = await c.json(), bill = uuid(b.paymentId, 'paymentId')
   const news = await payments.pretendPay(bill, b.result === 'fail' ? 'fail' : 'pay')
   // "silent" is a lost message: the money moved, and nobody told us.
   if (b.result !== 'silent') await payments.bankNews(news.raw, news.headers)
   return { ok: true }
 })
+
+// ───────── pretend Instagram, Facebook and WhatsApp, only on this PC ─────────
+if (DEMO) {
+  on('GET /demo/accounts', async () => (await pool.query('select * from demo_accounts()')).rows)
+  on('GET /demo/phone', c => channels.pretendPhone(c.url.searchParams.get('channel') ?? '', c.url.searchParams.get('account') ?? '', c.url.searchParams.get('person') ?? ''))
+  // The pretend phone signs its news like Meta, and knocks on the same door.
+  on('POST /demo/phone', async c => { const { raw, signature } = await channels.pretendNews(await c.json()); if (!channels.believed(raw, signature)) throw new AppError('NOT_META', 401); await channels.receive(JSON.parse(raw.toString())) })
+  on('POST /demo/photos', async c => { photoOnly(c); return channels.pretendPhoto(await c.bytes(shop.PHOTO_LIMIT)) })
+  on('GET /demo/photos/:id', async c => new File_('image/jpeg', await channels.photoOf(`pretend:${c.id(0)}`)))
+}
 
 const photo = (p: shop.Photo) => new File_(p.type, p.body, p.isPrivate ? 'private, no-store' : 'public, max-age=31536000, immutable')
 /** Other websites cannot send this type with a seller's cookie. */

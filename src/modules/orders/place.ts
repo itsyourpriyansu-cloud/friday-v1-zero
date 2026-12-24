@@ -4,7 +4,7 @@ import type { PoolClient } from 'pg'
 import { AppError, pool, sha256, withStore } from '../../db.ts'
 import { type Body, answers, india, int, maybe, name, object, oneOf, phone, text } from '../../input.ts'
 import { limit } from '../../limit.ts'
-import { buyerLink } from '../../secret.ts'
+import { buyerLink, readPersonLink } from '../../secret.ts'
 import { type Handover, SHOP_TYPES } from '../../shop-types.ts'
 import type { Shop } from '../shop/index.ts'
 
@@ -12,7 +12,7 @@ const HOLD_MINUTES = 5, UPI_HOLD_MINUTES = 20                   // with direct U
 
 export type Line = { variantId: string | null; title: string; pricePaise: number; quantity: number; choices: Record<string, string> }
 export type NewOrder = {
-  screenKey: string; customerId: string; quoteId?: string; lines: Line[]; advancePaise: number; courierPaise: number
+  screenKey: string; customerId: string; personId?: string | null; quoteId?: string; lines: Line[]; advancePaise: number; courierPaise: number
   handover: Handover; shipTo: object | null; due: Date; places: number; minutes?: number; cleanup?: number; bookedWith?: string | null
   needsMeasurements: boolean; needsFabric: boolean; needsTrial: boolean; revisions: number | null; measurements: { source: string; sizes: object } | null; notes: string | null
 }
@@ -23,6 +23,21 @@ export async function customer(db: PoolClient, storeId: string, b: Body): Promis
   limit(`buyer:${storeId}:${p}`, 10, 60)
   // Once a number is proven, a stranger who types it cannot change the name on it.
   return (await db.query(`insert into customers (store_id, phone, name) values ($1, $2, $3) on conflict (store_id, phone) do update set name = case when customers.phone_proven_at is null or customers.name is null then excluded.name else customers.name end returning id`, [storeId, p, n])).rows[0].id
+}
+export const linkTyped = async (db: PoolClient, personId: string, customerId: string) => (await db.query(`update channel_people p set customer_id = coalesce(p.customer_id, $2), linked_by = coalesce(p.linked_by, case when p.handle = (select phone from customers where id = $2) then 'phone' else 'typed' end) where id = $1`, [personId, customerId])).rowCount! > 0
+/** Someone who came through the link in their Instagram, Facebook or WhatsApp talk. What they ask or buy then stays in that talk. */
+export async function fromTalk(db: PoolClient, storeId: string, link: unknown, customerId: string): Promise<string | null> {
+  const personId = readPersonLink(link)
+  // The number was only typed, so it does not open older orders made with that number. On WhatsApp the number itself is the proof.
+  if (!personId || !await linkTyped(db, personId, customerId)) return null
+  await db.query(`insert into chats (store_id, person_id, delete_after) values ($1, $2, now() + interval '30 days') on conflict (person_id) do nothing`, [storeId, personId])
+  return personId
+}
+/** One more private link for a chat, its quote or its order. `sellerSaw`: it is posted in the talk, where the seller reads it too. */
+export async function newLink(db: PoolClient, storeId: string, chatId: string, about: { quote?: string | null; order?: string | null }, sellerSaw = false): Promise<string> {
+  const token = randomBytes(18).toString('base64url')
+  await db.query(`insert into chat_links (token_hash, store_id, chat_id, quote_id, order_id, seller_saw, expires_at) values ($1, $2, $3, $4, $5, $6, now() + interval '90 days')`, [sha256(token), storeId, chatId, about.quote ?? null, about.order ?? null, sellerSaw])
+  return token
 }
 export function readHandover(b: Body, shop: Shop): { handover: Handover; shipTo: object | null } {
   const allowed = SHOP_TYPES[shop.type]!.handover, handover = oneOf(b.handover ?? allowed[0], 'handover', allowed)
@@ -60,10 +75,10 @@ export async function placeOrder(db: PoolClient, shop: Shop, o: NewOrder): Promi
   if ((await db.query(`select count(*)::int n from orders where customer_id = $1 and state = 'pending_payment' and id <> all(select id from orders where quote_id = $2)`, [o.customerId, o.quoteId ?? null])).rows[0].n >= 2) throw new AppError('TOO_MANY_UNPAID', 409)
 
   const id = randomUUID(), link = buyerLink('order', o.screenKey), total = o.lines.reduce((n, l) => n + l.pricePaise * l.quantity, 0) + o.courierPaise
-  await db.query(`insert into orders (id, public_ref, store_id, customer_id, quote_id, checkout_key, access_token_hash, fulfilment, due_at, total_paise, advance_paise, courier_paise, ship_to, cancel_cutoff_at, refund_rule,
-      needs_measurements, needs_fabric, needs_trial, revisions_included, notes) values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $9::timestamptz - make_interval(hours => $14), $15, $16, $17, $18, $19, $20)`,
+  await db.query(`insert into orders (id, public_ref, store_id, customer_id, person_id, quote_id, checkout_key, access_token_hash, fulfilment, due_at, total_paise, advance_paise, courier_paise, ship_to, cancel_cutoff_at, refund_rule,
+      needs_measurements, needs_fabric, needs_trial, revisions_included, notes) values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $9::timestamptz - make_interval(hours => $14), $15, $16, $17, $18, $19, $20)`.replace('($1, $2, $3, $4, $5,', '($1, $2, $3, $4, $21, $5,'),
     [id, reference(), shop.id, o.customerId, o.quoteId ?? null, o.screenKey, sha256(link), o.handover, o.due, total, o.advancePaise, o.courierPaise, o.shipTo, shop.cancelCutoffHours, SHOP_TYPES[shop.type]!.tailored ? 'until_cutting' : 'until_cutoff',
-      o.needsMeasurements, o.needsFabric, o.needsTrial, o.revisions, o.notes])
+      o.needsMeasurements, o.needsFabric, o.needsTrial, o.revisions, o.notes, o.personId ?? null])
   // Always in the same order, so two buyers of the same two things never wait for each other forever.
   for (const l of [...o.lines].sort((a, b) => (a.variantId ?? '').localeCompare(b.variantId ?? ''))) await db.query('insert into order_items (store_id, order_id, variant_id, title, unit_price_paise, quantity, personalisation) values ($1, $2, $3, $4, $5, $6, $7)',
     [shop.id, id, l.variantId, l.title, l.pricePaise, l.quantity, l.choices])
@@ -92,19 +107,21 @@ async function hold(db: PoolClient, shop: Shop, orderId: string, o: NewOrder, lo
 }
 
 /** Everything one private link may open. The order link, the quote link and a link from WhatsApp all work the same way. */
-export type Buyer = { storeId: string; hash: string; orderId: string | null; quoteId: string | null }
+/** `sellerSaw`: the seller can read this link too, so it shows the quote and nothing that proves who the buyer is. */
+export type Buyer = { storeId: string; hash: string; orderId: string | null; quoteId: string | null; sellerSaw: boolean }
 export async function buyer(link: string): Promise<Buyer> {
   const hash = sha256(link)
   const storeId = (await pool.query(`select coalesce(find_store('order_token', $1), find_store('quote_token', $1), find_store('chat_link', $1)) s`, [hash])).rows[0].s
   if (!storeId) throw new AppError('LINK_NOT_FOUND', 404)
-  const r = await withStore(storeId, async db => (await db.query(`with l as (select c.order_id, c.quote_id from chat_links k join chats c on c.id = k.chat_id where k.token_hash = $1 and k.expires_at > now()),
-      o as (select id, quote_id from orders where access_token_hash = $1 or id = (select order_id from l) or quote_id = (select id from quotes where token_hash = $1) limit 1)
-    select (select id from o) "orderId", coalesce((select id from quotes where token_hash = $1), (select quote_id from l), (select quote_id from o)) "quoteId"`, [hash])).rows[0], true)
+  const r = await withStore(storeId, async db => (await db.query(`with l as (select coalesce(k.order_id, c.order_id) order_id, coalesce(k.quote_id, c.quote_id) quote_id, k.seller_saw from chat_links k join chats c on c.id = k.chat_id where k.token_hash = $1 and k.expires_at > now()),
+      o as (select id, quote_id from orders where access_token_hash = $1 or id = (select order_id from l) or quote_id = (select id from quotes where token_hash = $1) or quote_id = (select quote_id from l) limit 1)
+    select (select id from o) "orderId", coalesce((select id from quotes where token_hash = $1), (select quote_id from l), (select quote_id from o)) "quoteId", coalesce((select seller_saw from l), false) "sellerSaw"`, [hash])).rows[0], true)
   return { storeId, hash, ...r }
 }
 export async function buyerOrder(link: string): Promise<Buyer & { orderId: string }> {
   const b = await buyer(link)
   if (!b.orderId) throw new AppError('ORDER_NOT_FOUND', 404)
+  if (b.sellerSaw) throw new AppError('PROVE_PHONE', 403, await withStore(b.storeId, async db => (await db.query('select o.public_ref "ref", right(c.phone, 4) "phoneEnds" from orders o join customers c on c.id = o.customer_id where o.id = $1', [b.orderId])).rows[0], true))
   return { ...b, orderId: b.orderId }
 }
 export const quantity = (v: unknown) => int(v ?? 1, 'quantity', 1, 50)
