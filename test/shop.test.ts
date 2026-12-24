@@ -328,6 +328,82 @@ test('services: a monthly limit, previews, final files only after full payment, 
   assert.equal((await see(link)).state, 'handed_over')
 })
 
+test('a new date: it takes a free place, gives the old one back, tells the buyer, and gives them the same extra time to cancel', async () => {
+  const s = made.bakery!, on = workday(30), later = workday(33), full = workday(36), cake = await addItem(s, { title: 'Plum cake', live: true, sizes: [{ pricePaise: 90_000 }] }), size = cake.sizes[0].id
+  const left = async (d: string) => (await ok('GET', `/api/shops/${s.handle}/dates?from=${d}&days=1`))[0].left as number, places = await left(on), o = await paidOrder(s, size, on), before = await see(o.link)
+  const move = s.at(`orders/${o.id}/date`), blocked = await left(full)
+  await ok('PUT', s.at(`dates/${full}`), { limit: 1 }, s.session); await paidOrder(s, size, full)
+  await no('CAPACITY_FULL', 'POST', move, { date: full }, s.session)
+  assert.equal(await left(on), places - 1, 'a refused move keeps the old place'); assert.equal((await see(o.link)).due, before.due); assert.ok(blocked > 0)
+  for (const date of ['2020-01-01', day(500), 'soon']) await no('BAD_INPUT', 'POST', move, { date }, s.session)
+  await no('SAME_DATE', 'POST', move, { date: on }, s.session)
+  await ok('POST', move, { date: later, reason: 'The oven broke' }, s.session)
+  assert.equal(await left(on), places); assert.equal(await left(later), places - 1)
+  const after = await see(o.link), told = after.history.find((e: any) => e.kind === 'date.changed').data
+  assert.equal(new Date(told.from).getTime(), new Date(before.due).getTime()); assert.equal(told.to.slice(0, 10), later); assert.equal(told.reason, 'The oven broke')
+  assert.equal(new Date(after.cancelBy).getTime() - new Date(before.cancelBy).getTime(), new Date(after.due).getTime() - new Date(before.due).getTime())
+  assert.equal(await count(`outbox where topic = 'order.moved' and payload->>'order_id' = $1`, [o.id]), 1)
+  await ok('POST', move, { date: on }, s.session)
+  assert.equal((await see(o.link)).cancelBy, after.cancelBy, 'moving it earlier never takes time away from the buyer')
+  // Three orders want the last free place on one day.
+  const tight = workday(40), three = await Promise.all([1, 2, 3].map(() => paidOrder(s, size, workday(42))))
+  await ok('PUT', s.at(`dates/${tight}`), { limit: 1 }, s.session)
+  assert.deepEqual((await Promise.all(three.map(t => call('POST', s.at(`orders/${t.id}/date`), { date: tight }, s.session)))).map(r => r.status).sort(), [200, 409, 409])
+  await ok('POST', s.at(`orders/${o.id}/step`), { to: 'ready' }, s.session)
+  await no('BAD_ORDER_STEP', 'POST', move, { date: later }, s.session)
+
+  // A visit keeps its length and its chair. It may move half an hour, into its own old time.
+  const salon = made.salon!, nails = await addItem(salon, { title: 'Nail art', live: true, sizes: [{ pricePaise: 100_000, minutes: 90, cleanupMinutes: 15 }] }), visit = await paidOrder(salon, nails.sizes[0].id, on, { time: '12:00' }), chair = (await see(visit.link)).bookedWith
+  await no('BAD_INPUT', 'POST', salon.at(`orders/${visit.id}/date`), { date: on }, salon.session)
+  await no('OUTSIDE_HOURS', 'POST', salon.at(`orders/${visit.id}/date`), { date: on, time: '19:00' }, salon.session)
+  for (const time of ['12:30', '18:30']) await ok('POST', salon.at(`orders/${visit.id}/date`), { date: on, time }, salon.session)      // 18:30 ends exactly at closing time
+  assert.equal((await see(visit.link)).bookedWith, chair)
+  assert.equal(await count(`reservations where order_id = $1 and state = 'confirmed' and upper(slot) - lower(slot) = interval '105 minutes'`, [visit.id]), 1)
+})
+
+test('two tabs on one order: the older one is told, and nothing is saved over', async () => {
+  const s = made.bakery!, o = await paidOrder(s, (await ok('GET', `/api/shops/${s.handle}`)).items[0].sizes[0].id, workday(31)), look = () => ok('GET', s.at(`orders/${o.id}`), undefined, s.session)
+  const { seen, leftPaise } = await look()
+  await ok('POST', s.at(`orders/${o.id}/cash`), { amountPaise: 1_000, seen }, s.session)
+  for (const [what, body] of [['cash', { amountPaise: 1_000 }], ['price', { newTotalPaise: 9_900_000, reason: 'x' }], ['date', { date: workday(32) }], ['cancel', { reason: 'x' }]] as const) await no('ORDER_CHANGED', 'POST', s.at(`orders/${o.id}/${what}`), { ...body, seen }, s.session)
+  const now = await look()
+  assert.equal(now.leftPaise, leftPaise - 1_000, 'the same cash is not counted twice'); assert.equal(now.state, 'confirmed'); assert.equal(now.priceChange, null)
+  const both = await Promise.all([1, 2].map(() => call('POST', s.at(`orders/${o.id}/cash`), { amountPaise: 1_000, seen: now.seen }, s.session)))
+  assert.deepEqual(both.map(r => r.status).sort(), [200, 409], 'even at the same moment')
+})
+
+test('your switch: written replies stop for one shop or for all, waiting ones disappear, and marked ones reach your desk', async () => {
+  const { queueDrafts, workOnce } = await import('../src/modules/ai/index.ts'), s = made.bakery!, size = (await ok('GET', `/api/shops/${s.handle}`)).items[0].sizes[0].id
+  const o = await paidOrder(s, size, workday(34)), other = made.boutique!, chats = async () => await ok('GET', s.at('chats'), undefined, s.session) as any[]
+  const write = async (body: string) => { const r = await call('POST', `/api/chat/${o.link}/messages`, { clientId: randomUUID(), body }); assert.ok(r.status < 300, r.text) }
+  const wait = async () => { await owner.query(`alter table messages disable trigger user; update messages set created_at = created_at - interval '5 seconds'; alter table messages enable trigger user`); while (await queueDrafts()) while (await workOnce(90)); }     // 200 chats at a time, as in the worker
+  await write('When will it be ready? 98765 43210'); await wait()
+  const chat = (await chats()).find(c => c.draft), draftUrl = s.at(`chats/${chat.chatId}/drafts`)
+  assert.ok(chat, 'a reply is written')
+  assert.ok((await call('POST', `${draftUrl}/${chat.draft.id}/report`, { report: 'wrong_fact' }, s.session)).status < 300)
+
+  const one = `/api/admin/shops/${s.id}/replies`, all = '/api/admin/replies'
+  for (const path of [one, all]) { await no('NOT_FOUND', 'POST', path, { off: true, reason: 'x' }, s.session); await no('BAD_INPUT', 'POST', path, { off: true }, admin); await no('BAD_INPUT', 'POST', path, { off: 'yes', reason: 'x' }, admin) }
+  for (const path of [one, all]) {
+    await ok('POST', path, { off: true, reason: 'Wrong dates' }, admin); await no('NOTHING_TO_DECIDE', 'POST', path, { off: true, reason: 'x' }, admin)
+    await wait()
+    const c = (await chats()).find(c => c.chatId === chat.chatId)
+    assert.equal(c.draft, null, 'the written one is gone'); assert.equal(c.group, 'needs_you'); assert.equal(c.why, 'AI_OFF')
+    await no('AI_OFF', 'POST', draftUrl, {}, s.session)
+    assert.deepEqual((await ok('POST', s.at('drafts/send'), { draftIds: [chat.draft.id] }, s.session)).map((r: any) => r.sent), [false])
+    assert.equal((await owner.query('select ai_on($1) "on"', [other.id])).rows[0].on, path === one, 'one shop only, or all')
+    await write('Hello?')                                          // the chat itself keeps working
+    await ok('POST', path, { off: false, reason: 'Fixed' }, admin); await wait()
+    assert.notEqual((await chats()).find(c => c.chatId === chat.chatId).why, 'AI_OFF')
+  }
+  assert.equal(await count(`audit_log where action in ('replies.stopped','replies.started') and actor_user_id is not null`), 4)
+
+  await no('NOT_FOUND', 'GET', '/api/admin/replies', undefined, s.session)
+  const page = await call('GET', '/api/admin/replies', undefined, admin), r = page.data.reported[0]
+  assert.equal(page.data.off, false); assert.equal(r.report, 'wrong_fact'); assert.match(r.question, /When will it be ready\? \[phone\]/); assert.ok(r.reply.includes('{{'), 'names of facts, not the facts')
+  for (const secret of ['98765', 'Ananya', o.link]) assert.ok(!page.text.includes(secret), secret)
+})
+
 test('money accidents: failed, lost message, paid twice, paid late, wrong amount, forged and repeated messages', async () => {
   const s = made.bakery!, item = await addItem(s, { title: 'Brownie box', live: true, sizes: [{ pricePaise: 50_000, stock: 40 }] }), size = item.sizes[0].id, on = workday(9)
   // Fails, then works.
@@ -425,7 +501,7 @@ test('attacks: another seller, a helper, a stranger with a link, and leaks of th
   // Every seller address there is, first with another shop's login, then with this shop's ID inside the thief's own shop.
   const source = readFileSync('src/routes.ts', 'utf8'), routes = [...source.matchAll(/^seller\('(\w+) ([^']+)'/gm)].map(m => [m[1]!, m[2]!] as const)
   assert.ok(routes.length >= 35, `only ${routes.length} found`)
-  const body = { clientId: randomUUID(), publicReply: 'x', to: 'ready', reason: 'x', newTotalPaise: 500_000, amountPaise: 100, code, received: true, totalPaise: 100_000, readyOn: workday(9), included: 'x', title: 'Stolen', reply: 'x', closed: true, name: 'X', phone: '9000000099', mode: 'demo', link: 'https://x.example' }
+  const body = { clientId: randomUUID(), publicReply: 'x', to: 'ready', reason: 'x', newTotalPaise: 500_000, amountPaise: 100, code, received: true, totalPaise: 100_000, readyOn: workday(9), date: workday(9), included: 'x', title: 'Stolen', reply: 'x', closed: true, name: 'X', phone: '9000000099', mode: 'demo', link: 'https://x.example' }
   for (const [method, path] of routes) {
     const real = path.replace('orders/:id', `orders/${id}`).replace('items/:id', `items/${itemId}`).replace(':round', '1').replace(':day', workday(9)).replace(':purpose', 'proof').replace(/:id/, id), send = method === 'GET' ? undefined : path.startsWith('photos/') ? PNG : body
     assert.equal((await call(method, s.at(real), send, thief.session, path.startsWith('photos/') ? 'image/png' : undefined)).status, 403, `${method} ${path} with a stranger's login`)

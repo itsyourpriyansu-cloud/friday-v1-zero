@@ -36,8 +36,8 @@ What can go wrong, what already protects you, and what is still open. Update thi
 | Raises a price after ordering | The buyer must say yes first. Until then the old price is the true one | Yes |
 | Leaves a draft for over 30 minutes | It can no longer be sent | Yes |
 | Wants to change a message already sent | Not possible. Send a new message, so both sides keep the same record | Yes |
-| Moves a ready date the buyer was already told | Should warn: "You told Ananya 24 January" and offer to send the new date | **To build** |
-| Edits the same order in two tabs | Should warn the second tab. Today the last save wins | **To build** |
+| Moves a ready date the buyer was already told | Warns "Ananya was told 24 January", then shows the new date and the reason on their order page and messages them if they allow it. A full day is refused, and the buyer gets the same extra time to cancel | Yes |
+| Edits the same order in two tabs | The older tab is told, nothing is saved over, and it shows the newest order. This covers sizes, cash, price, date and cancelling | Yes |
 
 ### Rules to keep, for every new feature
 

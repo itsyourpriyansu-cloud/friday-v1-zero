@@ -12,7 +12,7 @@ import { type Access, buyerAccess, inbox, messageNews, messagesAfter, sellerAcce
 
 const DEMO = process.env.DEMO === '1' && process.env.NODE_ENV !== 'production'
 /** Rules the database itself refuses to break, and what the screen is told. */
-const FROM_DATABASE: Record<string, number> = { CHAT_NOT_FOUND: 404, DRAFT_OUT_OF_DATE: 409, CAPACITY_FULL: 409, OUT_OF_STOCK: 409, MEASUREMENTS_NOT_CONFIRMED: 409, FABRIC_NOT_RECEIVED: 409, BAD_ORDER_STEP: 409, PRICE_CHANGE_CLOSED: 409, QUOTE_FROZEN: 409, REPLY_TIME_OVER: 409, CHANNEL_OFF: 409, TOO_LONG_FOR_INSTAGRAM: 409 }
+const FROM_DATABASE: Record<string, number> = { CHAT_NOT_FOUND: 404, DRAFT_OUT_OF_DATE: 409, CAPACITY_FULL: 409, OUT_OF_STOCK: 409, MEASUREMENTS_NOT_CONFIRMED: 409, FABRIC_NOT_RECEIVED: 409, BAD_ORDER_STEP: 409, PRICE_CHANGE_CLOSED: 409, QUOTE_FROZEN: 409, NOTHING_TO_DECIDE: 409, REPLY_TIME_OVER: 409, CHANNEL_OFF: 409, TOO_LONG_FOR_INSTAGRAM: 409 }
 
 /** Who is calling, for the limits. shortcut: trusts the last address added by our own front door, so set BEHIND_PROXY only on AWS. */
 const address = (req: IncomingMessage) => (process.env.BEHIND_PROXY === '1' ? String(req.headers['x-forwarded-for'] ?? '').split(',').at(-1)!.trim() : '') || req.socket.remoteAddress || 'unknown'

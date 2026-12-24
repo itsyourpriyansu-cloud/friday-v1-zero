@@ -199,6 +199,33 @@ test('24 hours: a late reply is refused before Meta sees it, and a buyer with a 
   await act(p, 'dm', 'And a knife?'); await say(s, r.chatId, 'Knife too'); await settle(); assert.deepEqual(await got(p), ['Knife too'])
 })
 
+test('the switch: by itself, always Instagram, or only in the app, and never to a place the seller did not see', async () => {
+  const s = shopOf('bakery'), p = someone(s), other = shopOf('boutique')
+  await act(p, 'dm', 'Do you make plum cake?'); const { chatId } = await row(s, p), switchTo = (to: string) => ok('PUT', at(s, `chats/${chatId}/place`), { to }, s.session)
+  // No page here yet, so "only in the app" would reach nobody. It waits, and Instagram is used.
+  assert.deepEqual((await switchTo('page')).can, { page: false, channel: true }); await say(s, chatId, 'Yes we do'); await settle(); assert.deepEqual(await got(p), ['Yes we do'])
+  await switchTo('auto')
+  await ok('POST', at(s, `chats/${chatId}/quote`), price(s), s.session); await settle()
+  const link = linkIn((await got(p)).at(-1)!, 'q')!, o = await ok('POST', `/api/quotes/${link}/accept`, { screenKey: randomUUID(), version: 'main', name: 'Sana', phone: '9400001055' }), before = (await got(p)).length
+  const page = async () => (await events(o.link)).map(m => m.body), fresh = async () => (await got(p)).slice(before), ask = (body: string) => ok('POST', `/api/chat/${o.link}/messages`, { clientId: randomUUID(), body })
+  // By itself: a DM is answered on Instagram and shows on their page. A question in the app never reaches Instagram.
+  await act(p, 'dm', 'Is it eggless?'); assert.equal((await say(s, chatId, 'Eggless, yes', { to: 'channel' })).status, 201); await settle()
+  assert.deepEqual(await fresh(), ['Eggless, yes']); assert.ok((await page()).includes('Eggless, yes'))
+  await ask('My address changed'); assert.equal((await say(s, chatId, 'Noted', { to: 'page' })).status, 201); await settle()
+  assert.deepEqual(await fresh(), ['Eggless, yes']); assert.ok((await page()).includes('Noted'))
+  // The seller read "goes to Instagram", and the buyer wrote in the app meanwhile. Nothing is sent to a place the seller did not see.
+  assert.equal((await say(s, chatId, 'Your flat number is 7?', { to: 'channel' })).data.code, 'PLACE_CHANGED'); await settle(); assert.deepEqual(await fresh(), ['Eggless, yes'])
+  // The seller decides, both ways.
+  assert.equal((await switchTo('channel')).goes, 'channel'); await say(s, chatId, 'See you Friday'); await settle(); assert.deepEqual(await fresh(), ['Eggless, yes', 'See you Friday'])
+  assert.equal((await switchTo('page')).goes, 'page'); await act(p, 'dm', 'Thanks'); await say(s, chatId, 'Only here'); await settle()
+  assert.equal((await fresh()).length, 2); assert.ok((await page()).includes('Only here'))
+  // Meta's 24 hours end: "always Instagram" cannot work, so the page is used and the screen says so.
+  await switchTo('channel'); await owner.query(`update chats set reply_until = now() - interval '1 minute' where id = $1`, [chatId])
+  const now = await switchTo('channel'); assert.equal(now.goes, 'page'); assert.equal(now.can.channel, false)
+  await no('BAD_INPUT', 'PUT', at(s, `chats/${chatId}/place`), { to: 'everyone' }, s.session)
+  await no('CHAT_NOT_FOUND', 'PUT', at(other, `chats/${chatId}/place`), { to: 'auto' }, other.session)
+})
+
 test('comments: praise makes no work, one private answer each, old ones public only, a changed price is shown again', async () => {
   const s = shopOf('general'), post = 'Hand-painted vase'
   for (const nice of ['So pretty 😍', '❤️❤️', 'beautiful work akka', 'Nice']) await act(someone(s), 'comment', nice, { post })

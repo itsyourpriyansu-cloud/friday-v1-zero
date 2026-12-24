@@ -81,6 +81,9 @@ Checked against the code on 24 December 2026. **Yes, ready for you to test on th
 | 24 Dec | Linktree, its customers, Indian rivals and our free plan | [23](23-linktree-and-free-plan.md) |
 | 24 Dec | Voice assistant: needed or not, Amazon or open source, and the cost | [24](24-voice-assistant.md) |
 | 24 Dec | Your screen plan checked, real bugs fixed, and private numbers on how the screens feel | [25](25-screen-check-and-numbers.md) |
+| 24 Dec | An off switch for written replies, for one shop or all, and a page of replies marked as wrong | [17, section 6](17-the-backbone.md#6-how-you-control-it-as-the-founder) |
+| 24 Dec | A seller can move an order's date and the buyer is told. Two tabs can no longer save over each other | [12, section 2](12-ai-limits-and-edge-cases.md#2-when-the-seller-changes-something) |
+| 24 Dec | A switch for where replies go: Automatic, always Instagram, or only in the app. Every state has a screen | [21, section 10](21-one-inbox-and-order-engine.md#10-where-every-message-goes) |
 | 24 Dec | A review file for an ML engineer. New check: on hidden practice messages the model is right 76 in 100, not 90 | [26](26-ml-review.md#6-results) |
 | 24 Dec | The font of the design system, Manrope, and text size 17 on every screen | [25](25-screen-check-and-numbers.md#the-design-system) |
 | 24 Dec | Second screen plan checked: honest refund words, no double orders after a crash, choosing a person at a salon | [25](25-screen-check-and-numbers.md#the-second-plan-v20) |
@@ -99,6 +102,7 @@ Checked against the code on 24 December 2026. **Yes, ready for you to test on th
 - [x] Build the pretend version of the one inbox: yes, built
 - [ ] Make the GitHub project private
 - [ ] Try the seller's assistant: `npm run demo`, then ask "What are my tasks today?"
+- [ ] Create the accounts in [21, section 10](21-one-inbox-and-order-engine.md#what-you-create-for-the-real-version), in that order
 - [ ] Open a Meta business account, so WhatsApp can be tested for real ([09](09-whatsapp-and-alerts.md#6-setting-it-up))
 - [ ] Collect about 100 real buyer questions from different kinds of shops, with permission and without names or numbers
 - [ ] Check the Telugu and Hindi replies in `src/modules/ai/topics.ts`
@@ -111,16 +115,14 @@ Checked against the code on 24 December 2026. **Yes, ready for you to test on th
 
 | What | When |
 |---|---|
-| Warn the seller when a buyer was already told an old ready date | With order screens |
-| Warn when the same order is edited in two tabs | With order screens |
 | The seller sends a photo from our chat | With real Instagram |
 | Smaller copies of photos, so the shop page loads fast | With AWS |
 | Pages for the assistant, change history and team | With the chat screen |
 | Terms, privacy, refund and complaint pages, with your real business name | Before Cashfree |
 | Dark mode, and one live line for the whole studio | After 20 sellers |
 | An outside security check | Before real buyers |
-| Pages for the on and off switches, per shop and for everyone, and alerts | Before real sellers get AI |
-| Admin page for the replies sellers reported. Results by type are done | Before real sellers get AI |
+| Alerts for you: waiting too long, many edits, AWS bill | Before real sellers get AI |
+| Answers about a custom order can describe a similar item from the shop list instead. Found on 24 December 2026: "Is lining included?" | With the next AI version |
 | The seller's AI dashboard, and the learning parts listed in [15](15-how-the-ai-learns.md#8-to-build-before-the-first-real-training) | Before real sellers get AI |
 
 ## Next for the AI

@@ -19,6 +19,7 @@ const TEXT: Record<string, { button: string; page: 'c' | 'o' | 'q' | 'studio'; s
   'quote.sent':        { button: 'See quote', page: 'q', only: 'sent', say: (n, s, i) => `Hi ${n}, ${s} sent your quote for ${i}. It is open for 48 hours.` },
   'quote.ending':      { button: 'See quote', page: 'q', only: 'sent', say: (n, s, i) => `Hi ${n}, your quote from ${s} for ${i} ends in less than 24 hours.` },
   'order.confirmed':   { button: 'Open my order', page: 'o', say: (n, s, i) => `Booked! ${s} has your order for ${i}, ${n}.` },
+  'order.moved':       { button: 'See the new date', page: 'o', say: (n, s, i) => `Hi ${n}, ${s} moved the date of your order for ${i}. The new date is on your order page.` },
   'order.ready':       { button: 'Open my order', page: 'o', only: 'ready', say: (n, s) => `Hi ${n}, good news from ${s}. Your order is ready.` },
   'order.waiting':     { button: 'Open my order', page: 'o', only: 'ready', say: (n, s, i) => `Hi ${n}, your ${i} from ${s} is ready and waiting for you.` },
   'balance.paid':      { button: 'Open my order', page: 'o', say: (n, s) => `Payment received, ${n}. The next step with ${s} is on your order page.` },

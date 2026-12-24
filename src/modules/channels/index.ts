@@ -6,7 +6,7 @@ import { AppError, log, pool, uuidOf, withStore } from '../../db.ts'
 import { type Body, oneOf, text, uuid } from '../../input.ts'
 import type { Member } from '../../permissions.ts'
 import { personLink } from '../../secret.ts'
-import { think } from '../ai/index.ts'
+import { modelFor, think } from '../ai/index.ts'
 import { type Context, shopFacts } from '../ai/facts.ts'
 import type { Sent } from '../notify/index.ts'
 import { savePhoto } from '../shop/index.ts'
@@ -103,7 +103,7 @@ const ASKING = /\?|\b(?:want|need|price|cost|rate|charges?|how|when|where|which|
 async function suggest(db: PoolClient, storeId: string, id: string) {
   const c = (await db.query('select c.body, c.post_title, c.person_id, p.name, p.handle, s.handle shop from comments c join channel_people p on p.id = c.person_id join stores s on s.id = c.store_id where c.id = $1', [id])).rows[0]
   const { facts, listings, shop } = await shopFacts(db, storeId), first = /^\p{L}{2,20}(?=\s|$)/u.exec(c.name ?? '')?.[0], asked = SHORT[c.body.toLowerCase().replace(/[^a-z]/g, '')] ?? c.body
-  const model = (await db.query('select id, kind from ai_models where in_use')).rows[0]
+  const model = await modelFor(db, storeId)
   // The post is what the talk is about, so "price?" under a blouse means that blouse.
   const context: Context = { lastSeq: 2, factsRev: 0, shop, facts, listings, unanswered: asked, history: [...(c.post_title ? [{ sender: 'seller' as const, text: c.post_title }] : []), { sender: 'buyer', text: asked }] }
   // shortcut: a big model would be too slow here, so then the seller writes these answers.

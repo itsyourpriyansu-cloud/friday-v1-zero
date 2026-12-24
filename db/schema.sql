@@ -54,6 +54,7 @@ create table stores (
   links jsonb not null default '[]' check (jsonb_typeof(links) = 'array' and jsonb_array_length(links) <= 10),   -- the seller's other links, shown to everyone
   facts_rev int not null default 0,                          -- goes up when a fact the AI uses changes
   auto_drafts boolean not null default true,                 -- replies are prepared before the seller asks
+  ai_off boolean not null default false,                     -- you stopped written replies for this shop. The seller cannot turn it back on
   instagram text check (instagram ~ '^[A-Za-z0-9._]{1,30}$'),
   -- When they work. A day or month with no row of its own in capacity_buckets uses default_cap.
   opens_at time not null default '10:00',
@@ -325,7 +326,7 @@ create table orders (
   revisions_included int check (revisions_included >= 0),    -- services: rounds of changes in the price
   state_at timestamptz not null default now(),               -- when it reached this state
   cancel_reason text,
-  cancel_cutoff_at timestamptz not null,                     -- frozen at purchase
+  cancel_cutoff_at timestamptz not null,                     -- frozen at purchase. Moves only later, when the seller moves the date
   refund_rule text not null default 'until_cutoff'           -- frozen at purchase. Tailored: until_cutting
     check (refund_rule in ('until_cutoff','until_cutting')),
   needs_measurements boolean not null default false,
@@ -563,6 +564,7 @@ create table chats (
   customer_id uuid,
   person_id uuid unique,
   reply_until timestamptz,                                   -- Meta lets us answer for 24 hours after the buyer's last message there
+  send_to text not null default 'auto' check (send_to in ('auto','channel','page')),   -- the seller's switch: by itself, always Instagram, or only the buyer's page here
   quote_id uuid unique references quotes(id),
   order_id uuid unique references orders(id),
   last_seq int not null default 0,
@@ -661,6 +663,13 @@ create unique index one_model_in_use on ai_models (in_use) where in_use;
 insert into ai_models (id, kind, in_use) values ('templates-v1', 'templates', false), ('topics-v4', 'topics', true);   -- our own trained model
 -- The big untrained model. To go back to any row: set in_use false on the old one, then true on the other.
 insert into ai_models (id, kind, file_sha256) values ('qwen3.5-2b-prompt-3', 'llama', 'aaf42c8b7c3cab2bf3d69c355048d4a0ee9973d48f16c731c0520ee914699223');
+
+-- One row for every shop together: stops all written replies at once.
+create table controls (one boolean primary key default true check (one), ai_off boolean not null default false);
+insert into controls default values;
+create function ai_on(p_store uuid) returns boolean language sql stable as $$
+  select not s.ai_off and not c.ai_off from stores s, controls c where s.id = p_store
+$$;
 
 create table ai_drafts (
   id uuid primary key default gen_random_uuid(),
@@ -1050,11 +1059,16 @@ create function demo_accounts() returns table (channel text, account text, shop 
   select a.channel, a.external_id, s.name, s.handle, array(select title from offerings where store_id = s.id and is_live order by sort_order limit 4) from channel_accounts a join stores s on s.id = a.store_id where a.external_id in ('instagram_' || s.handle, 'facebook_' || s.handle, 'whatsapp_' || s.handle) order by s.created_at, s.name, a.channel
 $$;
 -- Where a reply goes: to the channel the buyer last wrote on, or to our page. late: Meta's 24 hours are over and they have no page yet. off: not connected.
+create function chat_places(p_chat uuid) returns table (page boolean, channel boolean, typed_here boolean, account text, send_to text) language sql stable as $$
+  select exists (select from orders where person_id = c.person_id and state <> 'expired') or exists (select from quotes where person_id = c.person_id and customer_id is not null and status in ('requested','sent','accepted')),
+    coalesce(a.status = 'on' and c.reply_until > now(), false),
+    coalesce((select via from messages where chat_id = c.id and sender = 'buyer' order by seq desc limit 1), 'channel') = 'app', a.status, c.send_to
+  from chats c join channel_people p on p.id = c.person_id join channel_accounts a on a.id = p.account_id where c.id = p_chat
+$$;
+-- The seller's own choice counts while that place can be used. Otherwise the answer goes where the buyer last wrote.
 create function reply_goes(p_chat uuid) returns text language sql stable as $$
-  select case when c.person_id is null then 'page' when a.status = 'on' and c.reply_until > now() and not (x.page and x.typed_here) then 'channel' when x.page then 'page' when a.status = 'on' then 'late' else 'off' end
-  from chats c left join channel_people p on p.id = c.person_id left join channel_accounts a on a.id = p.account_id, lateral (select
-    exists (select from orders where person_id = c.person_id and state <> 'expired') or exists (select from quotes where person_id = c.person_id and customer_id is not null and status in ('requested','sent','accepted')) page,
-    coalesce((select via from messages where chat_id = c.id and sender = 'buyer' order by seq desc limit 1), 'channel') = 'app' typed_here) x where c.id = p_chat
+  select coalesce((select case when x.send_to = 'page' and x.page then 'page' when x.send_to = 'channel' and x.channel then 'channel'
+    when x.channel and not (x.page and x.typed_here) then 'channel' when x.page then 'page' when x.account = 'on' then 'late' else 'off' end from chat_places(p_chat) x), 'page')
 $$;
 -- Every chat that shows this order or quote.
 create function bump_facts(p_order uuid, p_quote uuid) returns void language sql as $$
@@ -1239,7 +1253,7 @@ declare n int;
 begin
   insert into ai_drafts (store_id, chat_id)
   select c.store_id, c.id from chats c join stores s on s.id = c.store_id join messages m on m.chat_id = c.id and m.seq = c.last_seq
-   where c.waiting_since is not null and s.auto_drafts and s.status = 'live' and m.created_at < now() - interval '3 seconds'
+   where c.waiting_since is not null and s.auto_drafts and ai_on(s.id) and s.status = 'live' and m.created_at < now() - interval '3 seconds'
      and not exists (select from ai_drafts d where d.chat_id = c.id and (d.status in ('waiting','working')
            or (d.status = 'failed' and d.created_at > m.created_at) or (d.for_seq = c.last_seq and d.status <> 'stale')))
    order by c.waiting_since limit 200
@@ -1393,6 +1407,28 @@ language sql stable security definer set search_path = public, pg_temp as $$
   from ai_drafts d join stores s on s.id = d.store_id where d.created_at > now() - make_interval(days => p_days) and d.status not in ('waiting','working','no_reply','stale') group by 1 order by 1
 $$;
 
+-- Stops or starts written replies for one shop, or for all when p_store is empty. Replies already written die, because the facts count as changed.
+create function switch_replies(p_admin uuid, p_store uuid, p_off boolean, p_reason text) returns void
+language plpgsql security definer set search_path = public, pg_temp as $$
+begin
+  if p_store is null then update controls set ai_off = p_off where ai_off <> p_off;
+  else update stores set ai_off = p_off where id = p_store and ai_off <> p_off; end if;
+  if not found then raise exception 'NOTHING_TO_DECIDE'; end if;
+  update ai_drafts set status = 'stale', reason = 'AI_OFF' where status = 'waiting' and (p_store is null or store_id = p_store);
+  update stores set facts_rev = facts_rev + 1 where p_store is null or id = p_store;
+  insert into audit_log (actor_user_id, store_id, action, reason) values (p_admin, p_store, case when p_off then 'replies.stopped' else 'replies.started' end, p_reason);
+end $$;
+
+-- Replies a seller marked as wrong, with the question they answered. No names, phones or filled-in facts.
+create function reported_replies() returns table ("at" timestamptz, shop text, type text, report text, reply text, question text, about text, model text)
+language sql stable security definer set search_path = public, pg_temp as $$
+  select d.created_at, s.handle, s.vertical, d.report, d.template,
+    (select string_agg(m.body, E'\n' order by m.seq) from messages m where m.chat_id = d.chat_id and m.sender = 'buyer' and not m.is_deleted and m.seq <= d.for_seq
+       and m.seq > coalesce((select max(seq) from messages where chat_id = d.chat_id and sender = 'seller' and seq < d.for_seq), 0)), d.note, d.model_id
+  from ai_drafts d join stores s on s.id = d.store_id
+  where d.report is not null and d.template is not null and d.created_at > now() - interval '30 days' order by d.created_at desc limit 100
+$$;
+
 -- What you, the founder, must look at. References only, no names or phones.
 create function needs_admin() returns table (kind text, store text, ref text, since timestamptz)
 language sql stable security definer set search_path = public, pg_temp as $$
@@ -1417,7 +1453,7 @@ create function whatsapp_status(p_id text, p_status text) returns void language 
     and array_position(array['queued','sent','failed','delivered','read'], status) < array_position(array['queued','sent','failed','delivered','read'], p_status);
 $$;
 revoke execute on function whatsapp_stop(text), whatsapp_status(text, text), find_store(text, text), pickup_address_for_buyer(text), address_for_member(uuid, uuid),
-  claim_draft(interval), queue_auto_drafts(), delete_old_chats(), release_all_holds(), expire_unpaid_orders(), run_timers(), payments_to_ask(), delete_old_data(), needs_admin(), ai_health(int), unsend_message(uuid, uuid) from public;
+  claim_draft(interval), queue_auto_drafts(), delete_old_chats(), release_all_holds(), expire_unpaid_orders(), run_timers(), payments_to_ask(), delete_old_data(), needs_admin(), ai_health(int), switch_replies(uuid, uuid, boolean, text), reported_replies(), unsend_message(uuid, uuid) from public;
 
 -- ═════════ Store isolation: a request can touch only the store set in app.store_id ═════════
 grant usage on schema public to app_user;

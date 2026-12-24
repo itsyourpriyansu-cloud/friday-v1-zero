@@ -87,7 +87,17 @@ export async function placeOrder(db: PoolClient, shop: Shop, o: NewOrder): Promi
   return { orderId: id, link }
 }
 
-async function hold(db: PoolClient, shop: Shop, orderId: string, o: NewOrder, long: string) {
+/** Gives the order's old day or time back and takes the new one, or fails and changes nothing. */
+export async function rebook(db: PoolClient, shop: HoldShop, orderId: string, due: Date) {
+  const old = (await db.query(`update reservations r set state = 'released' where order_id = $1 and state <> 'released' returning bucket_id, quantity, resource_id, extract(epoch from upper(slot) - lower(slot))::int / 60 long,
+      coalesce((select max(v.buffer_minutes) from order_items i join offering_variants v on v.id = i.variant_id where i.order_id = r.order_id), 0) cleanup`, [orderId])).rows[0]
+  if (!old) return
+  await db.query('update capacity_buckets set reserved = reserved - $2 where id = $1', [old.bucket_id, old.quantity])
+  await hold(db, shop, orderId, { due, places: old.quantity, bookedWith: old.resource_id, ...(old.long ? { minutes: old.long - old.cleanup, cleanup: old.cleanup } : {}) }, '1 minute')
+  await db.query(`update reservations set state = 'confirmed', expires_at = null where order_id = $1 and state = 'held'`, [orderId])
+}
+type HoldShop = Pick<Shop, 'id' | 'type' | 'opens' | 'closes' | 'closedWeekdays' | 'limit'>
+async function hold(db: PoolClient, shop: HoldShop, orderId: string, o: Pick<NewOrder, 'due' | 'places' | 'minutes' | 'cleanup' | 'bookedWith'>, long: string) {
   const [day, at] = new Date(o.due.getTime() + 5.5 * 3_600_000).toJSON().split('T') as [string, string], clock = at.slice(0, 5)
   const shut = shop.closedWeekdays.includes(new Date(day + 'T00:00:00Z').getUTCDay()) || (await db.query(`select from capacity_buckets where kind = 'day' and starts_on = $1 and drop_id is null and blocked`, [day])).rowCount
   if (shut) throw new AppError('CLOSED_THAT_DAY', 409)

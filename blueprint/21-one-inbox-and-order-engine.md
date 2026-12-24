@@ -276,7 +276,7 @@ This works with the pretend channels today. With the real ones, Meta's approval 
 ### Rules that stop mix-ups
 
 - **One person, one chat.** Buying does not open a second chat.
-- **Answers go where the buyer last wrote.** Never to another app.
+- **Answers go where the buyer last wrote,** unless the seller chose a place for that chat ([section 10](#10-where-every-message-goes)).
 - **A link posted in a chat shows the price only.** The order page behind it asks for a code sent to the buyer's phone, because the seller can read that chat too.
 - **After Meta's 24 hours,** the app gives the seller the words to paste in Instagram or WhatsApp by hand.
 - **The seller is one tap from the right place:** each task on Home opens the exact chat or order.
@@ -299,3 +299,73 @@ This works with the pretend channels today. With the real ones, Meta's approval 
 - **Photos are shown at one size.** Smaller copies for the shop page belong to the AWS step.
 - **The screens are in English.**
 
+## 10. Where every message goes
+
+The seller has **one chat for each buyer**, whatever app the buyer uses.
+
+| The buyer writes | The seller sees it in our app | The seller's reply goes to |
+|---|---|---|
+| In your Instagram messages | Yes, marked **Instagram** | Instagram. It also shows on their order page, if they have one |
+| Inside our app, on their order page | Yes, marked **In the app only** | Our app only. Instagram never gets it |
+| In both, one after the other | One chat, in the right order | The place of their **newest** message |
+| On Instagram, more than 24 hours ago | Yes | Their order page. With no order page, we give you the words to paste in Instagram |
+
+**A buyer has a page in our app** only after they ask for a price or order. Before that, Instagram is the only place that reaches them.
+
+Facebook and WhatsApp work the same way.
+
+### The seller's switch
+
+Above the message box the seller always reads where the reply will go. **Change** opens three choices, for that buyer only:
+
+| Choice | What it does |
+|---|---|
+| **Automatic** | The table above. Every chat starts here |
+| **Always Instagram** | Even when the buyer asked inside the app |
+| **Only in the app** | For something private, such as an address |
+
+If the chosen place cannot be used, for example after 24 hours, Automatic takes over and the line above the box says so.
+
+**One mix-up we stop:** you are answering a question asked in the app, and the buyer writes on Instagram at that moment. Nothing is sent. The app asks you to look at the place and send again.
+
+**A second switch**, under More, Saved answers: **Write replies for me**. Turn it off to write every reply yourself. No reply is ever sent without a tap, in both cases.
+
+### Every state, and what the seller sees
+
+| Part | State | On the screen |
+|---|---|---|
+| Account | Not connected | "Not connected", **Connect** |
+| | Connected | Green "Connected", **Turn off** |
+| | Turned off by the seller | "Turned off. Old chats are kept", **Connect again** |
+| | Meta ended the permission, often after a new password | Red "Needs you" with the reason, a task on Home, **Connect again** |
+| | Waiting for Meta's approval | **To build with the real accounts** |
+| Message | On its way, delivered | "Sending", "Sent" |
+| | Refused by Meta | Red "Not delivered", with the reason |
+| | No answer from Meta | Red "Not sure it arrived". Never sent twice by itself |
+| | Taken back by the buyer | "Message deleted" |
+| Chat | Reply time nearly over | Red chip with the time left, and a task on Home |
+| | Reply time over, or not connected | The words to paste by hand |
+| Written reply | Being written, ready, not sure | "Writing a reply for you", the reply, or why it needs you |
+| | Stopped by the seller or by us | "Written replies are stopped" |
+
+### What you create for the real version
+
+Create these yourself and never send me a password or a secret key in chat.
+
+| # | Account | Why | Needs first |
+|---|---|---|---|
+| 1 | Udyam registration | Meta and Cashfree check that the business is real | Aadhaar and PAN |
+| 2 | An Instagram **business or creator** account, only for testing | The first real messages, before any review | Nothing |
+| 3 | A Meta business account and a Meta developer account | Our app lives there | Nothing |
+| 4 | A new phone number for WhatsApp | [09, section 6](09-whatsapp-and-alerts.md#6-setting-it-up) | A SIM |
+| 5 | A Cashfree account | Real payments | Udyam |
+| 6 | A website name and an AWS account | Meta must be able to reach our app, and to read a privacy page | Your yes to the cost |
+
+**Still to build for real accounts:** signing in with Instagram, keeping its key safe and renewing it, and a public address for Meta's messages. Today only the pretend accounts connect.
+
+**What Meta's rules mean for us** (read on 24 December 2026)
+
+- We can write [only after the buyer has written first](https://developers.facebook.com/documentation/instagram-platform/instagram-api-with-instagram-login/messaging-api.md), and normally for 24 hours.
+- Meta has a [7-day permission for replies written by a person](https://developers.facebook.com/documentation/business-messaging/messenger-platform/policy.md). It needs approval and is not for automatic messages. Worth asking for, because a person approves every reply here.
+- Serving other people's accounts needs [App Review and a checked business](https://developers.facebook.com/documentation/instagram-platform/overview).
+- A message we read stays **unread in the Instagram app** until somebody replies.

@@ -65,6 +65,9 @@ Write ✅ or ❌ in the last column.
 | 18 | As Glaze Atelier, set **Receiving money** to your own UPI. Book as a buyer, type any 12 digits and press **I have paid**. As Glaze, open the orange line on Home and press **Not received** | The buyer's page says the shop could not find the payment. **Do not really pay** | |
 | 19 | Change something in **Rules and hours**, then press Back without saving | "Leave without saving?" | |
 | 20 | Sign in as the admin and press the small chart | The numbers page. Most lines say "Nothing yet" until you have used the app | |
+| 21 | Write as a buyer on `/phone`, then open that chat in the studio. Press **Change** above the message box | Three choices. Under every message you read where it was written | |
+| 22 | Open an order in two tabs. Record cash in one, then press **Change the date** in the other, before 15 seconds pass | "This order was changed on another screen", and nothing is saved | |
+| 23 | As the admin, press **Stop written replies** beside a shop. Open that shop's chats | The written replies are gone and the chat still works. Start them again after | |
 
 ## Test the AI in every type
 

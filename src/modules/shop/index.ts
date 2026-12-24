@@ -58,7 +58,7 @@ export const askToGoLive = (who: Member) => withStore(who.storeId, async db => {
 export const settings = (who: Member) => withStore(who.storeId, async db => {
   const s = (await db.query(`select id, handle, name, vertical "type", status, city, area_label "area", instagram, whatsapp_number "whatsapp", fssai_number "fssai", lead_time_hours "leadTimeHours",
       cancel_cutoff_hours "cancelCutoffHours", advance_percent "advancePercent", to_char(opens_at, 'HH24:MI') "opens", to_char(closes_at, 'HH24:MI') "closes", closed_weekdays "closedWeekdays", default_cap "limit",
-      theme, links, auto_drafts "autoDrafts", (select jsonb_build_object('mode', mode, 'status', status, 'upi', upi_vpa) from payment_connections) "payments",
+      theme, links, auto_drafts "autoDrafts", ai_on(id) "repliesOn", (select jsonb_build_object('mode', mode, 'status', status, 'upi', upi_vpa) from payment_connections) "payments",
       (select jsonb_build_object('status', status, 'reason', reason) from creator_applications where asked_store_id = s.id order by created_at desc limit 1) "application",
       (select jsonb_agg(jsonb_build_object('id', id, 'name', name, 'active', is_active) order by name) from resources) "bookedWith" from stores s where id = $1`, [who.storeId])).rows[0]
   const address = (await db.query('select * from address_for_member($1, $2)', [who.storeId, who.userId])).rows[0]

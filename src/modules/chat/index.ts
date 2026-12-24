@@ -1,6 +1,6 @@
 import type { PoolClient } from 'pg'
 import { AppError, pool, sha256, withStore } from '../../db.ts'
-import { list, uuid } from '../../input.ts'
+import { type Body, list, oneOf, uuid } from '../../input.ts'
 import { stage } from '../../shop-types.ts'
 import { usePhotos } from '../shop/index.ts'
 import { type Action, allow, type Member } from '../../permissions.ts'
@@ -62,7 +62,7 @@ export async function sellerAccess(session: string | undefined, storeId: string,
 const toMessage = (r: { seq: number; sender: Side; body: string; created_at: Date; via: 'app' | 'channel'; photo_ids: string[]; is_deleted: boolean }): Message =>
   ({ seq: r.seq, sender: r.sender, body: r.body, at: r.created_at.toISOString(), via: r.via, photos: r.photo_ids, deleted: r.is_deleted })
 
-export async function send(who: Access, input: { clientId?: unknown; body?: unknown; draftId?: unknown; photos?: unknown }): Promise<Message> {
+export async function send(who: Access, input: { clientId?: unknown; body?: unknown; draftId?: unknown; photos?: unknown; to?: unknown }): Promise<Message> {
   const { clientId, draftId } = input, photos = who.side === 'buyer' ? list(input.photos ?? [], 'photos', 6).map(p => uuid(p, 'photos')) : [], body = photos.length && !input.body ? 'Photo' : input.body
   if (!isUuid(clientId)) throw new AppError('BAD_CLIENT_ID', 400)
   if (typeof body !== 'string' || !body.trim() || body.length > 2000 || body.includes('\0')) throw new AppError('BAD_MESSAGE', 400)
@@ -71,6 +71,11 @@ export async function send(who: Access, input: { clientId?: unknown; body?: unkn
     if (who.side === 'buyer') {
       const { rows: [recent] } = await db.query(`select count(*)::int n from messages where chat_id = $1 and sender = 'buyer' and created_at > now() - interval '1 minute' and client_id <> $2`, [who.chatId, clientId])
       if (recent.n >= BUYER_MESSAGES_A_MINUTE) throw new AppError('TOO_FAST', 429)
+    }
+    // The seller's screen said where this would go. If the buyer wrote from another place meanwhile, it must not go there unseen.
+    if (who.side === 'seller' && input.to !== undefined) {
+      await db.query('select from chats where id = $1 for update', [who.chatId])
+      if ((await db.query('select reply_goes($1) goes', [who.chatId])).rows[0].goes !== input.to) throw new AppError('PLACE_CHANGED', 409)
     }
     await usePhotos(db, photos, 'chat')
     const { rows } = await db.query('select * from post_message($1, $2, $3, $4, $5, $6)', [who.chatId, who.side, clientId, body.trim(), draftId ?? null, photos])
@@ -83,7 +88,7 @@ export const messagesAfter = (db: PoolClient, who: Access, seq: number): Promise
   db.query('select * from messages where chat_id = $1 and seq > $2 and created_at >= $3 order by seq limit 200', [who.chatId, seq, who.since ?? new Date(0)])
     .then(r => r.rows.map(toMessage))
 /** What can change after a message was shown: it was taken back, or it did or did not reach Instagram. */
-export const messageNews = async (db: PoolClient, who: Access) => (await db.query(`select (select coalesce(jsonb_agg(seq order by seq), '[]') from messages where chat_id = c.id and is_deleted) "deleted"${who.side === 'buyer' ? '' : `, reply_goes(c.id) "goes", c.reply_until "replyUntil",
+export const messageNews = async (db: PoolClient, who: Access) => (await db.query(`select (select coalesce(jsonb_agg(seq order by seq), '[]') from messages where chat_id = c.id and is_deleted) "deleted"${who.side === 'buyer' ? '' : `, reply_goes(c.id) "goes", c.send_to "sendTo", (select jsonb_build_object('channel', channel, 'page', page) from chat_places(c.id)) "can", c.reply_until "replyUntil",
     (select coalesce(jsonb_object_agg(seq, jsonb_build_object('status', status, 'code', error_code)), '{}') from channel_sends where chat_id = c.id) "sends"`} from chats c where id = $1`, [who.chatId])).rows[0]
 /** A photo opens for the people in that chat only. */
 export const chatPhotos = (who: Access) => withStore(who.storeId, async db => (await db.query('select unnest(photo_ids) id from messages where chat_id = $1 and created_at >= $2', [who.chatId, who.since ?? new Date(0)])).rows.map(r => r.id as string))
@@ -91,7 +96,7 @@ export const chatPhotos = (who: Access) => withStore(who.storeId, async db => (a
 /** Everything beside the messages: who this is, where they write from, and every request and order they have with this shop. */
 export const thread = (who: Access) => withStore(who.storeId, async db => {
   const c = (await db.query(`select c.id "chatId", coalesce(u.name, p.name, p.handle, 'Buyer') "buyer", a.channel, p.handle, p.linked_by "linkedBy", coalesce(c.customer_id, case when p.linked_by in ('phone','seller') then p.customer_id end) customer, c.person_id person, c.quote_id quote, c.order_id "order",
-      (select vertical from stores where id = c.store_id) shop, c.waiting_since "waitingSince" from chats c left join channel_people p on p.id = c.person_id left join channel_accounts a on a.id = p.account_id left join customers u on u.id = coalesce(c.customer_id, p.customer_id) where c.id = $1`, [who.chatId])).rows[0]
+      (select vertical from stores where id = c.store_id) shop, ai_on(c.store_id) "writes", c.waiting_since "waitingSince" from chats c left join channel_people p on p.id = c.person_id left join channel_accounts a on a.id = p.account_id left join customers u on u.id = coalesce(c.customer_id, p.customer_id) where c.id = $1`, [who.chatId])).rows[0]
   const { customer, person, quote, order, shop, ...rest } = c
   return { ...rest,
     orders: (await db.query(`select o.id, o.public_ref "ref", o.state, o.due_at "due", (o.total_paise - o.paid_paise - o.cash_paise)::float8 "leftPaise", (select string_agg(title, ', ' order by title) from order_items where order_id = o.id) "item" from orders o where o.id = $1 or o.person_id = $2 or ($2::uuid is not null and o.customer_id = $3) order by o.created_at desc limit 10`, [order, person, customer])).rows.map(o => ({ ...o, stage: stage(shop, o.state).order_status })),
@@ -100,15 +105,22 @@ export const thread = (who: Access) => withStore(who.storeId, async db => {
   }
 }, true)
 
+/** The seller's switch for one talk: by itself, always Instagram, or only the buyer's page here. */
+export const setPlace = (who: Access, b: Body) => withStore(who.storeId, async db => {
+  await db.query('update chats set send_to = $2 where id = $1', [who.chatId, oneOf(b.to, 'to', ['auto', 'channel', 'page'])])
+  await db.query(`select pg_notify('chat', $1)`, [who.chatId])
+  return messageNews(db, who)
+})
+
 /** Every chat, sorted by what the seller has to do. Longest waiting first, finished ones last. */
 export const inbox = (storeId: string) => withStore(storeId, async db => (await db.query(
   `select c.id "chatId", coalesce(u.name, p.name, p.handle, 'Buyer') "buyer", a.channel, coalesce(o.state, q.status) "stage", coalesce((select string_agg(title, ', ' order by title) from order_items where order_id = o.id), q.brief->>'item') "item",
      case when c.person_id is not null and c.waiting_since is not null and reply_goes(c.id) = 'channel' then c.reply_until end "replyUntil", case when c.person_id is not null then reply_goes(c.id) end "goes",
      exists (select from channel_sends where chat_id = c.id and status in ('failed','unknown') and seq = c.last_seq) "notDelivered", m.sender "lastSender", m.body "lastMessage", m.created_at "lastAt", c.waiting_since "waitingSince",
      case when c.waiting_since is null or d.status = 'no_reply' then 'answered' when d.status = 'ready' then 'ready' when d.status in ('waiting','working') then 'preparing'
-       when (d.status is null or d.status = 'stale') and s.auto_drafts then 'preparing' else 'needs_you' end "group",
-     nullif(d.note, '') "about", case when d.status in ('needs_seller','blocked','failed') then d.reason end "why", case when d.status = 'ready' then jsonb_build_object('id', d.id, 'body', d.body) end "draft"
-   from chats c join stores s on s.id = c.store_id left join channel_people p on p.id = c.person_id left join channel_accounts a on a.id = p.account_id left join lateral deal_of(c.person_id) k on true
+       when (d.status is null or d.status = 'stale') and s.auto_drafts and w.writes then 'preparing' else 'needs_you' end "group",
+     nullif(d.note, '') "about", case when d.status in ('needs_seller','blocked','failed') then d.reason when not w.writes then 'AI_OFF' end "why", case when d.status = 'ready' then jsonb_build_object('id', d.id, 'body', d.body) end "draft"
+   from chats c join stores s on s.id = c.store_id cross join lateral (select ai_on(s.id) writes) w left join channel_people p on p.id = c.person_id left join channel_accounts a on a.id = p.account_id left join lateral deal_of(c.person_id) k on true
    left join customers u on u.id = coalesce(c.customer_id, p.customer_id) left join orders o on o.id = coalesce(c.order_id, k.order_id) left join quotes q on q.id = coalesce(c.quote_id, k.quote_id)
    left join messages m on m.chat_id = c.id and m.seq = c.last_seq
    left join lateral (select id, status, note, reason, body, outcome from ai_drafts where chat_id = c.id and (for_seq = c.last_seq or for_seq is null) order by created_at desc limit 1) d on d.outcome is null

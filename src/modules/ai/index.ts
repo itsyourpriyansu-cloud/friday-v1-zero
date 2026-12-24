@@ -10,12 +10,16 @@ import { MODELS } from './models.ts'
 const REPORTS = ['wrong_fact', 'wrong_tone', 'misunderstood', 'other']
 const month = `date_trunc('month', now() at time zone 'Asia/Kolkata')::date`
 
+/** The model this shop's replies are written with. Nothing while you have stopped them, for this shop or for all. */
+export const modelFor = async (db: Pick<PoolClient, 'query'>, storeId: string): Promise<{ id: string; kind: string } | undefined> => (await db.query('select id, kind from ai_models where in_use and ai_on($1)', [storeId])).rows[0]
+
 function sellersOnly(who: Access) { if (who.side !== 'seller') throw new AppError('SELLERS_ONLY', 403) }
 
 /** Puts a request in the queue. Asking twice returns the same request. */
 export async function requestDraft(who: Access): Promise<{ draftId: string }> {
   sellersOnly(who)
   return withStore(who.storeId, async db => {
+    if (!(await db.query('select ai_on($1) "on"', [who.storeId])).rows[0].on) throw new AppError('AI_OFF', 409)
     // "do update" changes nothing, but returns the open request, even one another tab made at this moment.
     const { rows } = await db.query(`insert into ai_drafts (store_id, chat_id) values ($1, $2)
       on conflict (chat_id) where status in ('waiting','working') do update set chat_id = excluded.chat_id returning id`, [who.storeId, who.chatId])
@@ -54,7 +58,7 @@ export const queueDrafts = async (): Promise<number> => (await pool.query('selec
 /** The seller approved many drafts together. Each is worked out again first (about 1 ms), and is sent only if every word is still the same. */
 export async function sendReady(storeId: string, draftIds: unknown): Promise<{ draftId: string; sent: boolean; reason?: string }[]> {
   if (!Array.isArray(draftIds) || !draftIds.length || draftIds.length > 50 || !draftIds.every(isUuid)) throw new AppError('BAD_DRAFTS', 400)
-  const model = (await pool.query('select id, kind from ai_models where in_use')).rows[0], results = []
+  const model = await modelFor(pool, storeId), results = []
   for (const draftId of new Set(draftIds as string[])) {
     // One that fails must not stop or undo the others, so each has its own transaction.
     results.push(await withStore(storeId, async db => {
@@ -64,7 +68,7 @@ export async function sendReady(storeId: string, draftIds: unknown): Promise<{ d
       if (d?.outcome === 'sent') return { draftId, sent: true }                           // a double tap
       const context = d?.status === 'ready' && !d.outcome && d.chat_id && d.model_id === model?.id ? await readContext(db, d.chat_id) : undefined
       // A big model words things differently each time, so its drafts cannot be compared and are approved one by one.
-      const now = context && model.kind !== 'llama' ? await think(context, model) : undefined
+      const now = context && model && model.kind !== 'llama' ? await think(context, model) : undefined
       if (now?.status !== 'ready' || now.body !== d.body) {
         await db.query(`update ai_drafts set status = 'stale', reason = 'FACTS_CHANGED' where id = $1 and status = 'ready' and outcome is null`, [draftId])
         return { draftId, sent: false, reason: 'CHANGED' }
@@ -111,7 +115,7 @@ export async function workOnce(leaseSeconds: number): Promise<boolean> {
   const context = await withStore(job.store_id, db => readContext(db, job.chat_id))
   if (!context) return true                                    // the chat was deleted meanwhile
 
-  const model = (await pool.query('select id, kind from ai_models where in_use')).rows[0]
+  const model = await modelFor(pool, job.store_id)
   const result = await think(context, model)
   const tookMs = Math.round(performance.now() - started)
   const status = await withStore(job.store_id, async db => {

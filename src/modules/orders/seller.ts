@@ -1,24 +1,28 @@
 // What a seller does with an order: see it, move it along, change the price, hand it over, cancel it.
 import type { PoolClient } from 'pg'
 import { actAs, AppError, tell, withStore } from '../../db.ts'
-import { type Body, int, oneOf, paise, text, uuid } from '../../input.ts'
+import { type Body, date, india, int, maybe, oneOf, paise, text, time, uuid } from '../../input.ts'
 import { may, type Member } from '../../permissions.ts'
 import { pickupCode } from '../../secret.ts'
 import { SHOP_TYPES, stage } from '../../shop-types.ts'
 import { cancelAndRefund } from '../payments/index.ts'
 import { usePhotos } from '../shop/index.ts'
-import { readSizes, WITH } from './place.ts'
+import { readSizes, rebook, WITH } from './place.ts'
 
 const LEFT = '(o.total_paise - o.paid_paise - o.cash_paise)::float8'
+const TIMED = `exists (select from reservations where order_id = o.id and slot is not null)`
 const note = (db: PoolClient, storeId: string, id: string, kind: string, data: object = {}, photo: string | null = null) =>
   db.query(`insert into order_events (store_id, order_id, kind, actor, data, media_id) values ($1, $2, $3, 'creator', $4, $5)`, [storeId, id, kind, data, photo])
-/** Locks the order, so the buyer and the seller can never change it at the same moment. */
-async function lock(db: PoolClient, id: string, states: string[]) {
+/** Locks the order, so the buyer and the seller can never change it at the same moment.
+ *  `seen` is the newest line of the order's history on the seller's screen. If more happened since, another tab or person was first, so nothing is overwritten. */
+async function lock(db: PoolClient, id: string, states: string[], seen?: unknown) {
   const o = (await db.query(`select o.*, ${LEFT} left_paise, s.vertical from orders o join stores s on s.id = o.store_id where o.id = $1 for update of o`, [id])).rows[0]
   if (!o) throw new AppError('ORDER_NOT_FOUND', 404)
   if (!states.includes(o.state)) throw new AppError('BAD_ORDER_STEP', 409, { state: o.state })
+  if (seen !== undefined && seen !== await newest(db, id)) throw new AppError('ORDER_CHANGED', 409)
   return o
 }
+const newest = async (db: PoolClient, id: string): Promise<number> => (await db.query('select coalesce(max(id), 0)::float8 n from order_events where order_id = $1', [id])).rows[0].n
 const OPEN = ['confirmed', 'in_progress', 'ready'], UNCOLLECTED = 15 * 86_400_000
 
 const GROUPS = { open: OPEN, unpaid: ['pending_payment'], done: ['handed_over', 'completed'], ended: ['cancelled', 'expired'] }
@@ -31,12 +35,12 @@ export const orderList = (who: Member, url: URL) => withStore(who.storeId, async
 
 /** Everything about one order, except the pickup code. The seller has to hear that from the buyer. */
 export const orderDetail = (who: Member, id: string) => withStore(who.storeId, async db => {
-  const o = (await db.query(`select o.*, ${LEFT} left_paise, ${WITH} booked_with, s.vertical, c.name buyer, c.phone, chat_of(o.id, null) chat_id, (select coalesce(brief->'photos', '[]') from quotes where id = o.quote_id) brief_photos,
+  const o = (await db.query(`select o.*, ${LEFT} left_paise, ${WITH} booked_with, ${TIMED} timed, s.vertical, c.name buyer, c.phone, chat_of(o.id, null) chat_id, (select coalesce(brief->'photos', '[]') from quotes where id = o.quote_id) brief_photos,
       (select jsonb_build_object('source', source, 'sizes', sizes, 'confirmed', confirmed_at is not null) from measurements where order_id = o.id) sizes from orders o join stores s on s.id = o.store_id join customers c on c.id = o.customer_id where o.id = $1`, [id])).rows[0]
   if (!o) throw new AppError('ORDER_NOT_FOUND', 404)
   const rows = async (sql: string) => (await db.query(sql, [id])).rows, owner = may(who, 'see_money')
   return {
-    id, ref: o.public_ref, state: o.state, stage: stage(o.vertical, o.state).order_status, buyer: { name: o.buyer, phone: o.phone }, chatId: o.chat_id, due: o.due_at, bookedWith: o.booked_with, handover: o.fulfilment, shipTo: o.ship_to, notes: o.notes, photos: o.brief_photos ?? [], tracking: o.tracking_number,
+    id, seen: await newest(db, id), ref: o.public_ref, state: o.state, stage: stage(o.vertical, o.state).order_status, buyer: { name: o.buyer, phone: o.phone }, chatId: o.chat_id, due: o.due_at, timed: o.timed || SHOP_TYPES[o.vertical]!.kind === 'service', bookedWith: o.booked_with, handover: o.fulfilment, shipTo: o.ship_to, notes: o.notes, photos: o.brief_photos ?? [], tracking: o.tracking_number,
     items: (await rows(`select title, quantity, personalisation "choices"${owner ? ', unit_price_paise::float8 "pricePaise"' : ''} from order_items where order_id = $1 order by title`)),
     leftPaise: o.left_paise, money: owner ? { totalPaise: Number(o.total_paise), advancePaise: Number(o.advance_paise), paidPaise: Number(o.paid_paise), cashPaise: Number(o.cash_paise) } : null,
     payments: owner ? await rows(`select p.id, p.purpose, p.amount_paise::float8 "amountPaise", p.status, p.mode "how", p.buyer_utr "reference", p.captured_at "at", (select jsonb_build_object('id', r.id, 'status', r.status) from refunds r where r.payment_id = p.id) "refund" from payments p where p.order_id = $1 order by p.created_at`) : null,
@@ -85,7 +89,7 @@ export const step = (who: Member, id: string, b: Body) => withStore(who.storeId,
 const hasFiles = async (db: PoolClient, id: string, finals = false) => (await db.query(`select from reservations where order_id = $1 and slot is not null union all select from deliverables where order_id = $1 and (not $2 or not is_preview) limit 1`, [id, finals])).rowCount! > 0
 
 export const confirmSizes = (who: Member, id: string, b: Body) => withStore(who.storeId, async db => {
-  const o = await lock(db, id, ['confirmed'])
+  const o = await lock(db, id, ['confirmed'], b.seen)
   if (!o.needs_measurements) throw new AppError('NOT_NEEDED', 409)
   const sizes = b.sizes == null ? null : readSizes(b.sizes)
   const saved = (await db.query(`update measurements set sizes = coalesce($2, sizes), confirmed_at = now() where order_id = $1 and coalesce($2, sizes) <> '{}' returning sizes`, [id, sizes && Object.keys(sizes).length ? sizes : null])).rows[0]
@@ -101,15 +105,30 @@ export const mark = (who: Member, id: string, what: 'fabric' | 'trial') => withS
   return { ok: true }
 })
 export const recordCash = (who: Member, id: string, b: Body) => withStore(who.storeId, async db => {
-  const o = await lock(db, id, OPEN), amount = paise(b.amountPaise, 'amountPaise')
+  const o = await lock(db, id, OPEN, b.seen), amount = paise(b.amountPaise, 'amountPaise')
   if (amount > o.left_paise) throw new AppError('MORE_THAN_LEFT', 409, { leftPaise: o.left_paise })
   await db.query('update orders set cash_paise = cash_paise + $2 where id = $1', [id, amount])
   await note(db, who.storeId, id, 'cash.recorded', { amount_paise: amount })
   return { leftPaise: o.left_paise - amount }
 })
+/** Work runs late, or a visit moves. The new day must have room. The buyer is told, and gets the same extra time to cancel. */
+export const moveDate = (who: Member, id: string, b: Body) => withStore(who.storeId, async db => {
+  const day = date(b.date), at = maybe(b.time, time), reason = maybe(b.reason, v => text(v, 'reason', 300)), o = await lock(db, id, ['confirmed', 'in_progress'], b.seen)
+  const shop = (await db.query(`select id, vertical "type", to_char(opens_at, 'HH24:MI') "opens", to_char(closes_at, 'HH24:MI') "closes", closed_weekdays "closedWeekdays", default_cap "limit" from stores where id = $1`, [who.storeId])).rows[0]
+  const timed = SHOP_TYPES[o.vertical]!.kind === 'service' || (await db.query(`select ${TIMED} timed from orders o where id = $1`, [id])).rows[0].timed
+  if (timed && !at) throw new AppError('BAD_INPUT', 400, { field: 'time' })
+  const due = india(day, timed ? at! : shop.closes)
+  if (due.getTime() < Date.now() || due.getTime() > Date.now() + 400 * 86_400_000) throw new AppError('BAD_INPUT', 400, { field: 'date' })
+  if (due.getTime() === o.due_at.getTime()) throw new AppError('SAME_DATE', 409)
+  await rebook(db, shop, id, due)
+  await db.query('update orders set due_at = $2, cancel_cutoff_at = greatest(cancel_cutoff_at, cancel_cutoff_at + ($2::timestamptz - due_at)) where id = $1', [id, due])
+  await note(db, who.storeId, id, 'date.changed', { from: o.due_at, to: due, reason })
+  await tell(db, who.storeId, 'order.moved', `moved:${id}:${await newest(db, id)}`, { order: id })
+  return { due }
+})
 /** The seller asks, the buyer decides. Nothing changes until then. */
 export const askPrice = (who: Member, id: string, b: Body) => withStore(who.storeId, async db => {
-  const o = await lock(db, id, OPEN), total = paise(b.newTotalPaise, 'newTotalPaise')
+  const o = await lock(db, id, OPEN, b.seen), total = paise(b.newTotalPaise, 'newTotalPaise')
   if (total === Number(o.total_paise)) throw new AppError('SAME_PRICE', 409)
   if (total < Number(o.paid_paise) + Number(o.cash_paise) || total < Number(o.advance_paise)) throw new AppError('BELOW_PAID', 409)
   await db.query(`update price_changes set status = 'refused', decided_at = now() where order_id = $1 and status = 'proposed'`, [id])      // a newer question replaces the old one
@@ -120,7 +139,7 @@ export const askPrice = (who: Member, id: string, b: Body) => withStore(who.stor
 })
 
 export const sellerCancels = (who: Member, id: string, b: Body) => withStore(who.storeId, async db => {
-  await lock(db, id, ['pending_payment', ...OPEN])
+  await lock(db, id, ['pending_payment', ...OPEN], b.seen)
   await actAs(db, 'creator')
   return cancelAndRefund(db, who.storeId, id, text(b.reason, 'reason', 300))
 })

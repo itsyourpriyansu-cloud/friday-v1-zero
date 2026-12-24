@@ -35,8 +35,8 @@ I searched all 12 canvases. AI appeared in these places, mostly from the older p
 | RA-12 | No suggestion this time (blocked, off, slow or too old) | Works |
 | RA-13 | A photo or voice note: only you can answer | Photos work. Voice notes: to build |
 | RA-14 to 16 | Saved answers: list, edit, delete | Save and delete work. "3 buyers asked": to build |
-| RA-17 | Settings, with an off switch | **To build** |
-| RA-18 | Ready date moved, tell the buyer | **To build** |
+| RA-17 | Settings, with an off switch | Works: More, Saved answers, **Write replies for me** |
+| RA-18 | Ready date moved, tell the buyer | Works, with **Change the date** on the order |
 | RB-01 to 04 | Buyer: sent, reply arrives, not sent, chat deleted | Works. The offline retry button is app work |
 | RC-01, 02 | Admin: health, results, reports | Data is saved. Pages: **to build** |
 
@@ -49,7 +49,7 @@ You asked if the seller has a place to manage the AI. **There was none.** The ol
 | Screen | What it shows | Backend today |
 |---|---|---|
 | AS-01 | **Dashboard**: is it on, results, things to do | Sent, edited, reported are saved. Page: to build |
-| AS-02 to 06 | Its other states: first day, setup not finished, turned off, not working, loading | To build. Off switch: to build |
+| AS-02 to 06 | Its other states: first day, setup not finished, turned off, not working, loading | Turned off works. The rest: to build |
 | AS-07 | Setup 1: shop name, area, languages | Name and area are saved. Languages: to build |
 | AS-08, 09 | Setup 2: the ten answers, one question at a time | Saving answers works. Progress and page: to build |
 | AS-10 | The same answer in Telugu or Hindi | Works in the backend |
@@ -77,10 +77,10 @@ Added for your bulk approval idea: **`14 - Inbox and Control`**, 12 boards, 23 s
 | IB-06, 07 | Add a missing detail once, and the list of all missing details | Works. Count of buyers waiting: to build |
 | IB-08 | A listing with the details its shop type needs | Works |
 | IB-09 to 11 | Being prepared, all answered, paused or offline | Partly |
-| IB-12 | Ready replies turned off, one at a time | Works. The switch needs a page |
+| IB-12 | Ready replies turned off, one at a time | Works |
 | IB-13 to 15 | The same inbox for a bakery, a salon and a service seller | Works |
 | IB-16 to 18 | Buyer: asks about their own order, asks for private details, sends too many messages | Works. Quick question buttons: to build |
-| AC-01, 02, 05 | You: is it working, which shops use it, pause for everyone | Data is saved. Pages: to build |
+| AC-01, 02, 05 | You: is it working, which shops use it, pause for everyone | Works on your desk: stop one shop or all, and the replies marked as wrong |
 | AC-03, 04 | You: change or undo a version, limits and alerts | Versions work. Alerts: to build |
 
 "Works" means the backend does it and the test page shows it. The designed page is not coded yet. Shop numbers are samples. The canvas opens in Brilliant. Pictures are in `docs/preview_14_*.png`.

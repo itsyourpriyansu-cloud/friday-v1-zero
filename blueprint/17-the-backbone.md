@@ -120,11 +120,11 @@ The day looks different in each shop:
 | You can | How it works | Today |
 |---|---|---|
 | Go back to an older AI | One row in the database. No restart | Works. Needs a page |
-| Turn off ready replies for one shop | A switch on the shop | Saved in the database. Needs a page |
-| See wrong replies | Sellers press "Tell us" | Saved. Needs a page |
+| Turn off ready replies for one shop | **Stop written replies** beside the shop on your desk. The seller cannot turn it back on | Works |
+| See wrong replies | Sellers press "Not right". Your desk shows the question and the reply for 30 days, with phone numbers hidden and fact names instead of facts | Works |
 | See which shop has empty listings | The missing-details list | Works for the seller. Needs your page |
 | Get an alert | Waiting too long, many edits, memory, AWS bill | **To build** |
-| Pause for everyone | Stop the preparing part. Chats keep working | Works by a setting. Needs a page |
+| Pause for everyone | **Stop for all** on your desk. Replies not sent yet disappear, chats keep working | Works |
 
 **Your weekly routine, about 20 minutes:**
 

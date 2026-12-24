@@ -1,11 +1,24 @@
 // Your own desk. Every change needs a reason and is written down for good.
 import { AppError, pool, withStore } from '../../db.ts'
 import { type Body, text } from '../../input.ts'
+import { hidePrivate } from '../ai/checks.ts'
 
 /** Everything stuck or waiting for you, oldest first. References only. */
 export const needsYou = async () => (await pool.query('select * from needs_admin()')).rows
-export const shops = async () => (await pool.query(`select s.id, s.handle, s.name, s.vertical "type", s.status, s.city, s.instagram, s.whatsapp_number "whatsapp", s.fssai_number "fssai", s.created_at "since",
+export const shops = async () => (await pool.query(`select s.id, s.handle, s.name, s.vertical "type", s.status, s.city, s.instagram, s.whatsapp_number "whatsapp", s.fssai_number "fssai", s.created_at "since", s.ai_off "repliesOff",
   (select jsonb_build_object('status', a.status, 'at', a.created_at) from creator_applications a where a.asked_store_id = s.id order by a.created_at desc limit 1) "application" from stores s order by s.created_at desc limit 200`)).rows
+
+/** Written replies: are they stopped for everyone, and which ones did sellers call wrong. Numbers, addresses and links in a buyer's words are hidden. */
+export const replies = async () => ({
+  off: (await pool.query('select ai_off from controls')).rows[0].ai_off as boolean,
+  reported: (await pool.query('select * from reported_replies()')).rows.map(r => ({ ...r, question: r.question && hidePrivate(r.question) })),
+})
+/** Stops or starts written replies for one shop, or for all of them. Chats keep working, and the sellers answer by hand. */
+export async function switchReplies(adminId: string, storeId: string | null, b: Body) {
+  if (typeof b.off !== 'boolean') throw new AppError('BAD_INPUT', 400, { field: 'off' })
+  await pool.query('select switch_replies($1, $2, $3, $4)', [adminId, storeId, b.off, text(b.reason, 'reason', 500)])
+  return { ok: true }
+}
 
 async function find(ref: string) {
   const storeId = (await pool.query(`select find_store('order_ref', $1) s`, [ref.toUpperCase()])).rows[0].s
