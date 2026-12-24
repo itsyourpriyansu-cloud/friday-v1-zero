@@ -39,7 +39,7 @@ A request goes down the list and stops at the first "no".
 
 ```mermaid
 flowchart TD
-  U[Screens<br/>phone and laptop, next stage] --> S[1 Server<br/>server.ts]
+  U[Screens<br/>phone and laptop, in web/] --> S[1 Server<br/>server.ts]
   S --> R[2 Address list<br/>routes.ts: who may use it]
   R --> G[3 Guards<br/>login, permission, clean input, limits]
   G --> M[4 Modules<br/>one folder for one job]

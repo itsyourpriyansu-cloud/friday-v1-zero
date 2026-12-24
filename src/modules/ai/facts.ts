@@ -19,7 +19,7 @@ export type Context = {
   listings?: Listing[]
 }
 
-export const rupees = (paise: string | number) => '₹' + (Number(paise) / 100).toLocaleString('en-IN')
+export const rupees = (paise: string | number) => '₹' + (Number(paise) / 100).toLocaleString('en-IN', { minimumFractionDigits: Number(paise) % 100 ? 2 : 0 })
 export const day = (d: Date) => d.toLocaleDateString('en-IN', { day: 'numeric', month: 'long', timeZone: 'Asia/Kolkata' })
 
 /** What the inbox writes for a voice note, a video or a shared post. */

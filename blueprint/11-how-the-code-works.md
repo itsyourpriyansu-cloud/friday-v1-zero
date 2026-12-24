@@ -40,9 +40,9 @@ This wipes and rebuilds the **demo** database only. Then:
 npm run demo
 ```
 
-**To buy, sell and approve shops yourself, open <http://localhost:8787/try> and follow [the test guide](20-test-guide.md).**
+**To buy, sell and approve shops yourself, open <http://localhost:8787> and follow [the test guide](20-test-guide.md).**
 
-For live chat and the AI inbox, open <http://localhost:8787/demo> and pick a shop at the top. The seller's inbox is there too: untick what you do not want, then press **Send ticked replies**. Press Ctrl+C to stop. To run every test, which takes about a minute:
+For live chat and the AI inbox, open <http://localhost:8787/demo> and pick a shop at the top. The seller's inbox is there too: untick what you do not want, then press **Send ticked replies**. Press Ctrl+C to stop. To run every test, which takes about two minutes:
 
 ```powershell
 npm test
@@ -168,6 +168,6 @@ Run on your PC with `npm test`: **89 of 89 passed**, in about a minute. Six grou
 | Missing | When |
 |---|---|
 | Learning from the seller's edits by itself | After real use, with permission |
-| The real screens. Today there are only test pages | Next stage |
+| The screens in Hindi and Telugu | After sellers try English |
 | Everything else is in [00](00-progress.md#is-the-backend-ready) | |
 | The real WhatsApp connection | After your Meta business account |

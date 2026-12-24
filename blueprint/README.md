@@ -34,8 +34,11 @@ You earn a monthly subscription. You never touch the buyer's money.
 | [17-the-backbone.md](17-the-backbone.md) | **The main idea of the AI:** listings, bulk approval, privacy, cost, and how you control it |
 | [18-architecture-and-audit.md](18-architecture-and-audit.md) | **The whole AI system checked honestly:** the seller's assistant, permissions, security, tools chosen, graphics cards, and every cost |
 | [19-layers-and-shop-types.md](19-layers-and-shop-types.md) | **One app for every kind of shop:** the rules of each type, the layers, why no FastAPI, and how the AI was fixed |
-| [20-test-guide.md](20-test-guide.md) | **Do this next:** 12 tests by hand, the AI test, and what to send back |
-| [21-one-inbox-and-order-engine.md](21-one-inbox-and-order-engine.md) | **Plan, not built:** Instagram, Facebook and WhatsApp messages and comments in one inbox, with rules, costs and free projects to learn from |
+| [20-test-guide.md](20-test-guide.md) | **Do this next:** 12 tests by hand, on the real screens, the AI test, and what to send back |
+| [22-creator-tools.md](22-creator-tools.md) | Which creator tools to build, skip or leave for later, and for whom |
+| [23-linktree-and-free-plan.md](23-linktree-and-free-plan.md) | **Linktree and the Indian rivals**, their customers, our free plan, and how to win |
+| [24-voice-assistant.md](24-voice-assistant.md) | Is a voice assistant needed, Amazon or open source, and the cost |
+| [21-one-inbox-and-order-engine.md](21-one-inbox-and-order-engine.md) | **The flow from photo to pickup, and all screens.** Built with pretend channels: Instagram, Facebook and WhatsApp messages and comments in one inbox, with rules, costs and free projects to learn from |
 | [schema.sql](../db/schema.sql) and [schema.check.sql](../db/schema.check.sql) | The database, and the test that proves its rules |
 
 ## The six things to know

@@ -14,8 +14,8 @@ Last updated: 24 December 2026
 | **D** | **Our own trained AI** | **Built, version 4: every kind of shop, electronics included. Scores are in [19](19-layers-and-shop-types.md#5-the-weak-ai-what-was-wrong-and-the-fix). Waiting for you to try it and check the wording** |
 | **D2** | **Seller's assistant, permissions, stock, WhatsApp alerts, AI report** | **Built and tested with a pretend WhatsApp. What is good and what is weak: [18](18-architecture-and-audit.md)** |
 | **F** | **Orders backend: login, items, quotes, orders, payment, handover** | **Built and tested for all six shop types, with a pretend bank and a pretend WhatsApp** |
-| **E** | **Your own test of everything** | **Now. Follow [20-test-guide.md](20-test-guide.md), then tell me what failed** |
-| G | Code the real screens, phone and laptop, for every shop type | After your test |
+| **E** | **Your own test of everything** | **Now, on the real screens. Follow [20-test-guide.md](20-test-guide.md), then tell me what failed** |
+| **G** | **The real screens, phone and laptop, for every shop type, and one inbox with pretend channels** | **Built. I walked them myself. Now they need your eyes** |
 | H | Show it to 20 sellers | After G |
 | I | Go live: AWS, Cashfree, WhatsApp, admin, legal pages, security check | Only if 5 of the 20 pay |
 
@@ -34,11 +34,13 @@ Checked against the code on 24 December 2026. **Yes, ready for you to test on th
 | Sizes, own cloth, trial, files, rounds of changes, courier, 4-digit code | Done |
 | Cancel, price change, review, lost link, address only after paying | Done |
 | Reminders and timed jobs, each tried again if it fails | Done |
-| Your desk: approve shops, stuck refunds, unlock a code, hide a review | Done. No button to suspend a shop yet |
+| Your desk: approve shops, stuck refunds, unlock a code, hide a review | Done. A shop can be stopped and brought back |
 | Drops, coupons, email and phone alerts, WhatsApp buttons, Google login | **Missing** |
 | Real Cashfree, real WhatsApp | **Missing.** Waits for your Udyam certificate and Meta account |
 | AWS, backups, alarms, outside security check | **Missing** |
-| The real screens | **Missing.** Only test pages exist |
+| The real screens for buyer, seller and you | Done in English ([list](21-one-inbox-and-order-engine.md#the-screens)) |
+| Instagram, Facebook and WhatsApp in one inbox | Done with pretend channels. The real ones wait for Meta's approval |
+| Ordinary links on the shop page, such as YouTube | **Missing.** Needed before we can replace a Linktree ([23](23-linktree-and-free-plan.md)) |
 
 ## Finished
 
@@ -72,7 +74,12 @@ Checked against the code on 24 December 2026. **Yes, ready for you to test on th
 | 24 Dec | A shop type is a set of rules. Electronics and "any other shop" added | [19, section 1](19-layers-and-shop-types.md#1-a-type-is-a-set-of-rules) |
 | 24 Dec | AI version 4, trained for each type. Sellers can add their own details | [19, section 5](19-layers-and-shop-types.md#5-the-weak-ai-what-was-wrong-and-the-fix) |
 | 24 Dec | One page to try everything by hand, and a test guide | [20](20-test-guide.md) |
-| 24 Dec | Plan and costs for one inbox: Instagram, Facebook, WhatsApp, comments. **Not built** | [21](21-one-inbox-and-order-engine.md) |
+| 24 Dec | Plan and costs for one inbox: Instagram, Facebook, WhatsApp, comments | [21](21-one-inbox-and-order-engine.md) |
+| 24 Dec | One inbox on this PC, comment to paid order, with pretend channels | [21](21-one-inbox-and-order-engine.md) |
+| 24 Dec | All buyer, seller and admin screens. The seller's Home is a task list | [21, section 9](21-one-inbox-and-order-engine.md#9-the-flow-from-photo-to-pickup) |
+| 24 Dec | Creator tools sorted by who needs them | [22](22-creator-tools.md) |
+| 24 Dec | Linktree, its customers, Indian rivals and our free plan | [23](23-linktree-and-free-plan.md) |
+| 24 Dec | Voice assistant: needed or not, Amazon or open source, and the cost | [24](24-voice-assistant.md) |
 | 24 Dec | Honest check of rivals, moat and business risks | [02](02-market-moat-money.md#moat-the-honest-version) |
 | 23 Dec | AI version 2: understands chatty messages | [15, section 6](15-how-the-ai-learns.md#what-we-did-about-it-version-2) |
 
@@ -80,10 +87,11 @@ Checked against the code on 24 December 2026. **Yes, ready for you to test on th
 
 - [ ] Say yes or no to keeping cleaned questions for 12 months, for learning only ([15](15-how-the-ai-learns.md#3-what-to-save-from-each-real-chat))
 - [ ] Decide: only our own model for version 1, or a small paid helper for messages it does not understand ([18, section 10](18-architecture-and-audit.md#10-what-it-costs))
+- [ ] Decide: add ordinary links to the shop page next, so a seller can leave Linktree ([23](23-linktree-and-free-plan.md#how-to-win-step-by-step))
 - [ ] **Do the 12 tests in [20-test-guide.md](20-test-guide.md) and send me the results**
 - [ ] **Talk to 10 sellers before the live version.** Why: [02](02-market-moat-money.md#what-to-fix-in-the-business-most-urgent-first)
 - [ ] Decide: sell to one kind of shop first, or all six at once
-- [ ] Say yes or no to building the pretend version of the one inbox, Instagram first ([21, section 7](21-one-inbox-and-order-engine.md#7-the-plan-in-order))
+- [x] Build the pretend version of the one inbox: yes, built
 - [ ] Make the GitHub project private
 - [ ] Try the seller's assistant: `npm run demo`, then ask "What are my tasks today?"
 - [ ] Open a Meta business account, so WhatsApp can be tested for real ([09](09-whatsapp-and-alerts.md#6-setting-it-up))
@@ -100,7 +108,8 @@ Checked against the code on 24 December 2026. **Yes, ready for you to test on th
 |---|---|
 | Warn the seller when a buyer was already told an old ready date | With order screens |
 | Warn when the same order is edited in two tabs | With order screens |
-| The inbox page, with groups by kind of question | With the chat screen |
+| The seller sends a photo from our chat | With real Instagram |
+| Smaller copies of photos, so the shop page loads fast | With AWS |
 | Pages for the assistant, change history and team | With the chat screen |
 | An outside security check | Before real buyers |
 | Pages for the on and off switches, per shop and for everyone, and alerts | Before real sellers get AI |

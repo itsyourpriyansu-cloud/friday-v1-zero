@@ -121,7 +121,7 @@ sequenceDiagram
 
 | Need | Choice | Why not the others |
 |---|---|---|
-| Website and API | Next.js and TypeScript, one codebase | Your plan already assumed it |
+| Website and API | TypeScript on one server, and plain web files with no build step | Fewer parts to break. Next.js was the first plan ([why it changed](21-one-inbox-and-order-engine.md#the-screens)) |
 | Server | EC2 `t4g.small`, Docker | Kubernetes costs $73 a month before running anything |
 | Database | RDS PostgreSQL `t4g.micro`, automatic backups | Aurora Serverless costs more once stores are busy. A database on the server itself saves about ₹2,000 but makes backups your job |
 | Queue | SQS | Free for the first million requests |

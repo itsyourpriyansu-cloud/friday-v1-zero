@@ -1,6 +1,6 @@
 # 21. One inbox and the order engine
 
-**Status: plan only, 24 December 2026. Nothing here is built.**
+**Status, 24 December 2026: step 1 is built and tested on this PC, with pretend Instagram, Facebook and WhatsApp.** Real channels are not connected. The screens and the full flow are in [section 9](#9-the-flow-from-photo-to-pickup).
 
 **The idea:** Instagram messages, Instagram and Facebook comments, Messenger, WhatsApp and our own chat arrive in one inbox. From there, one tap turns a message into a quote, an advance and an order.
 
@@ -234,3 +234,68 @@ Meta lets an app work with people who [have a role on it](https://developers.fac
 - Sellers read messages here but still answer in Instagram.
 
 **Measure:** paid orders that started from a comment or message, and minutes from first message to paid advance.
+
+## 9. The flow, from photo to pickup
+
+### Can a photo sent on Instagram or WhatsApp show in our app?
+
+**Yes, by itself.** The buyer does not need our app and does not need a link for this.
+
+1. The buyer sends a photo on Instagram, Facebook or WhatsApp.
+2. Meta tells our server at once. Our server fetches the photo and saves its own private copy.
+3. The photo appears in the same chat in the seller's app.
+4. The seller taps **Send a price**. The photo is already in the form.
+5. After payment, the photo is on the order, under "What to make".
+
+This works with the pretend channels today. With the real ones, Meta's approval comes first.
+
+**The link is the second way.** It is used when something must be private or exact: paying, sizes, address, the pickup code, or a photo from someone who came from the bio link.
+
+| The buyer | Where the photo is added | Do they leave the chat? |
+|---|---|---|
+| Sends it in a chat | It arrives by itself | No |
+| Opens the bio link | "Ask for a price" page | They were not in a chat |
+| Sends it in a **comment** | Meta gives us the text only. The private answer asks them to send it as a message | One step |
+| Writes after 24 hours of silence | It still arrives, and that opens a new 24 hours | No |
+
+**A voice note** shows as "Voice note. Open Instagram to see it". It cannot be played in our app yet. The AI cannot understand photos or voice, so it writes no reply and puts the chat under **Needs you**.
+
+### One story, both sides
+
+| # | Buyer sees | Seller sees |
+|---|---|---|
+| 1 | Comments "price?" on a reel | A task: answer a comment, with both replies ready |
+| 2 | A public line, and a private message with the price and link | The comment moves to Answered |
+| 3 | Sends a photo in the chat | The photo, and **Send a price** |
+| 4 | "Here is your quote", with a private link | "Sent", and 48 hours left |
+| 5 | Says yes on the page, gives name and phone, pays | The order, with the photo, in To do |
+| 6 | "Booked" in the same Instagram chat | One next step: confirm sizes, start, ready |
+| 7 | Pays the balance, shows a 4-digit code | Types the code. Done |
+| 8 | Leaves a review | The review, and this buyer's sizes kept for next time |
+
+### Rules that stop mix-ups
+
+- **One person, one chat.** Buying does not open a second chat.
+- **Answers go where the buyer last wrote.** Never to another app.
+- **A link posted in a chat shows the price only.** The order page behind it asks for a code sent to the buyer's phone, because the seller can read that chat too.
+- **After Meta's 24 hours,** the app gives the seller the words to paste in Instagram or WhatsApp by hand.
+- **The seller is one tap from the right place:** each task on Home opens the exact chat or order.
+
+### The screens
+
+| Who | Address | Screens |
+|---|---|---|
+| Buyer | `/@shop`, `/q/…`, `/o/…`, `/c/…`, `/orders` | Shop, item, order, ask for a price, the price, payment, order, chat, my orders, lost link |
+| Seller | `/studio` | Sign in, new shop, Home, orders, price requests, chats, comments, items, dates, rules, money, saved answers, channels, numbers, assistant, helpers, customers |
+| You | `/admin` | Shops to approve, stuck things, find an order |
+| Testing | `/phone` | A pretend buyer's phone. Only in the demo |
+
+**What they are made of:** plain web files in [`web/`](../web), sent by the same server. No Next.js, no build step and nothing extra to install. The plan in [04](04-low-level-design.md) named Next.js. This does the same job with fewer parts. If the pages need to load faster for Google or slow phones, that is the time to look again.
+
+### What is not there yet
+
+- **The seller cannot send a photo from our app.** Only text and links. They can send it from Instagram itself, and it then shows in our chat.
+- **Voice notes cannot be played here, or turned into text** ([24](24-voice-assistant.md)).
+- **Photos are shown at one size.** Smaller copies for the shop page belong to the AWS step.
+- **The screens are in English.**
+

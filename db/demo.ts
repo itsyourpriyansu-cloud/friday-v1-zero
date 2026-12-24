@@ -11,6 +11,8 @@ export type Demo = {
 
 const sha256 = (s: string) => createHash('sha256').update(s).digest('hex')
 const uuid = (s: string) => sha256(s).slice(0, 32).replace(/(.{8})(.{4})(.{4})(.{4})(.{12})/, '$1-$2-$3-$4-$5')
+/** The day the made-up prices promise, in India. */
+const READY = new Date(Date.now() + (15 * 24 + 5.5) * 3_600_000).toJSON().slice(0, 10)
 const pick = <T>(list: readonly T[], n: number) => list[n % list.length]!
 
 const STORES = [
@@ -196,7 +198,7 @@ export async function seed(db: Client): Promise<Demo> {
     await db.query(`insert into quotes (id, store_id, customer_id, brief, wanted_on, token_hash) values ($1, $2, $3, $4, current_date + $5::int, $6)`,
       [uuid(token), uuid(s.handle), uuid(`buyer ${i % 39}`), { item: item.title, notes: 'Like the photo' }, 15 + (i % 20), sha256(token)])
     if (i < 30 || i % 2) await db.query(`update quotes set status = 'sent', terms = $2, total_paise = $3, advance_paise = $4,
-        expires_at = now() + interval '48 hours' where id = $1`, [uuid(token), { included: item.title }, total, total / 2])
+        expires_at = now() + interval '48 hours' where id = $1`, [uuid(token), { included: item.title, readyOn: READY }, total, total / 2])
     if (i < 30) await db.query(`update quotes set status = 'accepted', chosen = 'main' where id = $1`, [uuid(token)])
     else demo.chats.push({ storeId: uuid(s.handle), chatId: '', token, label: `${pick(BUYERS, i % 39)}, quote for ${item.title}` })
   }
@@ -294,7 +296,7 @@ export async function otherShop(db: Client, demo: Demo, s: typeof OTHER_SHOPS[nu
   for (const [k, first] of s.quoteChats.entries()) {
     const item = pick(s.items.slice(0, 3), k), total = item.price * 100, token = `demo-${s.type}-quote-${k + 1}`
     await db.query(`insert into quotes (id, store_id, customer_id, brief, wanted_on, token_hash) values ($1, $2, $3, $4, current_date + 15, $5)`, [uuid(token), storeId, uuid(`${s.handle} buyer ${k}`), { item: item.title }, sha256(token)])
-    await db.query(`update quotes set status = 'sent', terms = $2, total_paise = $3, advance_paise = $4, expires_at = now() + interval '48 hours' where id = $1`, [uuid(token), { included: item.title }, total, total * s.advance / 100])
+    await db.query(`update quotes set status = 'sent', terms = $2, total_paise = $3, advance_paise = $4, expires_at = now() + interval '48 hours' where id = $1`, [uuid(token), { included: item.title, readyOn: READY }, total, total * s.advance / 100])
     await chat(token, `${BUYERS[k + n]}, quote for ${item.title}`, first)
   }
   for (const [k, state] of SHOWN.entries()) {

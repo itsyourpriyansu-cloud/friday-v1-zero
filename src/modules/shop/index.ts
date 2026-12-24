@@ -233,7 +233,7 @@ export const refundRule = (untilCutting: boolean, hours: number) => untilCutting
 export async function shopPage(handle: string) {
   const { id, limit, ...shop } = await publicShop(handle)
   return withStore(id, async db => ({
-    ...shop, takingOrders: shop.status === 'live', refundRule: refundRule(Boolean(SHOP_TYPES[shop.type]!.tailored), shop.cancelCutoffHours), handover: SHOP_TYPES[shop.type]!.handover, orderQuestions: SHOP_TYPES[shop.type]!.order,
+    ...shop, takingOrders: shop.status === 'live', refundRule: refundRule(Boolean(SHOP_TYPES[shop.type]!.tailored), shop.cancelCutoffHours), handover: SHOP_TYPES[shop.type]!.handover, orderQuestions: SHOP_TYPES[shop.type]!.order, kind: SHOP_TYPES[shop.type]!.kind, tailored: Boolean(SHOP_TYPES[shop.type]!.tailored),
     items: (await itemRows(db, false)).map(({ live, ...i }) => i),
     answers: Object.fromEntries((await db.query(`select topic, body from store_answers where topic !~ '_(hi|te)$'`)).rows.map(a => [a.topic, a.body])),
     reviews: (await db.query(`select count(*)::int "count", round(avg(rating), 1)::float8 "average" from reviews where hidden_reason is null`)).rows[0],

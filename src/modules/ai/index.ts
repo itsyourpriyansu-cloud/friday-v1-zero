@@ -82,9 +82,10 @@ export async function sendReady(storeId: string, draftIds: unknown): Promise<{ d
 /** What the seller has not filled in yet. Every line here is a question the AI must otherwise hand over. Most asked first. */
 export const missingDetails = (storeId: string) => withStore(storeId, async db => {
   const { vertical } = (await db.query('select vertical from stores where id = $1', [storeId])).rows[0], type = SHOP_TYPES[vertical]!
-  const saved = (await db.query('select topic from store_answers')).rows.map(r => r.topic), items = (await db.query('select id, title, attributes from offerings where is_live order by sort_order, title')).rows
+  const kept = (await db.query(`select topic, body from store_answers where topic !~ '_(hi|te)$' order by topic`)).rows, saved = kept.map(r => r.topic), items = (await db.query('select id, title, attributes from offerings where is_live order by sort_order, title')).rows
   const asked = new Map((await db.query(`select note, count(*)::int n from ai_drafts where status = 'needs_seller' and reason = 'UNKNOWN_FACT' and created_at > now() - interval '30 days' group by note`)).rows.map(r => [r.note, r.n]))
   return {
+    saved: kept.map(k => ({ ...k, question: type.answers[k.topic] ?? null })),
     answers: Object.entries(type.answers).filter(([topic]) => !saved.includes(topic)).map(([topic, question]) => ({ topic, question, asked: asked.get(topic) ?? 0 })).sort((a, b) => b.asked - a.asked),
     items: items.map(i => ({ id: i.id, title: i.title, missing: Object.entries(type.item).filter(([k]) => i.attributes[k] === undefined || i.attributes[k] === '').map(([key, label]) => ({ key, label })) })).filter(i => i.missing.length),
   }

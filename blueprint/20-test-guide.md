@@ -1,6 +1,6 @@
 # 20. Your test guide
 
-About 40 minutes. You play the buyer, the seller and yourself, on one page. All people and money are pretend, so you cannot break anything.
+About 45 minutes. You play the buyer, the seller and yourself, on the real screens. All people, money and channels are pretend, so you cannot break anything.
 
 ## Start
 
@@ -16,21 +16,28 @@ Then start the app, and leave this window open:
 npm run demo
 ```
 
-Open <http://localhost:8787/try>. The page has three parts: **Buyer**, **Seller**, and **Phone messages**.
+**Open two browser windows side by side.** Signing in is shared inside one browser, so use a private window for the second.
 
-**Signing in:** type a number, press **Send me a code**, and copy the 6 digits from **Phone messages** or from the terminal.
+| Window | Open | You are |
+|---|---|---|
+| 1 | <http://localhost:8787/studio> | The seller |
+| 2 (private) | <http://localhost:8787/phone> | A buyer's pretend phone, with Instagram, Facebook and WhatsApp |
+
+**Signing in:** type a number and press **Send me a code**. The 6 digits appear in the terminal.
 
 | Number | Who |
 |---|---|
-| 9000000001 to 9000000003 | Three boutiques |
-| 9000000004 | Bakery |
-| 9000000005 | Salon |
-| 9000000006 | Services |
-| 9000000007 | Electronics |
-| 9000000008 | Any other shop |
-| 9999999999 | You, the admin |
+| 9000000001 | Kavya Studio, boutique |
+| 9000000004 | Crumb Studio, bakery |
+| 9000000005 | Glaze Atelier, salon |
+| 9000000006 | Craft by Meera, services |
+| 9000000007 | Volt Corner, electronics |
+| 9000000008 | Mitti House, any other shop |
+| 9999999999 | You, the admin, at `/admin` |
 
 Any other 10-digit number starting with 6, 7, 8 or 9 is a new person.
+
+A shop's page is `localhost:8787/@` and its link name, such as <http://localhost:8787/@kavya_studio>.
 
 ## The tests
 
@@ -38,18 +45,18 @@ Write ✅ or ❌ in the last column.
 
 | # | Do this | You should see | Result |
 |---|---|---|---|
-| 1 | Sign in as 9000000007 with a wrong code, then with the right one | Refused, then Volt Corner opens | |
-| 2 | As a buyer, choose Volt Corner. Buy the earbuds and press **Payment fails** | The order still waits for payment | |
-| 3 | Press **Pay** again and pay | "booked", and the address now shows | |
-| 4 | As the seller, open that order, start it, and mark it ready | The buyer's page shows a 4-digit code after **Refresh** | |
-| 5 | As the seller, hand over with a wrong code, then with the right one | "4 tries left", then "handed over" | |
-| 6 | Choose Kavya Studio. **Ask for a price** for the lehenga. As 9000000001, send a price. As the buyer, say yes and pay | A booked order with half paid | |
-| 7 | As Kavya, open it and press **It is ready** before confirming the sizes | Refused, with the reason | |
-| 8 | Buy a cake from Crumb Studio for a date **five days away**, then cancel it | "cancelled", and "Money returned" | |
-| 9 | Book a salon time. Try to book the same time again as another buyer | That time is gone | |
-| 10 | Sign in with a new number and **open a new shop**. Choose any type. Fill in what the list asks, and add your own detail such as "Battery life: 10 hours" | "Everything is filled in" | |
-| 11 | Press **Ask to go live**. Sign in as 9999999999 and approve | The shop is live | |
-| 12 | Open `http://localhost:8787/try?shop=` followed by your shop's link name. Buy the item, open **Chat with the shop**, and ask about your own detail | As the seller, the AI's reply uses your words | |
+| 1 | Sign in as Kavya with a wrong code, then the right one | Refused, then **Home** with a list of things to do | |
+| 2 | On `/phone`, choose Kavya Studio, **Comments**, and write "price?" | In Kavya's **Chats, Comments**: the comment, with two replies ready. Send them | |
+| 3 | On `/phone`, choose **Messages** and send a **photo** with a few words | The photo is in Kavya's chat by itself, under **Needs you** | |
+| 4 | As Kavya, press **Send a price** in that chat | The photo is already in the form. Send it | |
+| 5 | On `/phone`, open the link that arrived. Say yes and pay | "You are booked", and the same news in the chat | |
+| 6 | As Kavya, open the order and follow the big pink button to the end | Sizes, start, ready, cash, then the buyer's 4-digit code. A wrong code is refused | |
+| 7 | Open the first link again in a **third**, fresh private window | It asks for a code sent to the buyer's phone. It never shows the order | |
+| 8 | Volt Corner: buy the earbuds. Press **Let it fail**, then pay | The order waits, then "You are booked" | |
+| 9 | Glaze Atelier: book a time. Try the same time as another buyer | That time is gone | |
+| 10 | Craft by Meera: ask for a price, pay the advance, and let Meera add a final file | The final file is locked until the balance is paid | |
+| 11 | Sign in with a new number and open a new shop. Then approve it at `/admin` | The shop is open | |
+| 12 | Do test 6 again on a **phone-sized** window, then a wide one | Nothing is cut off or hard to find | |
 
 ## Test the AI in every type
 
@@ -78,13 +85,13 @@ Ask at least two things the AI must **not** answer, such as a refund and a compl
 npm test
 ```
 
-It takes about a minute. Every line must start with ✔.
+It takes about two minutes. Every line must start with ✔.
 
 ## What to send me
 
 1. The number of every ❌, what you did last, and the words on the screen. A screenshot is best.
 2. The AI table. **The bad ones help most.**
 3. If `npm test` shows ✖, copy the lines under it.
-4. Anything that confused you, even if it worked.
+4. Anything that confused you, even if it worked. **For screens, this matters most.**
 
 **Best of all:** ask three to five sellers for 20 real questions each, with permission. Remove names, numbers and addresses. That will improve the AI more than anything I can write.

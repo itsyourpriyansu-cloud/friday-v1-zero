@@ -4,16 +4,15 @@ For whoever writes the code, person or AI. The database is in [schema.sql](../db
 
 ## 1. Code layout
 
-**What exists today is in [19, section 2](19-layers-and-shop-types.md#2-the-layers).** The plan below also shows folders for the screens and AWS, which come later.
+**What exists today is in [19, section 2](19-layers-and-shop-types.md#2-the-layers).** The plan below also shows folders for AWS, which come later.
 
 ```text
-app/                    Next.js pages and API routes
-  [handle]/             buyer store            /@crumbstudio
-  o/[token]/            buyer's private order page
-  q/[token]/            quote page
-  studio/               seller
-  admin/                you
-  demo/[vertical]/      bakery, boutique, salon, services
+web/                    the screens, plain files
+  buyer.js              shop, price, order, payment, chat     /@crumb_studio, /q/, /o/, /c/
+  studio.js             seller                                /studio
+  admin.js              you                                   /admin
+  phone.js              pretend buyer's phone, demo only      /phone
+  ui.js, app.css        shared parts and looks
 src/modules/<service>/  index.ts is the only file others may import
 src/shop-types.ts       the rules of every kind of shop
 worker/                 outbox, timers, queue reader

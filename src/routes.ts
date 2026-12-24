@@ -15,6 +15,7 @@ import * as quotes from './modules/quotes/index.ts'
 import * as shop from './modules/shop/index.ts'
 import * as tasks from './modules/tasks/index.ts'
 import { type Action, allow, type Member } from './permissions.ts'
+import { SHOP_TYPES } from './shop-types.ts'
 
 export type Call = { url: URL; req: IncomingMessage; session: string | undefined; ip: string; id: (n: number) => string; word: (n: number) => string; json: () => Promise<Body>; bytes: (most: number) => Promise<Buffer> }
 /** Plain data becomes JSON. These two are for everything else. */
@@ -39,12 +40,13 @@ on('GET /api/me', c => identity.me(c.session))
 on('POST /api/shops', async c => { const { id } = await identity.user(c.session); return shop.openShop(id, await c.json()) })
 
 // ───────── anyone ─────────
+// The kinds of shop, and what each one is asked. The setup and item screens are built from this.
+on('GET /api/shop-types', () => SHOP_TYPES)
 on('GET /api/shops/:handle', c => shop.shopPage(c.word(0)))
 on('GET /api/shops/:handle/dates', c => shop.shopDates(c.word(0), c.url))
 on('POST /api/shops/:handle/checkout', async c => orders.checkout(c.word(0), await c.json(), c.ip))
 on('POST /api/shops/:handle/quotes', async c => quotes.askQuote(c.word(0), await c.json(), c.ip))
-on('GET /api/shops/:handle/talk', async c => { const { storeId, ...t } = await quotes.talk(c.word(0), c.url.searchParams.get('from')); return t })
-on('GET /api/shops/:handle/talk/:id', async c => { const t = await quotes.talk(c.word(0), c.url.searchParams.get('from')); return photo(await shop.openPhoto(c.id(1), t.storeId, t.photos)) })
+on('GET /api/shops/:handle/talk', async c => { const { name, channel, photos } = await quotes.talk(c.word(0), c.url.searchParams.get('from')); return { name: name?.split(' ')[0] ?? null, channel, photos } })
 on('POST /api/shops/:handle/photos', async c => { photoOnly(c); limit(`photo-ip:${c.ip}`, 40, 60); const s = await shop.publicShop(c.word(0), true); return shop.savePhoto(s.id, 'brief', await c.bytes(shop.PHOTO_LIMIT)) })
 on('GET /api/photos/:id', async c => photo(await shop.openPhoto(c.id(0))))
 on('POST /api/orders/recover', async c => orders.recover(await c.json(), c.ip))

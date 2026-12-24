@@ -446,7 +446,8 @@ test('a reply that is no longer true is not sent, and a new one is prepared', as
 
 test('a missing detail is listed once, and filling it lets the AI answer', async () => {
   const w = await worker(), c = orderChat('confirmed', 4), store = demo.sellers[4]!.storeId, missing = async () => (await call('GET', `/api/studio/${store}/missing`, undefined, seller(4))).data
-  assert.deepEqual(await missing(), { answers: [], items: [] })
+  const { saved, ...left } = await missing()
+  assert.deepEqual(left, { answers: [], items: [] }); assert.ok(saved.some((a: { topic: string; body: string }) => a.topic === 'timings' && a.body.includes('Tuesday')), 'saved answers are listed, so the seller can edit them')
   const { rows: [item] } = await owner.query(`update offerings set attributes = attributes - 'lasts_for' where store_id = $1 and title = 'Lash extensions' returning id`, [store])
   assert.deepEqual((await missing()).items, [{ id: item.id, title: 'Lash extensions', missing: [{ key: 'lasts_for', label: 'How long it lasts' }] }])
   await buyerSays(c, 'How long will the lash extensions last?')

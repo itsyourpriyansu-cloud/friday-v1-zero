@@ -88,7 +88,8 @@ test('20 full stories: comment, private answer, photo, quote, yes, paid advance.
     assert.equal(order.state, 'confirmed'); assert.ok(order.money.paidPaise > 0); paid.add(order.ref)
     // The seller still has one talk with this buyer, now with the order beside it.
     const mine = (await owner.query('select id, person_id from orders where public_ref = $1', [order.ref])).rows[0]
-    assert.equal((await ok('GET', at(s, `orders/${mine.id}`), undefined, s.session)).chatId, chat.chatId)
+    const sees = await ok('GET', at(s, `orders/${mine.id}`), undefined, s.session)
+    assert.equal(sees.chatId, chat.chatId); assert.deepEqual(sees.photos, photos, 'the photo from the talk is on the seller\'s order')
     assert.equal(Number((await owner.query('select count(*) n from chats where order_id = $1 or person_id = $2', [mine.id, mine.person_id])).rows[0].n), 1)
     // On their own page they see only what was said from the quote on.
     const words = await events(o.link)
@@ -96,6 +97,20 @@ test('20 full stories: comment, private answer, photo, quote, yes, paid advance.
   }
   assert.equal(paid.size, 20)
   assert.equal(Number((await owner.query('select count(distinct customer_id) n from orders where person_id is not null')).rows[0].n), 20)
+})
+test('the screens: strict safety headers, a shop name can never run as code, and nothing outside the web folder opens', async () => {
+  const s = shopOf('boutique'), page = async (path: string) => { const r = await fetch(base + path); return { status: r.status, text: await r.text(), safe: r.headers.get('content-security-policy') ?? '' } }
+  const old = (await owner.query('select name from stores where id = $1', [s.storeId])).rows[0].name
+  await owner.query('update stores set name = $2 where id = $1', [s.storeId, '"><script>alert(1)</script>'])
+  const shop = await page(`/@${s.handle}`); await owner.query('update stores set name = $2 where id = $1', [s.storeId, old])
+  assert.equal(shop.status, 200); assert.ok(!shop.text.includes('<script>alert')); assert.match(shop.text, /&#60;script/)
+  for (const [path, script] of [['/', 'buyer'], ['/o/x', 'buyer'], ['/q/x', 'buyer'], ['/c/x', 'buyer'], ['/orders', 'buyer'], ['/studio', 'studio'], ['/studio/x/home', 'studio'], ['/admin', 'admin'], ['/phone', 'phone']] as const) {
+    const p = await page(path)
+    assert.equal(p.status, 200, path); assert.ok(p.text.includes(`/app/${script}.js`), path)
+    assert.match(p.safe, /default-src 'none'; script-src 'self'/); assert.ok(!p.safe.includes('unsafe'))
+    assert.equal((await page(`/app/${script}.js`)).status, 200)
+  }
+  for (const path of ['/app/nothing.js', '/app/..%2fserver.ts', '/app/../server.ts', '/app/ui.js.map', '/app/package.json']) assert.equal((await page(path)).status, 404, path)
 })
 /** What a chat page shows at once, read from the live line. */
 async function events(link: string, session?: string, s?: Shop) {

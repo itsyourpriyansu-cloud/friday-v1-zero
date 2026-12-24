@@ -6,7 +6,7 @@ import { AppError, listen, log, pool, requireWall, withStore } from './src/db.ts
 import { deleteAnswer, latestDraft, missingDetails, reportDraft, requestDraft, saveAnswer, saveItemDetail, sendReady } from './src/modules/ai/index.ts'
 import { isUuid } from './src/modules/chat/index.ts'
 import { Cookie, File_, findRoute } from './src/routes.ts'
-import { SHOP_TYPES } from './src/shop-types.ts'
+import { publicShop } from './src/modules/shop/index.ts'
 import { PRETEND_FILE, proveAddress, whatsappNews } from './src/modules/notify/index.ts'
 import { type Access, buyerAccess, inbox, messageNews, messagesAfter, sellerAccess, sellerMember, sellerStore, send } from './src/modules/chat/index.ts'
 
@@ -89,6 +89,24 @@ async function stream(req: IncomingMessage, res: ServerResponse, url: URL, autho
   await pump()
 }
 
+// ───────── screens ─────────
+const TYPES: Record<string, string> = { js: 'text/javascript; charset=utf-8', css: 'text/css; charset=utf-8', svg: 'image/svg+xml', json: 'application/manifest+json' }
+/** Only our own files may run or be loaded, so a script hidden in someone's words has nowhere to go. */
+const STRICT = { 'content-security-policy': "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' blob: data:; connect-src 'self'; font-src 'self'; manifest-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'", 'permissions-policy': 'camera=(), microphone=(), geolocation=()' }
+const html = (t: string) => t.replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`)
+/** Every screen is one small page that loads its own script. The script asks the same addresses as the tests do. */
+async function screen(address: string, path: string[]): Promise<{ head: Record<string, string>; body: string | Buffer } | undefined> {
+  const file = /^\/app\/([a-z]+\.(js|css|svg|json))$/.exec(address)
+  // shortcut: asked again on every visit. Behind CloudFront, give the files names that change with their content and keep them for a year.
+  if (file) return existsSync(`web/${file[1]}`) ? { head: { ...HEADERS, 'cache-control': 'no-cache', 'content-type': TYPES[file[2]!]! }, body: readFileSync(`web/${file[1]}`) } : undefined
+  const first = path[0]!, script = first.startsWith('@') || ['', 'o', 'q', 'c', 'orders'].includes(first) ? 'buyer' : first === 'studio' ? 'studio' : first === 'admin' ? 'admin' : DEMO && first === 'phone' ? 'phone' : undefined
+  if (!script) return
+  let title = 'TheZeroApp', about = 'Your shop link, chats, orders and payments in one place.'
+  // Instagram and WhatsApp show this name when someone shares the link.
+  if (first.startsWith('@')) { const s = await publicShop(decodeURIComponent(first).slice(1)).catch(() => undefined); if (s) { title = s.name; about = `Order from ${s.name}, ${s.area}, ${s.city}.` } }
+  return { head: { ...HEADERS, ...STRICT, 'content-type': 'text/html; charset=utf-8' }, body: `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><title>${html(title)}</title><meta name="description" content="${html(about)}"><meta property="og:title" content="${html(title)}"><meta property="og:description" content="${html(about)}"><meta name="theme-color" content="#feeaff"><link rel="icon" href="/app/icon.svg"><link rel="manifest" href="/app/manifest.json"><link rel="stylesheet" href="/app/app.css"><script type="module" src="/app/${script}.js"></script></head><body><div id="app"></div><noscript>Please turn on JavaScript to use TheZeroApp.</noscript></body></html>` }
+}
+
 // ───────── addresses ─────────
 async function route(req: IncomingMessage, res: ServerResponse) {
   const url = new URL(req.url ?? '/', 'http://local')
@@ -163,13 +181,8 @@ async function route(req: IncomingMessage, res: ServerResponse) {
     res.writeHead(200, { ...HEADERS, 'content-type': 'text/html; charset=utf-8', 'set-cookie': `session=${seller.session}; HttpOnly; SameSite=Lax; Path=/` })
     return void res.end(readFileSync('test/playground.html', 'utf8').replace('/*DATA*/{}', () => JSON.stringify({ chats, shops: demo.sellers.map((s: { name: string; type: string }) => `${s.name} (${s.type})`), shop: demo.sellers.indexOf(seller) }).replaceAll('<', '\\u003c')))
   }
-  // One page to try every part by hand. WhatsApp links open the same page.
-  if (DEMO && req.method === 'GET' && (url.pathname === '/try' || (path.length === 2 && ['o', 'q', 'studio'].includes(path[0]!)))) {
-    const shops = JSON.parse(readFileSync('.local/demo.json', 'utf8')).sellers.map((s: { name: string; handle: string; type: string }, i: number) => ({ phone: `900000000${i + 1}`, handle: s.handle, name: `${s.name} (${SHOP_TYPES[s.type]!.name})` }))
-    return void res.writeHead(200, { ...HEADERS, 'content-type': 'text/html; charset=utf-8' }).end(readFileSync('test/try.html', 'utf8').replace('/*DATA*/{}', () => JSON.stringify({ types: SHOP_TYPES, demo: [...shops, { phone: '9999999999', name: 'You, the admin' }] }).replaceAll('<', '\\u003c')))
-  }
   if (DEMO && req.method === 'GET' && url.pathname === '/demo/whatsapp') return reply(res, 200, existsSync(PRETEND_FILE) ? readFileSync(PRETEND_FILE, 'utf8').trim().split('\n').slice(-8).reverse().map(l => JSON.parse(l)) : [])
-  if (DEMO && req.method === 'GET' && path[0] === 'c' && path.length === 2) return void res.writeHead(200, { ...HEADERS, 'content-type': 'text/html; charset=utf-8' }).end(readFileSync('test/buyer.html'))
+  if (req.method === 'GET') { const page = await screen(url.pathname, path); if (page) return void res.writeHead(200, page.head).end(page.body) }
   throw new AppError('NOT_FOUND', 404)
 }
 
