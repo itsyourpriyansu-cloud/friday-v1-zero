@@ -25,6 +25,10 @@ export function start() {
 export async function reset(database: 'thezeroapp' | `thezeroapp_test${string}`) {
   const admin = new pg.Client(owner('postgres'))
   await admin.connect()
+  // One at a time: several test parts start together, and on a new database they would all create this user at once.
+  await admin.query(`select pg_advisory_lock(hashtext('app_user'))`)
+  if (!(await admin.query(`select from pg_roles where rolname = 'app_user' and rolcanlogin`)).rowCount) await admin.query(`do $$ begin create role app_user login; exception when duplicate_object then alter role app_user login; end $$`)
+  await admin.query(`select pg_advisory_unlock(hashtext('app_user'))`)
   await admin.query(`drop database if exists ${database} with (force)`)
   await admin.query(`create database ${database}`)
   await admin.end()
@@ -32,7 +36,6 @@ export async function reset(database: 'thezeroapp' | `thezeroapp_test${string}`)
   await db.connect()
   try {
     await db.query(readFileSync('db/schema.sql', 'utf8'))
-    await db.query('alter role app_user login')
     const demo = await seed(db)
     if (database === 'thezeroapp') await dress(db, '.local/photos')
     return demo

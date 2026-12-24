@@ -25,7 +25,7 @@ const queue = Object.entries(parts).map(([name, args], i) => () => new Promise<b
     console.log(`${code ? '✖' : '✔'} ${name}${count('pass') ? `: ${count('pass')} passed, ${count('fail')} failed` : ''}, ${((performance.now() - began) / 1000).toFixed(0)} s`)
     for (const l of lines) if (code || (/^ℹ/.test(l) && !/^ℹ (?:tests|suites|pass|fail|cancelled|skipped|todo|duration_ms) /.test(l))) console.log('   ' + l)
     // On GitHub the reason is shown on the run's page, so nobody has to search the log.
-    if (code && process.env.GITHUB_ACTIONS) console.log(`::error title=${name}::${lines.filter(l => /✖|Error|\.test\.ts:|^\s+(?:actual|expected|[+-]) /.test(l)).slice(0, 25).join('%0A')}`)
+    if (code && process.env.GITHUB_ACTIONS) console.log(`::error title=${name}::${lines.filter(l => /✖ failing|[Ee]rror|\.test\.ts:|^\s+(?:actual|expected|[+-]) /.test(l)).slice(0, 25).join('%0A')}`)
     done(!code)
   })
 }))
