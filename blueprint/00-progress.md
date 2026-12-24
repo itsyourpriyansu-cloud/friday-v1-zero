@@ -72,6 +72,7 @@ Checked against the code on 24 December 2026. **Yes, ready for you to test on th
 | 24 Dec | A shop type is a set of rules. Electronics and "any other shop" added | [19, section 1](19-layers-and-shop-types.md#1-a-type-is-a-set-of-rules) |
 | 24 Dec | AI version 4, trained for each type. Sellers can add their own details | [19, section 5](19-layers-and-shop-types.md#5-the-weak-ai-what-was-wrong-and-the-fix) |
 | 24 Dec | One page to try everything by hand, and a test guide | [20](20-test-guide.md) |
+| 24 Dec | Honest check of rivals, moat and business risks | [02](02-market-moat-money.md#moat-the-honest-version) |
 | 23 Dec | AI version 2: understands chatty messages | [15, section 6](15-how-the-ai-learns.md#what-we-did-about-it-version-2) |
 
 ## Waiting for you
@@ -79,6 +80,9 @@ Checked against the code on 24 December 2026. **Yes, ready for you to test on th
 - [ ] Say yes or no to keeping cleaned questions for 12 months, for learning only ([15](15-how-the-ai-learns.md#3-what-to-save-from-each-real-chat))
 - [ ] Decide: only our own model for version 1, or a small paid helper for messages it does not understand ([18, section 10](18-architecture-and-audit.md#10-what-it-costs))
 - [ ] **Do the 12 tests in [20-test-guide.md](20-test-guide.md) and send me the results**
+- [ ] **Talk to 10 sellers before the live version.** Why: [02](02-market-moat-money.md#what-to-fix-in-the-business-most-urgent-first)
+- [ ] Decide: sell to one kind of shop first, or all six at once
+- [ ] Make the GitHub project private
 - [ ] Try the seller's assistant: `npm run demo`, then ask "What are my tasks today?"
 - [ ] Open a Meta business account, so WhatsApp can be tested for real ([09](09-whatsapp-and-alerts.md#6-setting-it-up))
 - [ ] Collect about 100 real buyer questions from different kinds of shops, with permission and without names or numbers
