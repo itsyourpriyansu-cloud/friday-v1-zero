@@ -4,7 +4,9 @@ import { COMMON, SHOP_TYPES } from '../../shop-types.ts'
 import { fold } from './text.ts'
 import type { Language } from './topics.ts'
 
-export type Listing = { title: string; about: string; fromPaise: number | null; prices: { label: string; paise: number; stock?: number | null }[]; details: Record<string, unknown> }
+export type Listing = { title: string; about: string; fromPaise: number | null; prices: { label: string; paise: number; stock?: number | null }[]; details: Record<string, unknown>
+  /** Agreed with this one buyer and not on the shop's page. */
+  custom?: boolean }
 type Words = [en: string, hi: string, te: string]
 
 const rupees = (paise: number) => '₹' + (paise / 100).toLocaleString('en-IN')
@@ -105,9 +107,13 @@ export function matches<T extends { title: string }>(message: string, listings: 
   const best = Math.max(0, ...scores)
   return { found: best ? listings.filter((_, i) => scores[i]! > best - 0.01) : [], best }
 }
-/** The one listing a message names, or nothing when none or several fit equally. */
-export function named<T extends { title: string }>(message: string, listings: T[]): T | undefined {
-  const { found, best } = matches(message, listings)
+const DETAIL = /\b(?:works?|materials?|fabric|colou?rs?|sizes?|weight|files?|warranty|specs?|condition|includ\w*)\b/gi, MINE = /\b(?:my|mera|meri|mere|naa)\b/i
+/** The one listing a message names, or nothing when none or several fit equally. "My blouse" is the blouse this buyer agreed on, not the nearest one on the page. */
+export function named<T extends { title: string; custom?: boolean }>(message: string, listings: T[]): T | undefined {
+  const own = listings.filter(l => l.custom)
+  // "What work is on my blouse?" must not name "Bridal blouse with maggam work".
+  const { found, best } = matches(own.length ? message.replace(DETAIL, ' ') : message, MINE.test(message) && matches(message, own).best ? own : listings), theirs = found.filter(l => l.custom)
+  if (theirs.length) return theirs.length === 1 ? theirs[0] : undefined
   return best >= 0.5 && found.length === 1 ? found[0] : undefined
 }
 
@@ -139,7 +145,7 @@ export function fromListings(topic: string, language: Language, message: string,
     // "Send your rate card" gets the list. A price for something not listed goes to the seller.
     if (tokens(message).length) return undefined
     if (topic === 'newprice') for (const line of earlier) { const l = named(line, listings); if (l) return say(topic, language, l) }
-    const all = listings.map(l => { const p = topic === 'newprice' ? price(l)?.[0].replace(/, the final.*/, '') : ''; return p === undefined ? '' : `${l.title}${p && ` ${p}`}` }).filter(Boolean)
+    const all = listings.filter(l => !l.custom).map(l => { const p = topic === 'newprice' ? price(l)?.[0].replace(/, the final.*/, '') : ''; return p === undefined ? '' : `${l.title}${p && ` ${p}`}` }).filter(Boolean)
     return all.length > 6 ? undefined : { reply: { en: ['This is what we have: {{listing_all}}.'], hi: ['Humare paas yeh hai: {{listing_all}}.'], te: ['Maa daggara ivi unnayi andi: {{listing_all}}.'] }[language], facts: { listing_all: all.join('; ') } }
   }
   for (const line of earlier) { const l = named(line, listings); if (l) return say(topic, language, l) }

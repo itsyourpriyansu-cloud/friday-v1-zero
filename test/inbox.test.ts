@@ -226,6 +226,40 @@ test('the switch: by itself, always Instagram, or only in the app, and never to 
   await no('CHAT_NOT_FOUND', 'PUT', at(other, `chats/${chatId}/place`), { to: 'auto' }, other.session)
 })
 
+test('the AI answers from what this buyer agreed on, never from the page item that sounds nearest', async () => {
+  const s = shopOf('boutique'), ask = async (p: Person, text: string): Promise<string> => {
+    await act(p, 'dm', text); const r = await row(s, p)
+    await say(s, r.chatId, 'Let me check'); await settle(); return r.draft?.body ?? r.group         // the seller answers, so each question stands alone
+  }
+  const send = async (p: Person, more: object) => { const { chatId } = await row(s, p); await ok('POST', at(s, `chats/${chatId}/quote`), price(s, more), s.session); await settle(); return linkIn((await got(p)).at(-1)!, 'q')! }
+  const accept = (link: string, version: string, n: number) => ok('POST', `/api/quotes/${link}/accept`, { screenKey: randomUUID(), version, name: 'Sana', phone: `94000020${n}` })
+  const page = (await ok('GET', `/api/shops/${s.handle}`)).items.map((i: any) => i.title) as string[]
+  assert.ok(page.some(t => /blouse/i.test(t)) && !page.includes('Wedding blouse'), 'the page has another blouse, so mixing up is possible')
+
+  // The real mistake of 24 December: before the yes, and after it.
+  const p = someone(s); await act(p, 'dm', 'Can you stitch a blouse like this for a wedding?')
+  const link = await send(p, { item: 'Wedding blouse', included: 'Stitching and\n lining' })
+  assert.match(await ask(p, 'Is lining included?'), /Wedding blouse: Stitching and lining\./)
+  await accept(link, 'main', 11)
+  assert.match(await ask(p, 'What all is included?'), /Wedding blouse: Stitching and lining\./)
+  // The agreement does not say, so the seller is asked. Another item, by its name, is still answered from the page.
+  assert.equal(await ask(p, 'What work is on the blouse?'), 'needs_you')
+  const other = page.find(t => /anarkali/i.test(t))!; assert.ok((await ask(p, `What is included in the ${other}?`)).includes(other))
+  // Nothing in the list of what we sell comes from one buyer's order.
+  assert.ok(!(await ask(p, 'Please send your rate card')).includes('Wedding blouse'))
+
+  // Two versions are open, so nobody knows which one they mean. After the yes, it is the one they chose.
+  const two = someone(s); await act(two, 'dm', 'Hi, I need a party blouse')
+  const both = await send(two, { item: 'Party blouse', included: 'Stitching, lining and handwork', simple: { totalPaise: 500_000, included: 'Stitching only' } })
+  assert.equal(await ask(two, 'Is lining included?'), 'needs_you')
+  await accept(both, 'simple', 12); assert.match(await ask(two, 'Is lining included?'), /Party blouse: Stitching only\./)
+
+  // An item from the page, with other terms: the agreement wins over the page.
+  const blouse = page.find(t => /blouse/i.test(t))!, three = someone(s); await act(three, 'dm', 'Hi, I need a blouse')
+  await send(three, { item: blouse, included: 'Stitching without lining' })
+  const said = await ask(three, 'Is lining included?'); assert.ok(said.includes(`${blouse}: Stitching without lining.`), said)
+})
+
 test('comments: praise makes no work, one private answer each, old ones public only, a changed price is shown again', async () => {
   const s = shopOf('general'), post = 'Hand-painted vase'
   for (const nice of ['So pretty 😍', '❤️❤️', 'beautiful work akka', 'Nice']) await act(someone(s), 'comment', nice, { post })

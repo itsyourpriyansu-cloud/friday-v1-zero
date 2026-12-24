@@ -81,6 +81,7 @@ Checked against the code on 24 December 2026. **Yes, ready for you to test on th
 | 24 Dec | Linktree, its customers, Indian rivals and our free plan | [23](23-linktree-and-free-plan.md) |
 | 24 Dec | Voice assistant: needed or not, Amazon or open source, and the cost | [24](24-voice-assistant.md) |
 | 24 Dec | Your screen plan checked, real bugs fixed, and private numbers on how the screens feel | [25](25-screen-check-and-numbers.md) |
+| 24 Dec | The AI answers about a custom order from what you agreed in the quote, never from the item on the page that sounds nearest | [12, section 2](12-ai-limits-and-edge-cases.md#when-a-buyer-asks-about-their-own-order) |
 | 24 Dec | An off switch for written replies, for one shop or all, and a page of replies marked as wrong | [17, section 6](17-the-backbone.md#6-how-you-control-it-as-the-founder) |
 | 24 Dec | A seller can move an order's date and the buyer is told. Two tabs can no longer save over each other | [12, section 2](12-ai-limits-and-edge-cases.md#2-when-the-seller-changes-something) |
 | 24 Dec | A switch for where replies go: Automatic, always Instagram, or only in the app. Every state has a screen | [21, section 10](21-one-inbox-and-order-engine.md#10-where-every-message-goes) |
@@ -122,7 +123,6 @@ Checked against the code on 24 December 2026. **Yes, ready for you to test on th
 | Dark mode, and one live line for the whole studio | After 20 sellers |
 | An outside security check | Before real buyers |
 | Alerts for you: waiting too long, many edits, AWS bill | Before real sellers get AI |
-| Answers about a custom order can describe a similar item from the shop list instead. Found on 24 December 2026: "Is lining included?" | With the next AI version |
 | The seller's AI dashboard, and the learning parts listed in [15](15-how-the-ai-learns.md#8-to-build-before-the-first-real-training) | Before real sellers get AI |
 
 ## Next for the AI

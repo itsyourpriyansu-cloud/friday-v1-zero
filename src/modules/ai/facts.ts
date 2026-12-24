@@ -47,6 +47,28 @@ export async function shopFacts(db: PoolClient, storeId: string) {
   return { facts, listings, shop: s.vertical as string }
 }
 
+/** The shop's page, with what this buyer agreed on in its place. Without this, "is lining included?" is answered from the page item that sounds nearest. */
+async function withAgreed(db: PoolClient, chat: { person_id: string | null; order_id: string | null; quote_id: string | null; titles: string[] | null }, page: Listing[]): Promise<Listing[]> {
+  const quotes: { title: string; included: string | null; simple: boolean }[] = (await db.query(`select q.brief->>'item' title, q.chosen is distinct from 'main' and q.simple_terms is not null simple,
+      case when o.state in ('expired','cancelled') then null when q.chosen = 'simple' then q.simple_terms->>'included'
+        when q.status = 'accepted' or (q.status = 'sent' and q.expires_at > now() and q.simple_terms is null) then q.terms->>'included' end included
+    from quotes q left join orders o on o.quote_id = q.id
+    where q.id = $1 or o.id = $2 or (q.person_id = $3 and case when o.id is null then q.status in ('requested','sent') else o.state not in ('completed','cancelled','expired') end)
+    order by q.created_at desc limit 10`, [chat.quote_id, chat.order_id, chat.person_id])).rows
+  const listings = [...page], used = new Set<string>()
+  for (const { title, included, simple } of [...quotes, ...(chat.titles ?? []).map(title => ({ title, included: null, simple: false }))]) {
+    const i = listings.findIndex(l => l.title === title), l = listings[i]
+    // Two agreements with one name: nobody can tell which is meant, so the seller says what is included.
+    if (used.has(title)) { if (included !== null) listings[i] = { ...l!, about: '' }; continue }
+    const about = included?.replace(/\s+/g, ' ').trim() ?? ''
+    if (!l) listings.push({ title, about, fromPaise: null, prices: [], details: {}, custom: true })
+    // A simpler version leaves something out, so the page's details may not be true for it.
+    else if (quotes.some(q => q.title === title)) listings[i] = { ...l, about, details: simple ? {} : { ...l.details, includes: undefined } }
+    used.add(title)
+  }
+  return listings
+}
+
 /** Everything the AI may use. Phone, email, address, sizes and health notes are not read at all. It is told only the names of the facts. Our code puts the values in afterwards. */
 export async function readContext(db: PoolClient, chatId: string): Promise<Context | undefined> {
   const chat = (await db.query(`select c.store_id, c.last_seq, c.facts_rev + s.facts_rev facts_rev, s.vertical, coalesce(u.name, p.name) buyer, o.state, o.due_at,
@@ -55,12 +77,13 @@ export async function readContext(db: PoolClient, chatId: string): Promise<Conte
       (select jsonb_build_object('paise', amount_paise, 'at', captured_at) from payments where order_id = o.id and status = 'captured' and captured_at is not null order by captured_at desc limit 1) last_payment,
       o.total_paise, o.paid_paise, o.cash_paise,
       (select string_agg(title, ', ' order by title) from order_items where order_id = o.id) items,
-      q.status quote_status, q.brief->>'item' asked_item, q.total_paise quote_total, q.advance_paise quote_advance, q.expires_at
+      q.status quote_status, q.brief->>'item' asked_item, q.total_paise quote_total, q.advance_paise quote_advance, q.expires_at,
+      c.person_id, o.id order_id, q.id quote_id, (select array_agg(title order by title) from order_items where order_id = o.id) titles
     from chats c join stores s on s.id = c.store_id left join channel_people p on p.id = c.person_id left join lateral deal_of(c.person_id) d on true
       left join orders o on o.id = coalesce(c.order_id, d.order_id) left join quotes q on q.id = coalesce(c.quote_id, d.quote_id) left join customers u on u.id = c.customer_id
     where c.id = $1`, [chatId])).rows[0]
   if (!chat) return undefined
-  const { facts, listings } = await shopFacts(db, chat.store_id)
+  const { facts, listings: page } = await shopFacts(db, chat.store_id), listings = await withAgreed(db, chat, page)
 
   // The buyer typed this name, so only one plain word of it is ever repeated.
   const name = /^\p{L}{2,20}(?=\s|$)/u.exec(chat.buyer?.trim() ?? '')?.[0]

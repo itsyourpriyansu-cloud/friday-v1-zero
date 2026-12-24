@@ -39,6 +39,21 @@ What can go wrong, what already protects you, and what is still open. Update thi
 | Moves a ready date the buyer was already told | Warns "Ananya was told 24 January", then shows the new date and the reason on their order page and messages them if they allow it. A full day is refused, and the buyer gets the same extra time to cancel | Yes |
 | Edits the same order in two tabs | The older tab is told, nothing is saved over, and it shows the newest order. This covers sizes, cash, price, date and cancelling | Yes |
 
+### When a buyer asks about their own order
+
+A custom blouse is not on the shop page. The AI used to look for the page item with the most similar name, so "Is lining included?" about a **Wedding blouse** described the **Bridal blouse**. In our check, this happened in 5 of the 6 types of shop.
+
+| The buyer asks | The AI answers |
+|---|---|
+| "Is lining included?", after your quote | Your own words from **What is included** in that quote |
+| About a page item you quoted with other terms | The quote. It beats the page |
+| Two versions are open, and they have not chosen | You answer. After their yes, the version they chose |
+| Fabric, work or colour, and the quote does not say it | You answer |
+| About another item, by its name | That item on the page, as before |
+| The item was renamed or hidden after they ordered | You answer |
+
+**So fill in "What is included" with care.** The AI repeats it word for word.
+
 ### Rules to keep, for every new feature
 
 1. **One source of truth.** The AI reads facts only from the database. Never from an old message or an old draft.

@@ -107,6 +107,20 @@ test('answers come from the listing of the item that was named', async () => {
   assert.equal(named('butterscoch', LISTINGS.bakery!)?.title, 'Butterscotch cake', 'one missing letter')
 })
 
+test('a custom order in every type of shop is answered from the agreement, never from an item on the page', async () => {
+  for (const [shop, custom] of Object.entries({ full: 'Wedding blouse', bakery: 'Unicorn cake', salon: 'Festival nails', services: 'Bakery logo', electronics: 'Gaming earbuds', general: 'Garden vase' })) {
+    const facts = { ...SCENES[shop]!, item: custom, order_summary: custom }, page = LISTINGS[shop]!, theirs = { title: custom, about: 'As we agreed', fromPaise: null, prices: [], details: {}, custom: true }, word = custom.split(' ')[1]!
+    const ask = async (unanswered: string) => {
+      const a = await topics({ shop: shopOf(shop), lastSeq: 1, factsRev: 0, history: [{ sender: 'buyer', text: unanswered }], unanswered, facts, listings: [...page, theirs] }), r = checkAndFill(a.reply, { ...facts, ...a.facts })
+      return a.action === 'reply' && r.ok ? r.body : 'seller'
+    }
+    assert.equal(await ask('What all is included?'), `${custom}: As we agreed.`)
+    for (const q of [`What is included in my ${word}?`, `What is my ${word} made of?`, `What work is on my ${word}?`, `Is my ${word} eggless?`, `How many people does my ${word} serve?`, `Which colours does my ${word} have?`, `What warranty does my ${word} have?`, `Which files do I get with my ${word}?`, `How much is a ${word}?`]) {
+      const said = await ask(q); assert.ok(!page.some(l => said.includes(l.title)), `${shop}, ${q}: ${said}`)
+    }
+  }
+})
+
 test('the same question twice is not answered with the same sentence, and names are used once', async () => {
   const first = await chat('bakery', 'Hi, how much is left to pay?'), second = await chat('bakery', 'Hi, how much is left to pay?', first, 'Hi, how much is left to pay?')
   assert.match(first, /^Hi Divya! /); assert.notEqual(first, second); assert.ok(second.includes('₹1,600') && !second.includes('Divya'))
