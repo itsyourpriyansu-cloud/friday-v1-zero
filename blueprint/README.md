@@ -35,6 +35,7 @@ You earn a monthly subscription. You never touch the buyer's money.
 | [18-architecture-and-audit.md](18-architecture-and-audit.md) | **The whole AI system checked honestly:** the seller's assistant, permissions, security, tools chosen, graphics cards, and every cost |
 | [19-layers-and-shop-types.md](19-layers-and-shop-types.md) | **One app for every kind of shop:** the rules of each type, the layers, why no FastAPI, and how the AI was fixed |
 | [20-test-guide.md](20-test-guide.md) | **Do this next:** 12 tests by hand, the AI test, and what to send back |
+| [21-one-inbox-and-order-engine.md](21-one-inbox-and-order-engine.md) | **Plan, not built:** Instagram, Facebook and WhatsApp messages and comments in one inbox, with rules, costs and free projects to learn from |
 | [schema.sql](../db/schema.sql) and [schema.check.sql](../db/schema.check.sql) | The database, and the test that proves its rules |
 
 ## The six things to know

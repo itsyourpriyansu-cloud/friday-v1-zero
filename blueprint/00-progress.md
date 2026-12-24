@@ -72,6 +72,7 @@ Checked against the code on 24 December 2026. **Yes, ready for you to test on th
 | 24 Dec | A shop type is a set of rules. Electronics and "any other shop" added | [19, section 1](19-layers-and-shop-types.md#1-a-type-is-a-set-of-rules) |
 | 24 Dec | AI version 4, trained for each type. Sellers can add their own details | [19, section 5](19-layers-and-shop-types.md#5-the-weak-ai-what-was-wrong-and-the-fix) |
 | 24 Dec | One page to try everything by hand, and a test guide | [20](20-test-guide.md) |
+| 24 Dec | Plan and costs for one inbox: Instagram, Facebook, WhatsApp, comments. **Not built** | [21](21-one-inbox-and-order-engine.md) |
 | 24 Dec | Honest check of rivals, moat and business risks | [02](02-market-moat-money.md#moat-the-honest-version) |
 | 23 Dec | AI version 2: understands chatty messages | [15, section 6](15-how-the-ai-learns.md#what-we-did-about-it-version-2) |
 
@@ -82,6 +83,7 @@ Checked against the code on 24 December 2026. **Yes, ready for you to test on th
 - [ ] **Do the 12 tests in [20-test-guide.md](20-test-guide.md) and send me the results**
 - [ ] **Talk to 10 sellers before the live version.** Why: [02](02-market-moat-money.md#what-to-fix-in-the-business-most-urgent-first)
 - [ ] Decide: sell to one kind of shop first, or all six at once
+- [ ] Say yes or no to building the pretend version of the one inbox, Instagram first ([21, section 7](21-one-inbox-and-order-engine.md#7-the-plan-in-order))
 - [ ] Make the GitHub project private
 - [ ] Try the seller's assistant: `npm run demo`, then ask "What are my tasks today?"
 - [ ] Open a Meta business account, so WhatsApp can be tested for real ([09](09-whatsapp-and-alerts.md#6-setting-it-up))

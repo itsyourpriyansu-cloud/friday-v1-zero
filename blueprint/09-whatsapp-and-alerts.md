@@ -2,6 +2,8 @@
 
 **The rule:** every customer message appears in the app **and** goes to WhatsApp, with one link that opens the right page. The app is the full record. WhatsApp is the tap on the shoulder.
 
+**New on 24 December:** a plan for answering buyers on Instagram, Facebook and the seller's own WhatsApp from one inbox is in [21](21-one-inbox-and-order-engine.md). This page stays the plan for alerts from our own number.
+
 ## 1. What each plan gets
 
 **Version 1 has one plan.** Every shop gets the alerts in "Built so far" below, under the TheZeroApp name. The table is for later.

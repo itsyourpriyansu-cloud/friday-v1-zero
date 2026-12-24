@@ -51,6 +51,8 @@ I did not check salon booking apps this time. That market has older and bigger c
 | Advance, daily limit, frozen quote, balance before handover, all enforced by the database | Yes, but slower | Getting money and dates right is hard to do well, easy to promise |
 | Our training examples | Yes | Written by us, with no real messages. Not special yet |
 
+**The goal in one line:** from comment to paid order, on one screen, and it remembers every customer. Your workflow idea, planned in [21](21-one-inbox-and-order-engine.md).
+
 **Four things can become a moat. All of them need real sellers, not more code.**
 
 | Moat | How strong | How it forms | Start by | Measure |
@@ -58,7 +60,7 @@ I did not check salon booking apps this time. That market has older and bigger c
 | **1. The shop's memory** | Strongest | Each customer's sizes, past outfits, quotes and dues live here. A second order takes one minute. Leaving means starting again | Making repeat orders very fast | Repeat orders for each shop |
 | **2. Trust in one local circle** | Strong, and big companies dislike this work | You set up each shop yourself. Sellers bring sellers | 15 shops of one kind in one city | Share of new sellers who were referred |
 | **3. Proven orders and reviews** | Medium | Only paid orders can review | Asking for a review after every handover | Reviews for each shop |
-| **4. Real order knowledge** | Medium, later | With permission: which quotes win, usual prices, busy dates, real Hindi and Telugu questions | Saving permission properly from the first shop | Real questions collected |
+| **4. Real order knowledge** | Medium, later | With permission: which quotes win, usual prices, busy dates, real Hindi and Telugu questions from **our own chat**. WhatsApp's terms do not let its messages train a shared AI ([21](21-one-inbox-and-order-engine.md#3-metas-rules)) | Saving permission properly from the first shop | Real questions collected |
 
 Let sellers export their customer list at any time. A moat should come from being useful, not from locking people in.
 
@@ -70,7 +72,7 @@ Let sellers export their customer list at any time. A moat should come from bein
 | 2 | **Our message is old.** "0% commission" and "AI" sound like everyone else | Sell the result: **"No more lost advances, double-booked dates or unpaid balances."** AI becomes a small extra |
 | 3 | **Six kinds of shop is good for the code, but bad for selling.** Each has its own rivals, words and circles | The app keeps all six. **You sell to one kind first.** My pick: custom boutiques |
 | 4 | **₹799 a month looks expensive** beside ₹29 and a free 100 orders | Test one yearly price with setup included, such as ₹4,999 for the first 15. [Kae Capital](https://kae-capital.com/blog/how-to-sell-to-indian-smbs/) says Indian businesses prefer one clear yearly price, and fewer than 20% use auto-pay. Its firms are bigger than ours, so test it |
-| 5 | **Buyers live in WhatsApp, and our chat is a separate page** | Make "send my link" one tap. Measure how many buyers open it. If few do, connect WhatsApp before building more |
+| 5 | **Buyers live in WhatsApp, and our chat is a separate page** | One inbox for Instagram, Facebook, WhatsApp and our chat, Instagram first. Planned in [21](21-one-inbox-and-order-engine.md) |
 | 6 | **We depend on Cashfree and Meta** | Own UPI already works as a backup. Get Cashfree's answers in writing ([06](06-your-next-steps.md)) |
 | 7 | **Tax, food licence and keeping the advance are unanswered** | An accountant and a lawyer, before the first real order |
 | 8 | **The code and this plan are public on GitHub** | Make the project private. The plan names our prices, rivals and weak points |
