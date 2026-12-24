@@ -6,6 +6,10 @@ updates:
       interval: "weekly"
       day: "sunday"
     open-pull-requests-limit: 5
+    ignore:
+      # We run Node 24, so its types must stay 24 as well.
+      - dependency-name: "@types/node"
+        update-types: ["version-update:semver-major"]
     commit-message:
       prefix: "chore(deps)"
 
