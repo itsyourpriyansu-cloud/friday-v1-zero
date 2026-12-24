@@ -40,7 +40,7 @@ Checked against the code on 24 December 2026. **Yes, ready for you to test on th
 | AWS, backups, alarms, outside security check | **Missing** |
 | The real screens for buyer, seller and you | Done in English ([list](21-one-inbox-and-order-engine.md#the-screens)) |
 | Instagram, Facebook and WhatsApp in one inbox | Done with pretend channels. The real ones wait for Meta's approval |
-| Ordinary links on the shop page, such as YouTube | **Missing.** Needed before we can replace a Linktree ([23](23-linktree-and-free-plan.md)) |
+| Ordinary links on the shop page, such as YouTube | Built on 24 December 2026: up to 10 links, under More, Links. https only |
 
 ## Finished
 
@@ -87,7 +87,7 @@ Checked against the code on 24 December 2026. **Yes, ready for you to test on th
 
 - [ ] Say yes or no to keeping cleaned questions for 12 months, for learning only ([15](15-how-the-ai-learns.md#3-what-to-save-from-each-real-chat))
 - [ ] Decide: only our own model for version 1, or a small paid helper for messages it does not understand ([18, section 10](18-architecture-and-audit.md#10-what-it-costs))
-- [ ] Decide: add ordinary links to the shop page next, so a seller can leave Linktree ([23](23-linktree-and-free-plan.md#how-to-win-step-by-step))
+- [x] Decide: add ordinary links to the shop page next, so a seller can leave Linktree: yes, built ([23](23-linktree-and-free-plan.md#how-to-win-step-by-step))
 - [ ] **Do the 12 tests in [20-test-guide.md](20-test-guide.md) and send me the results**
 - [ ] **Talk to 10 sellers before the live version.** Why: [02](02-market-moat-money.md#what-to-fix-in-the-business-most-urgent-first)
 - [ ] Decide: sell to one kind of shop first, or all six at once
@@ -110,6 +110,7 @@ Checked against the code on 24 December 2026. **Yes, ready for you to test on th
 | Warn when the same order is edited in two tabs | With order screens |
 | The seller sends a photo from our chat | With real Instagram |
 | Smaller copies of photos, so the shop page loads fast | With AWS |
+| The design system's font, Manrope, is not in the app yet, so screens show Segoe UI or the phone's own font. Body text is 15, and the design says 17. Do both together, because Manrope is wider | Before real buyers. The font is free: one 165 KB file from Google Fonts |
 | Pages for the assistant, change history and team | With the chat screen |
 | An outside security check | Before real buyers |
 | Pages for the on and off switches, per shop and for everyone, and alerts | Before real sellers get AI |

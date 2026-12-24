@@ -7,7 +7,7 @@
 1. **You cannot beat Linktree at being a list of links.** It is free, known and used by a claimed [70 million plus](https://linktr.ee/s/pricing) people.
 2. **You can beat it at taking an order in India.** India is **not** on [its list of countries where people can sell](https://linktr.ee/help/articles/11126119-who-can-use-linktree-s-earn-features) (their page, updated 14 October 2026).
 3. **Your real rivals are Indian and already cheap or free:** SuperProfile, OrderMatrix, Topmate and Zorcha.
-4. **We have one gap to close first:** our shop page cannot hold ordinary links yet, such as YouTube or a map. A seller cannot replace their Linktree without it.
+4. **The first gap is closed:** our shop page now holds up to 10 ordinary links, such as YouTube or a map. A seller can replace their Linktree with it.
 
 ## What Linktree sells
 
@@ -44,7 +44,7 @@ Their page speaks to creators and musicians and shows artists, a sports team and
 
 | | Linktree in India | TheZeroApp |
 |---|---|---|
-| Ordinary links | **Yes, better than us** | **Not yet** |
+| Ordinary links | **Yes, better than us** | Yes, up to 10, as simple buttons |
 | Looks and themes | **Many** | One |
 | Known and trusted | **Yes** | No |
 | Phone app | **Yes** | Works in the browser |
@@ -74,7 +74,7 @@ You decided 15 orders a month free, then a paid plan, with one plan at ₹399 fo
 | Free, for ever | Paid |
 |---|---|
 | Shop page with items, prices, photos | Everything in Free |
-| **Ordinary links on the page** (to build) | More than 15 orders a month |
+| **Ordinary links on the page**, up to 10 | More than 15 orders a month |
 | Free dates, advance, order page, reviews | One inbox for Instagram, Facebook and WhatsApp |
 | Any number of price requests | Replies written and approved in bulk |
 | Our own chat, and the task list | Reminders for unpaid balances |
@@ -102,7 +102,7 @@ So a free shop costs almost no rupees. It costs help. **Limit new free shops to 
 
 | Step | What | Why |
 |---|---|---|
-| 1 | Add ordinary links to the shop page | Then a seller can swap one bio link for ours |
+| 1 | Add ordinary links to the shop page. **Done** | Then a seller can swap one bio link for ours |
 | 2 | "Bring my Linktree": paste the address, we copy the links | Moving takes a minute. Check Linktree's terms first |
 | 3 | Set up the first 15 shops yourself, sitting with them | A half-empty page sells nothing |
 | 4 | The small line on free pages | Every buyer sees it. Some of them sell too |

@@ -117,6 +117,14 @@ test('joining: each type of shop is built from nothing, and goes live only after
   await no('HANDLE_TAKEN', 'POST', '/api/shops', { type: 'salon', handle: 'test_salon', name: 'X', city: 'H', area: 'J' }, made.salon!.session)
   await no('HANDLE_TAKEN', 'POST', '/api/shops', { type: 'salon', handle: 'admin', name: 'X', city: 'H', area: 'J' }, made.salon!.session)
   await no('BAD_INPUT', 'PUT', made.salon!.at('shop'), { fssai: '12345678901234' }, made.salon!.session)
+  // The seller's other links: a real https site only, at most 10, and in the seller's own order.
+  const shop = made.salon!, links = (urls: string[]) => ({ links: urls.map((url, i) => ({ title: `Link ${i}`, url })) })
+  await ok('PUT', shop.at('shop'), links(['youtube.com/@me', 'https://maps.app.goo.gl/x?a=1']), shop.session)
+  assert.deepEqual((await ok('GET', `/api/shops/${shop.handle}`)).links.map((l: { url: string }) => l.url), ['https://youtube.com/@me', 'https://maps.app.goo.gl/x?a=1'])
+  for (const bad of ['javascript:alert(1)', 'data:text/html,x', 'http://site.com', 'https://bank.com@evil.com', 'https://127.0.0.1/x', 'localhost', 'two words', '']) await no('BAD_INPUT', 'PUT', shop.at('shop'), links([bad]), shop.session)
+  await no('BAD_INPUT', 'PUT', shop.at('shop'), links(Array(11).fill('site.com')), shop.session)
+  await no('BAD_INPUT', 'PUT', shop.at('shop'), { links: [{ title: ' ', url: 'site.com' }] }, shop.session)
+  await ok('PUT', shop.at('shop'), { links: [] }, shop.session)
   await no('MINUTES_NEEDED', 'POST', made.salon!.at('items'), { title: 'No length', live: true, sizes: [{ pricePaise: 5000 }] }, made.salon!.session)
 })
 

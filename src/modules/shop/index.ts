@@ -58,7 +58,7 @@ export const askToGoLive = (who: Member) => withStore(who.storeId, async db => {
 export const settings = (who: Member) => withStore(who.storeId, async db => {
   const s = (await db.query(`select id, handle, name, vertical "type", status, city, area_label "area", instagram, whatsapp_number "whatsapp", fssai_number "fssai", lead_time_hours "leadTimeHours",
       cancel_cutoff_hours "cancelCutoffHours", advance_percent "advancePercent", to_char(opens_at, 'HH24:MI') "opens", to_char(closes_at, 'HH24:MI') "closes", closed_weekdays "closedWeekdays", default_cap "limit",
-      theme, auto_drafts "autoDrafts", (select jsonb_build_object('mode', mode, 'status', status, 'upi', upi_vpa) from payment_connections) "payments",
+      theme, links, auto_drafts "autoDrafts", (select jsonb_build_object('mode', mode, 'status', status, 'upi', upi_vpa) from payment_connections) "payments",
       (select jsonb_build_object('status', status, 'reason', reason) from creator_applications where asked_store_id = s.id order by created_at desc limit 1) "application",
       (select jsonb_agg(jsonb_build_object('id', id, 'name', name, 'active', is_active) order by name) from resources) "bookedWith" from stores s where id = $1`, [who.storeId])).rows[0]
   const address = (await db.query('select * from address_for_member($1, $2)', [who.storeId, who.userId])).rows[0]
@@ -66,6 +66,12 @@ export const settings = (who: Member) => withStore(who.storeId, async db => {
 })
 const http = (v: unknown) => { const t = text(v, 'map', 300); if (!t.startsWith('https://')) throw new AppError('BAD_INPUT', 400, { field: 'map' }); return t }
 
+/** A link the seller shows to everyone. Only an https address of a real site: never code, a login inside the address, or a bare number. */
+function webAddress(v: unknown): string {
+  const t = text(v, 'link', 500), u = URL.parse(/^[a-z][a-z0-9+.-]*:/i.test(t) ? t : `https://${t}`)
+  if (u?.protocol !== 'https:' || u.username || u.password || !/\.[a-z][a-z0-9-]+$/i.test(u.hostname)) throw new AppError('BAD_INPUT', 400, { field: 'link' })
+  return u.href
+}
 /** Changes only what was sent. */
 export const saveSettings = (who: Member, b: Body) => withStore(who.storeId, async db => {
   const has = (k: string) => Object.hasOwn(b, k), set: [column: string, value: unknown][] = []
@@ -98,6 +104,7 @@ export const saveSettings = (who: Member, b: Body) => withStore(who.storeId, asy
     await usePhotos(db, [logo, cover].filter(p => p !== null), 'logo')
     set.push(['theme', { color, logo, cover }])
   }
+  if (has('links')) set.push(['links', JSON.stringify(list(b.links, 'links', 10).map(l => object(l, 'links')).map(l => ({ title: text(l.title, 'linkTitle', 30), url: webAddress(l.url) })))])
   if (has('open')) {
     if (now.status !== 'live' && now.status !== 'paused') throw new AppError('NOT_LIVE_YET', 409)
     set.push(['status', b.open === true ? 'live' : 'paused'])
@@ -220,7 +227,7 @@ export const studioDates = (who: Member, url: URL) => withStore(who.storeId, db 
 export type Shop = { id: string; handle: string; name: string; type: string; status: string; advancePercent: number; leadTimeHours: number; cancelCutoffHours: number; opens: string; closes: string; closedWeekdays: number[]; limit: number }
 /** A shop buyers may open. A closed one still shows, but takes no orders. */
 export async function publicShop(handle: string, forOrder = false): Promise<Shop & Record<string, unknown>> {
-  const s = (await pool.query(`select id, handle, name, vertical "type", status, city, area_label "area", instagram, whatsapp_number "whatsapp", fssai_number "fssai", theme, advance_percent "advancePercent", lead_time_hours "leadTimeHours",
+  const s = (await pool.query(`select id, handle, name, vertical "type", status, city, area_label "area", instagram, whatsapp_number "whatsapp", fssai_number "fssai", theme, links, advance_percent "advancePercent", lead_time_hours "leadTimeHours",
       cancel_cutoff_hours "cancelCutoffHours", to_char(opens_at, 'HH24:MI') "opens", to_char(closes_at, 'HH24:MI') "closes", closed_weekdays "closedWeekdays", default_cap "limit", approved_at "since"
     from stores where handle = $1 and status in ('live','paused')`, [handle.toLowerCase()])).rows[0]
   if (!s) throw new AppError('SHOP_NOT_FOUND', 404)

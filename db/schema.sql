@@ -51,6 +51,7 @@ create table stores (
   needs_fssai boolean not null default false,                -- a food shop
   fssai_number text check (fssai_number ~ '^[0-9]{14}$'),
   theme jsonb not null default '{}',
+  links jsonb not null default '[]' check (jsonb_typeof(links) = 'array' and jsonb_array_length(links) <= 10),   -- the seller's other links, shown to everyone
   facts_rev int not null default 0,                          -- goes up when a fact the AI uses changes
   auto_drafts boolean not null default true,                 -- replies are prepared before the seller asks
   instagram text check (instagram ~ '^[A-Za-z0-9._]{1,30}$'),

@@ -56,7 +56,8 @@ Write ✅ or ❌ in the last column.
 | 9 | Glaze Atelier: book a time. Try the same time as another buyer | That time is gone | |
 | 10 | Craft by Meera: ask for a price, pay the advance, and let Meera add a final file | The final file is locked until the balance is paid | |
 | 11 | Sign in with a new number and open a new shop. Then approve it at `/admin` | The shop is open | |
-| 12 | Do test 6 again on a **phone-sized** window, then a wide one | Nothing is cut off or hard to find | |
+| 12 | As Kavya, open **More, Links**. Add your YouTube. Then try an address starting with `http://` | The button is on Kavya's page and opens in a new tab. The `http://` one is refused, with a reason | |
+| 13 | Do test 6 again on a **phone-sized** window, then a wide one | Nothing is cut off or hard to find | |
 
 ## Test the AI in every type
 
