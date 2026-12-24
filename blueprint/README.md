@@ -4,7 +4,7 @@ Written 23 December 2026. This folder is the current plan. Where it disagrees wi
 
 ## What we are building, in plain words
 
-Instagram sellers (home bakers, boutiques, salons, freelancers) run their business inside DMs. They answer "price?" all day, chase payment screenshots, double-book dates and give strangers their home address.
+Instagram sellers (home bakers, boutiques, salons, freelancers, gadget shops and more) run their business inside DMs. They answer "price?" all day, chase payment screenshots, double-book dates and give strangers their home address.
 
 TheZeroApp gives each seller one link for their bio. Buyers see prices and free dates, pay an advance, and get the pickup address only after paying. The seller sees one clean list of what to make and when.
 
@@ -33,6 +33,8 @@ You earn a monthly subscription. You never touch the buyer's money.
 | [16-test-messages.md](16-test-messages.md) | **414 messages to test the AI with**, for every type of shop, and what it answered |
 | [17-the-backbone.md](17-the-backbone.md) | **The main idea of the AI:** listings, bulk approval, privacy, cost, and how you control it |
 | [18-architecture-and-audit.md](18-architecture-and-audit.md) | **The whole AI system checked honestly:** the seller's assistant, permissions, security, tools chosen, graphics cards, and every cost |
+| [19-layers-and-shop-types.md](19-layers-and-shop-types.md) | **One app for every kind of shop:** the rules of each type, the layers, why no FastAPI, and how the AI was fixed |
+| [20-test-guide.md](20-test-guide.md) | **Do this next:** 12 tests by hand, the AI test, and what to send back |
 | [schema.sql](../db/schema.sql) and [schema.check.sql](../db/schema.check.sql) | The database, and the test that proves its rules |
 
 ## The six things to know
@@ -50,7 +52,6 @@ Each can be changed. These are the ones worth your attention.
 
 | Decision | Why |
 |---|---|
-| Live order: boutique, bakery, services, then salon | Bakery reuses boutique's "how many per day" logic. Salon needs a calendar, which is the hardest part |
 | Buyers pay without logging in first | A login code before payment loses buyers. The private order link replaces it |
 | Later, when plans return: the free plan drops from 40 orders a month to 15 | Home bakers in one small 2015 article took 4 to 6 orders a week. At 40 free orders, most would never need to pay |
 | The seller never sees the buyer's 4-digit pickup code | The old screen showed it to the seller, which defeats the check |
@@ -64,7 +65,7 @@ All of them are in [07-your-decisions.md](07-your-decisions.md), stage by stage.
 | Payments | Cashfree, with its own checkout screen |
 | Business | Not registered yet. Registering now, steps in [06](06-your-next-steps.md) |
 | Budget | Under ₹1,000 a month. Demo first, live only when sellers commit |
-| First sellers | Custom-stitching boutiques in Hyderabad. ₹399 a month for the first 15 |
+| First sellers | Every kind of shop, in Hyderabad. ₹399 a month for the first 15 |
 | AI | Your own model, after the first live orders. Plan in [08](08-own-ai-model.md) |
 | New versions | Released group by group, with rollback |
 

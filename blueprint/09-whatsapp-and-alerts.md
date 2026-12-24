@@ -27,7 +27,9 @@ Ultra is still not sold at launch. Its own-number feature needs an extra approva
 | Private link that opens the same chat, for 30 days | Works |
 | STOP, delivered and read news, Meta's signature check | Written from Meta's documents and tested here. **Never run on the real service** |
 | Limit of 3,000 alerts a month for the whole platform | Works |
-| The other messages in section 2, the permission code and the automatic buttons | To build |
+| The other order messages, reminders, sign-in codes and the permission code | Work with a pretend WhatsApp |
+| Messages to the seller: new order, price request, cancelled, review and more | Work with a pretend WhatsApp |
+| The automatic buttons, email and phone alerts | To build |
 
 The alert never holds the message, a price or an address.
 

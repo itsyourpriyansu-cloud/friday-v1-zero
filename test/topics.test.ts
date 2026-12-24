@@ -6,9 +6,9 @@ import { REPLIES, topics } from '../src/modules/ai/topics.ts'
 import { checkAndFill } from '../src/modules/ai/checks.ts'
 import { ANSWERS, ITEMS, OTHER_SHOPS } from '../db/demo.ts'
 import { SHOP_TYPES, stage } from '../src/shop-types.ts'
-import { LISTINGS, SCENES } from './scenes.ts'
+import { LISTINGS, SCENES, shopOf } from './scenes.ts'
 
-const ask = (unanswered: string, facts = SCENES.order!) => topics({ lastSeq: 1, factsRev: 0, history: [], unanswered, facts })
+const ask = (unanswered: string, facts = SCENES.order!) => topics({ shop: 'boutique', lastSeq: 1, factsRev: 0, history: [], unanswered, facts })
 
 test('different spellings and scripts of a word become the same', () => {
   assert.equal(fold('Baaki  KITNA?'), fold('bakki kitna'))
@@ -93,7 +93,7 @@ test('demo shops give every detail their shop type asks for', () => {
 
 const chat = async (shop: string, ...lines: string[]) => {           // buyer, seller, buyer...
   const history = lines.map((text, i) => ({ sender: i % 2 ? 'seller' as const : 'buyer' as const, text })), facts = SCENES[shop]!
-  const a = await topics({ lastSeq: lines.length, factsRev: 0, history, unanswered: lines.at(-1)!, facts, listings: LISTINGS[shop] ?? [] }), r = checkAndFill(a.reply, { ...facts, ...a.facts })
+  const a = await topics({ shop: shopOf(shop), lastSeq: lines.length, factsRev: 0, history, unanswered: lines.at(-1)!, facts, listings: LISTINGS[shop] ?? [] }), r = checkAndFill(a.reply, { ...facts, ...a.facts })
   return a.action !== 'reply' ? a.action : r.ok ? r.body : r.reason
 }
 
@@ -126,7 +126,7 @@ test('every way of saying it passes the safety checks', () => {
 test('a follow-up continues the question before it, and the newest words win', async () => {
   const say = async (unanswered: string, history: ['buyer' | 'seller', string][] = [], language = '') => {
     const lines = [...history, ...unanswered.split('\n').map(t => ['buyer', t] as ['buyer', string])].map(([sender, text]) => ({ sender, text }))
-    const a = await topics({ lastSeq: 2, factsRev: 0, history: lines, unanswered, facts: { store_name: 'Crumb', buyer_name: 'Divya' }, listings: LISTINGS.bakery! })
+    const a = await topics({ shop: 'bakery', lastSeq: 2, factsRev: 0, history: lines, unanswered, facts: { store_name: 'Crumb', buyer_name: 'Divya' }, listings: LISTINGS.bakery! })
     if (a.action !== 'reply') return a.action
     const c = checkAndFill(a.reply, { ...a.facts })
     return c.ok ? c.body : c.reason + language

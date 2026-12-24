@@ -67,6 +67,8 @@ You asked if Google Translate could turn every message into English, and the rep
 
 ## 4. Open models and data I looked at
 
+IndicCorp v2, Aksharantar and other Indian data are compared in [19, section 6](19-layers-and-shop-types.md#6-can-open-indian-data-make-it-better).
+
 | What | Useful to us? |
 |---|---|
 | [BharatGen Param 2 Embedding](https://analyticsindiamag.com/ai-news/bharatgen-launches-142b-parameter-embedding-model-for-search-across-23-languages), 22 Indian languages and English, free licence | **Best next candidate.** It understands meaning, not only spelling. Try it if real messages score low. Needs a large download and a server |

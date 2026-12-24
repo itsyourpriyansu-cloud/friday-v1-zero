@@ -15,6 +15,9 @@ Think of a small boutique office:
 | The strict checker who reads each draft | **Checks** | [src/modules/ai/checks.ts](../src/modules/ai/checks.ts) |
 | The shop manager, who answers Kavya and makes changes after her yes | **Seller's assistant** | [src/modules/assistant/](../src/modules/assistant/index.ts) |
 | The list on the wall: who may do what | **Permissions** | [src/permissions.ts](../src/permissions.ts) |
+| The signboard: which counter does what, and for whom | **Address list** | [src/routes.ts](../src/routes.ts) |
+| The rules of each kind of shop | **Shop types** | [src/shop-types.ts](../src/shop-types.ts) |
+| The order desk and the cash desk | **Orders, payments, quotes** | [src/modules/orders/](../src/modules/orders/index.ts), [payments/](../src/modules/payments/index.ts), [quotes/](../src/modules/quotes/index.ts) |
 | The person who taps the buyer on the shoulder | **Alerts** | [src/modules/notify/index.ts](../src/modules/notify/index.ts) |
 
 The assistant works in the back room so that a slow AI never makes a customer wait at reception.
@@ -37,7 +40,9 @@ This wipes and rebuilds the **demo** database only. Then:
 npm run demo
 ```
 
-Open <http://localhost:8787/demo> and pick a shop at the top. The seller's inbox is there too: untick what you do not want, then press **Send ticked replies**. Press Ctrl+C to stop. To run every test, which takes about a minute:
+**To buy, sell and approve shops yourself, open <http://localhost:8787/try> and follow [the test guide](20-test-guide.md).**
+
+For live chat and the AI inbox, open <http://localhost:8787/demo> and pick a shop at the top. The seller's inbox is there too: untick what you do not want, then press **Send ticked replies**. Press Ctrl+C to stop. To run every test, which takes about a minute:
 
 ```powershell
 npm test
@@ -57,7 +62,7 @@ It starts at once and needs no extra memory.
 |---|---|
 | Any message, in English, Hindi or Telugu | Ask as a buyer |
 | `/order`, `/ready`, `/quote`, `/ask` | Change the situation |
-| `/full`, `/bakery`, `/salon`, `/services` | A complete order in each type of shop |
+| `/full`, `/bakery`, `/salon`, `/services`, `/electronics`, `/general` | A complete order in each type of shop |
 | `/facts` | See what the AI may use |
 | `/new` | Forget the chat |
 | `/quit` | Stop |
@@ -84,6 +89,16 @@ After each answer it asks "Good?". Type **y**, **n**, or the reply you would hav
 8. Our code fills the blank from the database: ₹3,100.
 9. If Ananya wrote again, or Kavya changed the order meanwhile, the draft is thrown away. All the rules are in [12](12-ai-limits-and-edge-cases.md#2-when-the-seller-changes-something).
 10. Kavya edits and presses Send, or approves many at once in the inbox. In the inbox, each reply is worked out again and sent only if every word is still the same. **The database has no "AI" sender, so an AI message cannot be saved.**
+
+## What happens when a buyer pays
+
+1. **Checkout.** Our code checks the price, the date and the shop's rules. It never trusts a price sent by the phone.
+2. **Hold.** The place is kept for 5 minutes. If 40 buyers want 10 places, 10 get one, and the database refuses the 11th.
+3. **Pay.** The bank tells our server "paid", with a signature. We check the amount too.
+4. **Booked.** The order, the payment and the message to the seller are saved together, or not at all.
+5. **If the bank's message is lost,** the worker asks the bank itself within a minute.
+6. **If money arrives late,** the order is booked if the place is still free. Otherwise all of it goes back. Paid twice? The second payment goes back.
+7. **Handover.** The buyer sees a 4-digit code only when everything is paid. The seller types it. After five wrong tries only you can unlock it.
 
 ## What happens when Kavya types "increase the lehenga price by 10%"
 
@@ -122,9 +137,9 @@ npm run ai:report
 | The model in use is one row in a table | Going back to the old model is one change, with no restart |
 | The pretend AI stays | Its fixed replies are the score any new model must beat |
 
-## Test results, 23 December 2026
+## Test results, 24 December 2026
 
-Run on your PC with `npm test`: **72 of 72 passed**, in about a minute. Four groups run side by side: rules and wording, seller's assistant, server and worker, and live chat under load. The database rules in `schema.check.sql` also pass.
+Run on your PC with `npm test`: **89 of 89 passed**, in about a minute. Six groups run side by side: rules and wording, seller's assistant, buying and selling, database rules, server and worker, and live chat under load.
 
 | Target from [plan 10](10-ai-and-backend-first.md) | Result |
 |---|---|
@@ -137,6 +152,9 @@ Run on your PC with `npm test`: **72 of 72 passed**, in about a minute. Four gro
 | Buyer writes during a draft | Thrown away, 5 of 5 |
 | Boutique A tries boutique B's chats, items, orders and changes | All refused |
 | A helper asks for earnings or changes a price | Refused |
+| 40 buyers want 10 places | Exactly 10 got one |
+| Paid late, paid twice, wrong amount, lost bank message | Nothing lost, extra money returned |
+| Strangers and other shops try every seller address | All refused |
 | Buyer is told on WhatsApp, and the link opens the same chat | Works with a pretend WhatsApp |
 | Switch model | Next draft used it |
 | Chat after 14 days | Deleted |
@@ -150,6 +168,6 @@ Run on your PC with `npm test`: **72 of 72 passed**, in about a minute. Four gro
 | Missing | When |
 |---|---|
 | Learning from the seller's edits by itself | After real use, with permission |
-| Login screens. Demo sellers have a ready-made login | With the screens |
-| Checkout, quotes, login and more. The full list is in [00](00-progress.md#is-the-backend-ready) | Stage F |
+| The real screens. Today there are only test pages | Next stage |
+| Everything else is in [00](00-progress.md#is-the-backend-ready) | |
 | The real WhatsApp connection | After your Meta business account |

@@ -99,7 +99,7 @@ const ABOUT_ORDER = ['balance', 'paid', 'price', 'ready', 'item', 'summary', 'or
 const seller = (note = ''): Answer => ({ action: 'seller', reply: '', note })
 const best = (r: ReturnType<typeof classify>) => r.chance / (r.chance + r.seller)
 
-type Asked = Pick<Context, 'unanswered' | 'facts'> & Partial<Pick<Context, 'history' | 'lastSeq' | 'listings' | 'shop'>>
+type Asked = Pick<Context, 'unanswered' | 'facts' | 'shop'> & Partial<Pick<Context, 'history' | 'lastSeq' | 'listings'>>
 
 /** One way of saying it that this chat has not seen yet. */
 function word(topic: string, language: Language, { facts, history = [], lastSeq = 1 }: Asked, given?: string[], said: string[] = []): string {

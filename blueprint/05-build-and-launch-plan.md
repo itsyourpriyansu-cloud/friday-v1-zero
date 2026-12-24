@@ -24,14 +24,16 @@ You chose to build and test the AI, database and live chat on your PC first. See
 
 **Purpose:** let a seller feel the product in two minutes. It costs almost nothing to run and holds no real data.
 
-**What it is:** working stores with sample data. **Boutique is built first.** You check it before the other three are made on the same base.
+**What it is:** working stores with sample data, one for each kind of shop. Changed on 24 December: you want to pitch **every kind** from the start, not boutiques first. The backend already works for all six types.
 
 | Address | Studio | Shows best |
 |---|---|---|
-| `/demo/boutique` (first) | Zari and Loom | Custom outfit quote, measurements, 50% advance, daily limit |
+| `/demo/boutique` | Zari and Loom | Custom outfit quote, measurements, 50% advance, daily limit |
 | `/demo/bakery` | Crumb Studio | Custom cake, dates, hidden address |
 | `/demo/salon` | Glaze Atelier | Time slots |
 | `/demo/services` | Craft by Meera | Project brief and revisions |
+| `/demo/electronics` | Volt Corner | Stock, warranty, courier, full payment |
+| `/demo/general` | Mitti House | Any other shop, with its own details |
 
 **The key moment:** two windows side by side. The buyer pays in one, and the order appears in the seller's window straight away.
 
@@ -68,15 +70,13 @@ Build in this order. Each part can be used before the next begins.
 | **2.6 Messages** | In-app updates, email, then WhatsApp with permission and STOP. Automatic replies last. Steps in [09](09-whatsapp-and-alerts.md) | A failed message retries by itself, and none is sent twice |
 | **2.7 Admin** | Approve, suspend, search orders, stuck refunds, audit log | You can solve a problem without opening the database |
 
-This is **release 1: boutique**. Bakery uses the same parts and opens once the food licence question is answered. Then:
+This is **release 1, for all six types**. A real bakery opens only once the food licence question is answered. Then:
 
 | Release | Adds |
 |---|---|
-| **2. Services** | Monthly project limit, revisions, file delivery, calls |
-| **3. Salon** | Time slots with buffers, chairs, no-show rule |
-| **4. Growth** | Drops, review rewards, reorder, coupons, automatic billing |
+| **2. Growth** | Drops, review rewards, reorder, coupons, automatic billing |
 
-v1 is complete after release 4. Drops and coupons are already in the database, so they need screens and not redesign.
+v1 is complete after release 2. Drops and coupons are already in the database, so they need screens and not redesign.
 
 **Your own AI model** works beside these releases and never delays them. See [08](08-own-ai-model.md).
 
@@ -97,7 +97,7 @@ Ready-made pieces come straight after custom stitching works, inside release 1.
 
 ## Step 3: Founding 15
 
-- Fifteen boutiques in Hyderabad.
+- Fifteen shops in Hyderabad, of different kinds. My advice: at least 3 of each kind you pitch, so you learn what each one needs.
 - Set up each store with them, on a call or in person.
 - Add 3 stores first. Add the rest after a clean week.
 - Help is on WhatsApp at any time, as you chose. You are one person, so set your phone to ring only for payment problems at night.
@@ -120,7 +120,7 @@ These targets are my judgement. Stop or change direction if two are missed badly
 1. Publish the landing page with real seller stories.
 2. Turn on referrals: one free month each.
 3. Move from ₹399 to ₹799 for new sellers.
-4. Start release 2 if at least 10 freelancers are waiting. Otherwise go deeper in boutique, and add bakery.
+4. Put more effort into the kind of shop that gets the most paid orders.
 5. Second city after 50 paying sellers in the first.
 
 **Valentine's Day, 14 February 2027:** a good moment to show bakers the demo. Do not take live cake orders for it.

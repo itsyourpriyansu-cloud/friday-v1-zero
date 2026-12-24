@@ -57,9 +57,8 @@ const READ_ALREADY = [...Object.values(FROM).flat(), 'includes', 'minutes', 'day
 /** What only some shops can be asked. */
 const SOME_SHOPS = new Set([...Object.keys(FROM), ...Object.values(SHOP_TYPES).flatMap(t => Object.keys(t.answers)).filter(t => !(t in COMMON)), 'fabric_got', 'sizes_saved'])
 /** True when a shop of this type can be asked this. A phone shop is never asked about cutting cloth, so that is never its best guess. */
-export function fits(shop: string | undefined, facts: Record<string, string>, listings: Listing[]): (topic: string) => boolean {
-  const type = SHOP_TYPES[shop ?? '']
-  if (!type) return () => true
+export function fits(shop: string, facts: Record<string, string>, listings: Listing[]): (topic: string) => boolean {
+  const type = SHOP_TYPES[shop]!
   const own = new Set([...Object.keys(type.item), ...listings.flatMap(l => Object.keys(l.details))])
   return topic => !SOME_SHOPS.has(topic) || topic in type.answers || Boolean(facts[`answer_${topic}`]) || Boolean(FROM[topic]?.some(k => own.has(k))) || (Boolean(type.tailored) && ['fabric_got', 'sizes_saved'].includes(topic))
 }

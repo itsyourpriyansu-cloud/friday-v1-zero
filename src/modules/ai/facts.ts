@@ -12,7 +12,7 @@ export type Context = {
   unanswered: string
   facts: Record<string, string>
   /** The type of shop. The AI then only considers what this type can be asked. */
-  shop?: string
+  shop: string
   /** Everything the shop sells that is live on its page. */
   listings?: Listing[]
 }

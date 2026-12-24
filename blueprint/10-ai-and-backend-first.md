@@ -2,7 +2,7 @@
 
 **Your decision:** build and test the AI, the database and live chat on your PC before any screens. Screens start only after the test report passes.
 
-**Status: stages A to D are built and tested.** Version 3, for all four shop types, is described in [17](17-the-backbone.md). Before it, version 2 got 38 of 52 hidden English messages from another writer right, with 0 wrong. Fixed replies got 16 ([15](15-how-the-ai-learns.md#6-did-it-overfit)). On the locked exam, version 1 scored 78%, fixed replies 43% and the big untrained model 48%. Next: you try it and check the wording, then stage E. How it was trained: [14](14-ai-training-and-vendor-data.md). Scores and limits: [12](12-ai-limits-and-edge-cases.md). Progress: [00](00-progress.md).
+**Status: stages A to D are built and tested.** Version 4, for every kind of shop, is in [19](19-layers-and-shop-types.md). Version 3 is described in [17](17-the-backbone.md). Before it, version 2 got 38 of 52 hidden English messages from another writer right, with 0 wrong. Fixed replies got 16 ([15](15-how-the-ai-learns.md#6-did-it-overfit)). On the locked exam, version 1 scored 78%, fixed replies 43% and the big untrained model 48%. Next: you try it and check the wording, then stage E. How it was trained: [14](14-ai-training-and-vendor-data.md). Scores and limits: [12](12-ai-limits-and-edge-cases.md). Progress: [00](00-progress.md).
 
 ## 1. What we learned from Chatwoot
 

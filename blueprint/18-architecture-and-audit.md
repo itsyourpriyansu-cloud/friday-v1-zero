@@ -1,6 +1,6 @@
 # 18. How the whole AI system works, and an honest check
 
-Written 23 December 2026. You asked if each part is done perfectly. This file says what was missing, what I built, what is still weak, and what it costs.
+Written 23 December 2026, before orders and the two new shop types were built. For those, and the newest scores, read [19](19-layers-and-shop-types.md). You asked if each part is done perfectly. This file says what was missing, what I built, what is still weak, and what it costs.
 
 **In one line:** two small AI helpers, one for buyers and one for the seller, work around one database. They understand and look things up. Fixed code does the changes. **A person says yes to every message and every change.**
 
@@ -174,8 +174,8 @@ English, Hindi and Telugu, in everyday spelling.
 | A price or order changes | Old prepared replies are removed and made again | Works |
 | The seller writes and the buyer has not read it | One WhatsApp alert after about 20 seconds, with a link to that chat | Works with a pretend WhatsApp |
 | An order is marked ready | The buyer is told | Works with a pretend WhatsApp |
-| An order comes in | Counted stock goes down. It returns if the order is cancelled | The rule works. **Buyers cannot place an order yet** |
-| A buyer leaves without paying | The date is freed | The rule works in the database. Nothing runs it every minute yet |
+| An order comes in | Counted stock goes down. It returns if the order is cancelled | Works |
+| A buyer leaves without paying | The date is freed | Works, every minute |
 | 14 days after an order ends | The chat is deleted | Works |
 | Every morning | Today's tasks sent to the seller on WhatsApp | To build, after Meta |
 
@@ -191,7 +191,7 @@ The tools are the same. Only the words and the details change, from one list in 
 | Ready means | Ready for pickup | Ready for pickup | See the stage name | See the stage name |
 | Stock is useful for | Ready-made kurtis | Brownies, hampers | Products sold | Usually not |
 | Goes to a person | Fitting, dates | Allergies | Skin problems | Feedback on work |
-| Reply quality today | Good | Good | Good | **Weakest.** Add last |
+| Reply quality today | Good | Good | Good | Good since version 4 |
 
 I tested all 13 kinds of question in all six demo shops. The changes were tested most in the bakery.
 

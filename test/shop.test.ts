@@ -216,6 +216,7 @@ test('boutique: photos and sizes, two versions of a quote, fabric, a new price, 
   // They choose the full version, leave without paying, and come back for the simpler one.
   const shipTo = { address: '12 Rose Street', city: 'Pune', pincode: '411001' }
   const left = await ok('POST', `/api/quotes/${link}/accept`, { screenKey: randomUUID() })
+  assert.deepEqual((await ok('GET', `/api/quotes/${link}`)).handover, ['pickup', 'courier'])
   const key = randomUUID(), yes = await ok('POST', `/api/quotes/${link}/accept`, { screenKey: key, version: 'simple', handover: 'courier', shipTo })
   assert.equal((await ok('POST', `/api/quotes/${link}/accept`, { screenKey: key, version: 'simple', handover: 'courier', shipTo })).link, yes.link)
   assert.equal(yes.bill.amountPaise, 500_000)
@@ -481,7 +482,9 @@ test('timers in the real worker: old quotes end, reminders go once, finished ord
   assert.equal(await count(`orders where state = 'handed_over' and state_at < now() - interval '24 hours'`), 0)
   await owner.query(`update quotes set expires_at = now() - interval '1 second' where id = $1`, [q.id])
   await sleep(900)
-  assert.equal((await ok('GET', `/api/quotes/${link}`)).status, 'expired')
+  const old = await ok('GET', `/api/quotes/${link}`)
+  assert.equal(old.status, 'expired')
+  assert.ok(!old.handover.includes('courier'), 'courier is offered only when it has a price')
   await no('QUOTE_EXPIRED', 'POST', `/api/quotes/${link}/accept`, { screenKey: randomUUID() })
   assert.notEqual((await ok('POST', `/api/quotes/${link}/ask-again`, { screenKey: randomUUID() })).link, link)
   await no('TOO_EARLY', 'POST', b.at(`orders/${ready.id}/close`), {}, b.session)

@@ -4,6 +4,8 @@ For whoever writes the code, person or AI. The database is in [schema.sql](../db
 
 ## 1. Code layout
 
+**What exists today is in [19, section 2](19-layers-and-shop-types.md#2-the-layers).** The plan below also shows folders for the screens and AWS, which come later.
+
 ```text
 app/                    Next.js pages and API routes
   [handle]/             buyer store            /@crumbstudio
@@ -13,7 +15,7 @@ app/                    Next.js pages and API routes
   admin/                you
   demo/[vertical]/      bakery, boutique, salon, services
 src/modules/<service>/  index.ts is the only file others may import
-src/verticals/          one settings file per seller type
+src/shop-types.ts       the rules of every kind of shop
 worker/                 outbox, timers, queue reader
 functions/              webhook-ingest, image-resize
 infra/                  AWS CDK
@@ -24,14 +26,7 @@ One repository, one `package.json`. Lint blocks imports into another module's in
 
 ### Seller types are settings, not separate apps
 
-| | bakery | boutique | services | salon |
-|---|---|---|---|---|
-| Capacity | per day | per day | per month, plus call slots | time slots |
-| Default advance | 50% on quotes, 100% on menu items | 50% | 50% | 30% |
-| Handover | pickup, buyer's cab | pickup, courier | online | at studio |
-| "In progress" shows as | Baking | Stitching | Working on it | In session |
-| Extra fields | eggless, allergens, message on cake | measurements, fabric | brief, revision limit | skin notes, chair |
-| Needs FSSAI | yes | no | no | no |
+The rules of all six types are in [19, section 1](19-layers-and-shop-types.md#1-a-type-is-a-set-of-rules).
 
 ## 2. States
 
@@ -162,33 +157,20 @@ Live also needs a WhatsApp number for buyers. A store can be built and previewed
 
 ## 4. API
 
-Buyer routes need no login. Seller routes need a session, and the server checks membership of the store on every call.
+**Built.** The full list, with who may use each one, is one short file: [src/routes.ts](../src/routes.ts). Live chat, AI drafts and the assistant are in [server.ts](../server.ts).
 
-| Route | Purpose |
-|---|---|
-| `GET /api/stores/:handle` | Public profile and menu. Area name only |
-| `GET /api/stores/:handle/availability?from&to` | Free dates or slots |
-| `POST /api/checkout` | Create order and hold |
-| `GET /api/orders/:token` | Order status. The page asks every 3 seconds while paying |
-| `POST /api/orders/:token/claim-upi` | "I've paid" for direct UPI |
-| `POST /api/orders/:token/balance` | Start the balance payment |
-| `POST /api/orders/:token/cancel` | Cancel by the rules |
-| `POST /api/orders/:token/review` | Review after completion |
-| `POST /api/orders/recover` | Lost link: reference and phone, then a code |
-| `POST /api/quotes`, `POST /api/quotes/:token/accept` | Custom request and accept |
-| `POST /api/uploads` | Permission to upload one photo |
-| `GET /api/studio/today` | Orders due, balances owed, new requests |
-| `GET /api/studio/orders?since=` | Order list. Refreshes every 10 seconds while open |
-| `POST /api/studio/orders/:id/advance` | Move to the next step |
-| `POST /api/studio/orders/:id/handover` | Check the code |
-| `POST /api/studio/payments/:id/confirm` | Money received or not |
-| `POST /api/studio/quotes/:id/send` | Send a quote |
-| `PUT /api/studio/capacity` | Limits and blocked days |
-| `PUT /api/studio/offerings/:id` | Edit an item |
-| `POST /api/studio/payments/connect` | Get a fresh Cashfree onboarding link |
-| `GET /api/studio/customers.csv` | Export customers |
-| `POST /api/admin/stores/:id/decide` | Approve or reject a store before it goes live |
-| `POST /api/admin/stores/:id/suspend` | Needs a written reason |
+| Starts with | For whom | What it does |
+|---|---|---|
+| `/api/login`, `/api/logout`, `/api/me` | Anyone | Code by phone, sign in, who am I |
+| `POST /api/shops` | Signed in | Open a shop |
+| `/api/shops/:handle` | Anyone | Shop page, free dates, checkout, price request, photo |
+| `/api/orders/:link`, `/api/quotes/:link` | Whoever holds the private link | See, pay, cancel, answer a new price, ask for a change, review, turn on updates |
+| `/api/orders/recover` | Anyone | Lost link. It never says if the order exists |
+| `/api/studio/:store/...` | The shop's owner or helper | Today, orders, steps, handover, prices, items, dates, helpers, customer list |
+| `/api/admin/...` | You | Approve shops, stuck refunds, unlock a code, hide a review |
+| `/api/payments/news` | The bank | "This was paid", with a signature |
+
+Every seller address checks membership of that shop, then the permission. Suspending a shop is not built yet.
 
 Errors look like `{ "code": "CAPACITY_FULL", "message": "Saturday just filled up." }`.
 

@@ -1,3 +1,4 @@
+import { SHOP_TYPES } from '../src/shop-types.ts'
 // Made-up facts for trying and scoring the AI without a database.
 import { ITEMS, OTHER_SHOPS } from '../db/demo.ts'
 import type { Listing } from '../src/modules/ai/listings.ts'
@@ -12,6 +13,8 @@ const MONEY: Record<string, Record<string, string>> = {
   bakery: { order_total: '₹3,200', amount_paid: '₹1,600', balance: '₹1,600' }, salon: { order_total: '₹1,800', amount_paid: '₹540', balance: '₹1,260' }, services: { order_total: '₹12,000', amount_paid: '₹6,000', balance: '₹6,000' },
   electronics: { order_total: '₹2,499', amount_paid: '₹2,499', balance: '₹0', settled: '₹2,499' }, general: { order_total: '₹1,250', amount_paid: '₹625', balance: '₹625' },
 }
+/** The older situations are all a boutique. */
+export const shopOf = (scene: string) => scene in SHOP_TYPES ? scene : 'boutique'
 export const SCENES: Record<string, Record<string, string>> = {
   order: { ...store, ...money, order_status: 'being stitched', order_status_hi: 'silai mein hai', order_status_te: 'stitching lo undi', ready_date: '24 January' },
   ready: { ...store, ...money, order_status: 'ready for pickup', order_status_hi: 'pickup ke liye ready hai', order_status_te: 'pickup ki ready ga undi' },

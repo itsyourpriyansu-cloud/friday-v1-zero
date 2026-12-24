@@ -6,7 +6,7 @@ What can go wrong, what already protects you, and what is still open. Update thi
 
 ## 1. The scores
 
-**Our own trained model is in use since 23 December 2026.** Scores by language are in [14](14-ai-training-and-vendor-data.md).
+**Our own trained model is in use since 23 December 2026.** Scores by language are in [14](14-ai-training-and-vendor-data.md). **The newest scores, for each kind of shop, are in [19](19-layers-and-shop-types.md#5-the-weak-ai-what-was-wrong-and-the-fix).**
 
 | Locked exam | Fixed replies | Big model, untrained | **Our trained model, first run** |
 |---|---:|---:|---:|
@@ -79,12 +79,21 @@ Ordered by how much they can hurt.
 
 | # | Problem | Example | What happens | Next step |
 |---|---|---|---|---|
-| 19 | Services questions are the weakest | 8 of 20 right, 2 wrong | Half go to the seller | Real questions from freelancers |
+| 19 | Services questions were the weakest. **Fixed in version 4** | 10 of 10 on a fresh test | | Real questions from freelancers |
 | 20 | An unrelated question with a known word | "What is the weather in Hyderabad?" | Prepares the shop's address | The seller unticks it |
 | 21 | A complaint hidden in a normal question | "When will it be ready? You said last week" | Prepares the ready date | The seller unticks it, or adds a sorry |
 | 22 | Files asked for in Hindi | "Files kaise milengi?" | Lists the file types, not how they arrive | More Hindi examples |
 | 23 | A seller sends 20 replies without reading them | | A wrong one could go out | The last look screen, IB-03. Watch the reports |
 | 24 | More than 200 listings in a shop | | Only the first 200 are read | Search by name, when a shop needs it |
+
+### Added with version 4
+
+| # | Problem | Example | What happens | Next step |
+|---|---|---|---|---|
+| 30 | A question about something the shop does not sell | "Do you sell drones?" | Prepares the shop's own "what we sell" answer | The seller unticks it if it does not fit |
+| 31 | The buyer names no item, and several could fit | "iPhone ke saath chalega kya?" | May answer about the item in the buyer's order | The seller reads the item's name in the reply |
+| 32 | A seller's own detail with a vague name | A detail called "type" | Only found when the buyer uses a clear word | The setup screen suggests clear names |
+| 33 | I wrote both the examples and the exam | | Real scores will be lower than 90% | Real messages |
 
 ### Added with the seller's assistant
 

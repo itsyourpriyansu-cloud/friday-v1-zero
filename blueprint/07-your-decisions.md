@@ -1,6 +1,15 @@
 # 07. Your decisions, stage by stage
 
-Your answers for the first version, boutiques. Where this disagrees with another file here, this one wins until the others are updated.
+Your answers for the first version. Stages 1 to 3 were asked about boutiques. The rules for every other kind of shop are in [19](19-layers-and-shop-types.md). Where this disagrees with another file here, this one wins until the others are updated.
+
+## Changed on 24 December
+
+| Question | Your answer |
+|---|---|
+| Which shops | **Every kind, from the start:** boutique, bakery, salon, services, electronics, and any other shop |
+| What a shop type is | Rules for how the shop works and what the AI knows, not only a name |
+| Signing in | Phone number and a random code. For now the code shows in the terminal and a pretend WhatsApp |
+| Python FastAPI | You asked me for the right design. My choice: no, one TypeScript backend. Reasons in [19, section 3](19-layers-and-shop-types.md#3-should-we-use-python-fastapi) |
 
 ## Stage 1: what buyers see and do
 
@@ -65,7 +74,7 @@ Your answers for the first version, boutiques. Where this disagrees with another
 |---|---|
 | Services | 12 services in the code, running as 4 programs at first. Your choice of built-in chat makes it 13 |
 | Buyer login | Phone number, no code. They get a private order link |
-| Seller login | Email code or Google. A new device triggers an alert email |
+| Seller login | Phone number and code, changed on 24 December. Google and new-device alerts come later |
 | AI in the first version | AI drafts chat replies, and the seller approves and sends each one. It never sets a price or promises a date |
 | Who gets AI drafts | Everyone. Free sellers get a small monthly limit |
 | Which AI | Your own model, no outside API. Train a small open model on your example replies. Plan in [08-own-ai-model.md](08-own-ai-model.md) |
@@ -121,7 +130,7 @@ Full plan in [17-the-backbone.md](17-the-backbone.md).
 | Where answers come from | Every detail of every listing, the shop's saved answers and the buyer's own order |
 | When the seller types | Only when a detail is missing, or for a complaint, refund, discount, date or health question |
 | Main goal | As little work for the seller as possible |
-| Which shops | All four types |
+| Which shops | Every kind |
 | Which plans | One plan for version 1. Every shop gets ready replies |
 
 ## The seller's assistant

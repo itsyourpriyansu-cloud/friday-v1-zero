@@ -30,10 +30,14 @@ The code keeps this list in [shop-types.ts](../src/shop-types.ts), so the setup 
 | Bakery | What it includes, eggless, weight, people, allergens, freshness | Eggless, people for each size, delivery, storage, tasting | Flavour, words on the cake, allergy note 🔒 |
 | Salon | What it covers, minutes, place, how long it lasts, who should not take it | Home visits, brands, makeup trial, care after | Place, look, skin note 🔒 |
 | Services | What the buyer gets, rounds of changes, days, file types | Rounds of changes, how files come, travel | Brand, brief, where it is used |
+| Electronics | What is in the box, specs, warranty, works with, condition, colours | Warranty, repairs, setting up, GST bill, courier | Colour or model, what it is used with |
+| Any other shop | What the buyer gets, material, sizes, colours, days | Made to order, looking after it, courier | Name or message on it, occasion |
 
 Every shop also fills in timings, ways to pay, how to book, what it makes, and how long it takes. 🔒 means the AI never reads it.
 
-The demo database now has all four types: 6 shops, each with 6 fully filled listings.
+**A seller can also add any detail or answer of their own**, and the AI uses it at once.
+
+The demo database has every type: 8 shops, each with 6 fully filled listings.
 
 ## 3. What a buyer can ask about themselves
 
@@ -135,6 +139,8 @@ The screens are in Brilliant, canvas **`14 - Inbox and Control`**. See [13](13-a
 
 ## 7. Results
 
+**These are version 3's scores. Version 4 is in [19](19-layers-and-shop-types.md#5-the-weak-ai-what-was-wrong-and-the-fix).**
+
 | Test | Right | Left for the seller | Wrong |
 |---|---:|---:|---:|
 | Your test sheet, 414 messages ([16](16-test-messages.md)). I tuned the AI with it, so it is not a fair score | 406 | 4 | 4 |
@@ -147,7 +153,7 @@ The last three are English only. I read some of them while fixing problems, so r
 
 **Things that must never be answered by the AI:** on the boutique exam it prepared a reply for 3 of 60 seller-only questions and for 1 of 25 trick messages. That is why the seller's tap stays.
 
-**Services is the weakest.** Start real shops with boutique, as you decided, and add services last.
+**Services was the weakest.** Version 4 fixed that.
 
 ## 8. Not built yet
 

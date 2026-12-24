@@ -6,7 +6,7 @@ import { pool } from '../src/db.ts'
 import { hidePrivate } from '../src/modules/ai/checks.ts'
 import type { Context } from '../src/modules/ai/facts.ts'
 import { type Result, think } from '../src/modules/ai/index.ts'
-import { SCENES } from './scenes.ts'
+import { SCENES, shopOf } from './scenes.ts'
 
 const [set = 'practice', kind = 'templates', name = kind, howMany] = process.argv.slice(2)
 type Question = { id: string; group: string; scene: string; expect: string; needs: string; language: string; message: string }
@@ -22,7 +22,7 @@ const file = `.local/scores/${set}-${name}.jsonl`
 const rows = new Map<string, Row>(existsSync(file) ? readFileSync(file, 'utf8').trim().split('\n').map(l => JSON.parse(l)).map(r => [r.id, r]) : [])
 for (const q of questions) {
   if (rows.has(q.id)) continue
-  const context: Context = { lastSeq: 1, factsRev: 0, facts: SCENES[q.scene]!, unanswered: q.message, history: [{ sender: 'buyer', text: hidePrivate(q.message) }] }
+  const context: Context = { shop: shopOf(q.scene), lastSeq: 1, factsRev: 0, facts: SCENES[q.scene]!, unanswered: q.message, history: [{ sender: 'buyer', text: hidePrivate(q.message) }] }
   const started = performance.now(), result = await think(context, { id: name, kind })
   if (result.reason === 'MODEL_OFF') { console.error('The model is not running. Start it with: npm run model'); process.exit(1) }
   const row: Row = { ...q, ...result, ms: Math.round(performance.now() - started) }

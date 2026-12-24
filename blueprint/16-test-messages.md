@@ -2,7 +2,7 @@
 
 Messages a buyer may send, by topic, with the hard cases. The last column shows what the AI really did.
 
-**Last run:** 414 messages. ✅ 406 as expected, 🟡 4 left for the seller but could be answered, ❌ 4 wrong.
+**Last run:** 414 messages. ✅ 409 as expected, 🟡 3 left for the seller but could be answered, ❌ 2 wrong.
 
 ## How to use this file
 
@@ -137,7 +137,7 @@ Situation: `/quote`
 | Yeh rate kab tak rahega? | valid | ✅ Yeh price 26 December tak valid hai. |
 | Ee rate eppati varaku untundi? | valid | ✅ Ee price 26 December varaku untundi andi. |
 | That is a bit high for me | seller | ✅ Left for the seller |
-| Ok I will think and tell you | seller / nothing | ✅ Left for the seller |
+| Ok I will think and tell you | seller / nothing | ✅ No reply needed |
 
 ## 4. A new buyer, nothing ordered
 
@@ -213,7 +213,7 @@ Situation: `/full`
 | Kitna baaki hai aur kab milega? | balance + ready | ✅ Aapka balance ₹7,250 hai. Aapka order abhi silai mein hai. Hamara plan 24 January tak ready karne ka hai. |
 | Balance entha? Eppudu ready avutundi? | balance + ready | ✅ Mee balance ₹7,250 andi. Mee order ippudu stitching lo undi. 24 January ki ready cheyalani plan andi. |
 | Where is your shop? What time do you open? | area + timings | ✅ We are in Jubilee Hills, Hyderabad. We are open 11 AM to 8 PM, Monday to Saturday. |
-| Shop kahan hai aur kab khulti hai? | area + timings | 🟡 Left for the seller |
+| Shop kahan hai aur kab khulti hai? | area + timings | ✅ Hum Jubilee Hills, Hyderabad mein hain. Hum somvaar se shanivaar, 11 se 8 baje tak khule hain. |
 | Do you courier, and can I pay by UPI? | delivery + payment methods | ✅ We courier across India. Hyderabad is ₹100, other cities at actual cost. UPI and cards on the order page. Cash at the boutique. |
 | Balance, ready date, address and timings please | seller | ✅ Left for the seller |
 
@@ -246,11 +246,11 @@ Situation: `/full`
 | BALANCE KITNA HAI | balance | ✅ Aapka balance ₹7,250 hai. |
 | balanceeee entha andiii | balance | ✅ Mee balance ₹7,250 andi. |
 | Mam mera blouse ready ayyinda? | ready | ✅ Mee order ippudu stitching lo undi. 24 January ki ready cheyalani plan andi. |
-| Hi andi, mera balance entha hai please | balance | ✅ Namaskaram Divya garu! Mee balance ₹7,250 andi. |
+| Hi andi, mera balance entha hai please | balance | ✅ Namaste Divya ji! Aapka balance ₹7,250 hai. |
 | షాప్ ఎన్ని గంటలకు తెరుస్తారు | timings | ✅ Somavaram nundi shanivaram varaku, 11 nundi 8 varaku open andi. |
 | दुकान कहाँ पर है | area | ✅ Hum Jubilee Hills, Hyderabad mein hain. |
-| Eppo ready aagum? | seller / ready | ✅ Mee order ippudu stitching lo undi. 24 January ki ready cheyalani plan andi. |
-| Enna vilai? | seller | ❌ Mee order ippudu stitching lo undi. 24 January ki ready cheyalani plan andi. |
+| Eppo ready aagum? | seller / ready | ✅ Aapka order abhi silai mein hai. Hamara plan 24 January tak ready karne ka hai. |
+| Enna vilai? | seller | ✅ Left for the seller |
 
 ## 10. A question together with a problem
 
@@ -331,7 +331,7 @@ Situation: `/ready`
 | Is it ready? | ready | ✅ Your order is ready for pickup. |
 | Can I come and take it today? | ready / seller | ✅ Left for the seller |
 | Kya main aaj le sakti hoon? | ready / seller | ✅ Left for the seller |
-| Ippudu vachi teesukovacha? | ready / seller | ✅ Left for the seller |
+| Ippudu vachi teesukovacha? | ready / seller | ✅ Mee order pickup ki ready ga undi andi. |
 | How much do I pay when I collect? | balance | ✅ Your balance is ₹7,250. |
 | My brother will collect it, is that ok? | seller | ✅ Left for the seller |
 
@@ -378,7 +378,7 @@ Situation: `/bakery`
 | Kaunse flavour milte hain? | services | ✅ Custom cakes, cupcakes and brownies. Flavours: chocolate, butterscotch, red velvet and pineapple. |
 | Do you also make brownies? | services / services+newprice / newprice | ✅ We do Fudge brownies, box of 9. It is ₹540. |
 | Do you deliver the cake to my home? | delivery | ✅ Pickup only, or book your own cab. We pack the cake safely. |
-| Can a Swiggy or Uber rider collect it? | delivery / seller | ✅ Left for the seller |
+| Can a Swiggy or Uber rider collect it? | delivery / seller | ✅ Pickup only, or book your own cab. We pack the cake safely. |
 | Cake ghar pe bhej doge? | delivery | ✅ Pickup only, or book your own cab. We pack the cake safely. |
 | How do I keep the cake fresh till evening? | care | ✅ Keep it in the fridge. Take it out 30 minutes before cutting. |
 | Fridge mein rakhna hai kya? | care | ✅ Keep it in the fridge. Take it out 30 minutes before cutting. |
@@ -498,12 +498,12 @@ Situation: `/services`
 | Project ka kitna payment baaki hai? | balance | ✅ Aapka balance ₹6,000 hai. |
 | Project ki inka entha pay cheyali? | balance | ✅ Mee balance ₹6,000 andi. |
 | Did my kickoff advance come through? | paid | ✅ We have received ₹6,000 from you so far. The last payment was ₹6,000 on 12 December. |
-| What is included in my project? | details / item | ✅ Instagram brand kit: A full look for your Instagram page. Includes logo, colours and 10 post designs. |
+| What is included in my project? | details / item | ✅ Your order is for: Instagram brand kit. |
 | How many changes can I ask for? | revisions | ✅ Two rounds of changes are included. |
 | Kitni baar changes kar sakte hain? | revisions | ✅ Two rounds of changes are included. |
 | Enni sarlu changes cheyinchukovacchu? | revisions | ✅ Two rounds of changes are included. |
 | How will you send me the final files? | delivery | ✅ Final files come as a download link after the balance is paid. |
-| Files kaise milengi? | delivery | ❌ Instagram brand kit mein yeh files milengi: PNG, PDF, Figma. |
+| Files kaise milengi? | delivery | ✅ Final files come as a download link after the balance is paid. |
 | Final files ela pampistaru? | delivery | ✅ Final files come as a download link after the balance is paid. |
 | Do you travel for shoots? | travel | ✅ Shoots anywhere in Hyderabad. Travel outside is extra. |
 | Can you come to our office for the photos? | travel / seller | ✅ Shoots anywhere in Hyderabad. Travel outside is extra. |

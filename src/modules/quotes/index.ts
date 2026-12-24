@@ -39,7 +39,7 @@ export async function quotePage(link: string) {
   return withStore(b.storeId, async db => {
     const { id, ...q } = (await db.query(`select ${VIEW}, s.name "shop", s.handle, s.vertical "type", c.name "buyer", right(c.phone, 4) "phoneEnds", c.whatsapp_allowed_at is not null and c.whatsapp_stopped_at is null "updatesOnWhatsapp", (select state from orders where quote_id = q.id) "orderState"
       from quotes q join stores s on s.id = q.store_id join customers c on c.id = q.customer_id where q.id = $1`, [b.quoteId])).rows[0]
-    return { ...q, handover: SHOP_TYPES[q.type]!.handover, status: q.status === 'sent' && q.openUntil < new Date() ? 'expired' : q.status }
+    return { ...q, handover: SHOP_TYPES[q.type]!.handover.filter(h => h !== 'courier' || q.terms?.courierPaise != null), status: q.status === 'sent' && q.openUntil < new Date() ? 'expired' : q.status }
   }, true)
 }
 
