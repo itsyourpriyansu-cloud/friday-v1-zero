@@ -88,7 +88,8 @@ let render = () => {}, turn = 0, quiet = false
 export const start = draw => { render = draw; addEventListener('popstate', () => { if (returning) { returning = false; return } if (unsaved) { returning = true; history.forward(); return leaving(() => history.back()) } draw() }); return draw() }
 /** A page with a Save button (`data-save`) asks before typed changes are lost. */
 let unsaved = false, returning = false
-for (const type of ['input', 'click']) addEventListener(type, e => { if ((type === 'input' || e.target.closest?.('button')) && !e.target.closest?.('[data-save], .top') && e.target.closest?.('main')?.querySelector('[data-save]')) unsaved = true }, true)
+const EDITS = '[role="switch"], [aria-pressed], .photo .x, .photos .add, button.text:not(.danger), button[aria-label^="Remove"]'
+for (const type of ['input', 'change', 'click']) addEventListener(type, e => { if ((type !== 'click' || e.target.closest?.(EDITS)) && !e.target.closest?.('[data-save], .top') && e.target.closest?.('main')?.querySelector('[data-save]')) unsaved = true }, true)
 addEventListener('beforeunload', e => { if (unsaved) e.preventDefault() })
 const leaving = then => unsaved ? sheet('Leave without saving?', close => [h('p', { class: 'soft' }, 'What you changed on this page is not saved yet.'), h('button', { class: 'btn', onclick: close }, 'Stay here'), h('button', { class: 'btn quiet', onclick: () => { unsaved = false; close(); then() } }, 'Leave')]) : then()
 /** Draws the same screen again with fresh facts. The person stays where they were reading. */
