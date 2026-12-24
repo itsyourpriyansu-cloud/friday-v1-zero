@@ -110,7 +110,8 @@ test('the screens: strict safety headers, a shop name can never run as code, and
     assert.match(p.safe, /default-src 'none'; script-src 'self'/); assert.ok(!p.safe.includes('unsafe'))
     assert.equal((await page(`/app/${script}.js`)).status, 200)
   }
-  for (const path of ['/app/nothing.js', '/app/..%2fserver.ts', '/app/../server.ts', '/app/ui.js.map', '/app/package.json']) assert.equal((await page(path)).status, 404, path)
+  assert.equal((await page('/app/manrope.ttf')).status, 200)
+  for (const path of ['/app/nothing.js', '/app/..%2fserver.ts', '/app/../server.ts', '/app/ui.js.map', '/app/package.json', '/app/manrope-licence.ttf']) assert.equal((await page(path)).status, 404, path)
 })
 /** What a chat page shows at once, read from the live line. */
 async function events(link: string, session?: string, s?: Shop) {

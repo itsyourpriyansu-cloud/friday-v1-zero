@@ -53,6 +53,8 @@ It repeats the first plan and adds more. About half was already done above. This
 
 ## The design system
 
+**The font is in the app (24 Dec).** Manrope comes from our own server, not from Google, so nobody is told who opens a shop. It is one 165 KB file that a phone downloads once and keeps. Its free licence is next to it in `web/manrope-licence.txt` and must stay there. Body text is now 17. Prices and times use natural digit spacing; only amounts in a bill use equal-width digits, so they line up. If you ever change the font file, give it a new name, because phones keep the old one for a year.
+
 - **Pink buttons are deeper now.** White words on Core Pink `#FF3C75` have a contrast of 3.4 to 1. The rule for easy reading is 4.5. The deeper pink from your own design system, `#C81E56`, gives more than 5. Core Pink stays for the glow, switches and icons. To go back, change one line: `.btn` in `web/app.css`.
 - Corners, title sizes and greys now come from one list at the top of `web/app.css`. A test refuses a corner typed by hand.
 - Pages load with grey shapes instead of a spinner. Sheets on a phone have the small handle.
@@ -104,6 +106,5 @@ The numbers mean nothing yet, because only I have used it. We judge after 20 vis
 
 | What | When |
 |---|---|
-| Manrope, the font of the design system, with text size 17 | When you say yes to the download: one free file, 165 KB |
 | Terms, privacy, refund and complaint pages | Before Cashfree. They need your real business name and address |
 | A try on a real phone, inside Instagram | Before showing 20 sellers |

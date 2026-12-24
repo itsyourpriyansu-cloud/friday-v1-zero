@@ -234,7 +234,7 @@ async function order(db: Client, demo: Demo, i: number, state: string) {
     [id, `TZ-DEMO${String(i + 1).padStart(2, '0')}`, storeId, uuid(`buyer ${i % 39}`), i < 30 ? uuid(`demo-quote-${i + 1}`) : null,
       sha256(token), day, total, total / 2, item.fabric === 'buyer_brings', item.trial])
   await db.query(`insert into order_items (store_id, order_id, variant_id, title, unit_price_paise, quantity, personalisation) values ($1, $2, $3, $4, $5, 1, $6)`,
-    [storeId, id, uuid(`${s.handle} variant ${(i >> 1) % 4}`), item.title, total, { size_source: 'Typed sizes', lining: 'Cotton', occasion: pick(['Wedding', 'Reception', 'Housewarming'], i) }])
+    [storeId, id, uuid(`${s.handle} variant ${(i >> 1) % 4}`), item.title, total, { lining: 'Cotton', occasion: pick(['Wedding', 'Reception', 'Housewarming'], i) }])
   demo.chats.push({ storeId, chatId: '', token, label: `${pick(BUYERS, i % 39)}, ${item.title}, ${state.replace('_', ' ')}` })
 
   const bucket = await db.query(`insert into capacity_buckets (store_id, kind, starts_on, cap) values ($1, 'day', current_date + $2::int, 6)

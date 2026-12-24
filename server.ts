@@ -90,21 +90,21 @@ async function stream(req: IncomingMessage, res: ServerResponse, url: URL, autho
 }
 
 // ───────── screens ─────────
-const TYPES: Record<string, string> = { js: 'text/javascript; charset=utf-8', css: 'text/css; charset=utf-8', svg: 'image/svg+xml', json: 'application/manifest+json' }
+const TYPES: Record<string, string> = { js: 'text/javascript; charset=utf-8', css: 'text/css; charset=utf-8', svg: 'image/svg+xml', json: 'application/manifest+json', ttf: 'font/ttf' }
 /** Only our own files may run or be loaded, so a script hidden in someone's words has nowhere to go. */
 const STRICT = { 'content-security-policy': "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' blob: data:; connect-src 'self'; font-src 'self'; manifest-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'", 'permissions-policy': 'camera=(), microphone=(), geolocation=()' }
 const html = (t: string) => t.replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`)
 /** Every screen is one small page that loads its own script. The script asks the same addresses as the tests do. */
 async function screen(address: string, path: string[]): Promise<{ head: Record<string, string>; body: string | Buffer } | undefined> {
-  const file = /^\/app\/([a-z]+\.(js|css|svg|json))$/.exec(address)
+  const file = /^\/app\/([a-z]+\.(js|css|svg|json|ttf))$/.exec(address)
   // shortcut: asked again on every visit. Behind CloudFront, give the files names that change with their content and keep them for a year.
-  if (file) return existsSync(`web/${file[1]}`) ? { head: { ...HEADERS, 'cache-control': 'no-cache', 'content-type': TYPES[file[2]!]! }, body: readFileSync(`web/${file[1]}`) } : undefined
+  if (file) return existsSync(`web/${file[1]}`) ? { head: { ...HEADERS, 'cache-control': file[2] === 'ttf' ? 'public, max-age=31536000, immutable' : 'no-cache', 'content-type': TYPES[file[2]!]! }, body: readFileSync(`web/${file[1]}`) } : undefined
   const first = path[0]!, script = first.startsWith('@') || ['', 'o', 'q', 'c', 'orders'].includes(first) ? 'buyer' : first === 'studio' ? 'studio' : first === 'admin' ? 'admin' : DEMO && first === 'phone' ? 'phone' : undefined
   if (!script) return
   let title = 'TheZeroApp', about = 'Your shop link, chats, orders and payments in one place.'
   // Instagram and WhatsApp show this name when someone shares the link.
   if (first.startsWith('@')) { const s = await publicShop(decodeURIComponent(first).slice(1)).catch(() => undefined); if (s) { title = s.name; about = `Order from ${s.name}, ${s.area}, ${s.city}.` } }
-  return { head: { ...HEADERS, ...STRICT, 'content-type': 'text/html; charset=utf-8' }, body: `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><title>${html(title)}</title><meta name="description" content="${html(about)}"><meta property="og:title" content="${html(title)}"><meta property="og:description" content="${html(about)}"><meta name="theme-color" content="#feeaff"><link rel="icon" href="/app/icon.svg"><link rel="manifest" href="/app/manifest.json"><link rel="stylesheet" href="/app/app.css"><script type="module" src="/app/${script}.js"></script></head><body><div id="app"></div><noscript>Please turn on JavaScript to use TheZeroApp.</noscript></body></html>` }
+  return { head: { ...HEADERS, ...STRICT, 'content-type': 'text/html; charset=utf-8' }, body: `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><title>${html(title)}</title><meta name="description" content="${html(about)}"><meta property="og:title" content="${html(title)}"><meta property="og:description" content="${html(about)}"><meta name="theme-color" content="#feeaff"><link rel="icon" href="/app/icon.svg"><link rel="manifest" href="/app/manifest.json"><link rel="preload" href="/app/manrope.ttf" as="font" type="font/ttf" crossorigin><link rel="stylesheet" href="/app/app.css"><script type="module" src="/app/${script}.js"></script></head><body><div id="app"></div><noscript>Please turn on JavaScript to use TheZeroApp.</noscript></body></html>` }
 }
 
 // ───────── addresses ─────────
