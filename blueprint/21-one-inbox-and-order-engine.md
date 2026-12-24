@@ -337,7 +337,7 @@ If the chosen place cannot be used, for example after 24 hours, Automatic takes 
 | Account | Not connected | "Not connected", **Connect** |
 | | Connected | Green "Connected", **Turn off** |
 | | Turned off by the seller | "Turned off. Old chats are kept", **Connect again** |
-| | Meta ended the permission, often after a new password | Red "Needs you" with the reason, a task on Home, **Connect again** |
+| | Meta ended the permission, often after a new password, or the seller removed us there | Red "Needs you" with the reason, a task on Home, **Connect again** |
 | | Waiting for Meta's approval | **To build with the real accounts** |
 | Message | On its way, delivered | "Sending", "Sent" |
 | | Refused by Meta | Red "Not delivered", with the reason |
@@ -363,7 +363,7 @@ Create these yourself and never send me a password or a secret key in chat.
 
 **Your own accounts can now connect** with keys in a file on your PC: [steps](../sops/08-test-with-real-accounts.md). Tested against a stand-in for Meta, **not yet with a real account**.
 
-**Still to build for other sellers:** the Connect button and a locked key for each shop. Full plan and issues: [27](27-connecting-accounts.md).
+**The Connect button for other sellers is built**, with a locked key for each shop. It needs Meta's review before outside sellers can use it: [27](27-connecting-accounts.md).
 
 **What the real Meta does differently, and what we built**
 

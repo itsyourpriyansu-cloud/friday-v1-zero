@@ -1,6 +1,6 @@
 # 27. Connecting a seller's Instagram, WhatsApp and Facebook
 
-Written 24 December 2026, from Meta's own documents and our code. **A plan. Nothing here is built unless it says so.**
+Written 24 December 2026, from Meta's own documents and our code. **Issues 7 to 17 are built and tested against a stand-in for Meta. No real account has connected yet.**
 
 How messages move after connecting is in [21](21-one-inbox-and-order-engine.md). This file covers **how a seller connects, what each part of the app then does, and what can go wrong.**
 
@@ -11,9 +11,9 @@ How messages move after connecting is in [21](21-one-inbox-and-order-engine.md).
 3. From then on, Meta sends us every new message and comment.
 4. Our app does the same work as in the demo: the AI writes a reply, the seller taps, it goes out.
 
-**What works today:** everything after the key, with pretend accounts, for all three. Your own accounts can also connect with keys in a file ([SOP-08](../sops/08-test-with-real-accounts.md)), not yet tried with a real one.
+**What works today:** all of it, with pretend accounts and a stand-in for Meta. Your own accounts can connect with keys in a file or with the Connect button ([SOP-08](../sops/08-test-with-real-accounts.md)). Neither has been tried with a real one.
 
-**What is missing:** the Connect button for *other people's* accounts, and Meta's permission to use it.
+**What is missing:** a real test, and Meta's permission to connect *other people's* accounts.
 
 ## 2. What the seller does
 
@@ -37,7 +37,7 @@ Meta has two that need no Facebook Page. You choose **before** Meta's review, be
 | Meta says | [Recommended for new apps. New features come only here](https://developers.facebook.com/documentation/instagram-platform/instagram-api-with-unified-login) | For apps that already use it |
 | Seller needs a portfolio | **Yes** | No |
 | The key | Belongs to the business. We [choose if it ends](https://developers.facebook.com/documentation/instagram-platform/instagram-api-with-unified-login/authentication) | [Ends after 60 days](https://developers.facebook.com/documentation/instagram-platform/instagram-api-with-instagram-login/business-login) unless we renew it |
-| Our code today | Small change | Speaks this one |
+| Our code today | The Connect button uses this | Only the key you make by hand for `.env` |
 
 **My pick: Unified Login.** One thing could change it: Meta's pages do not say what happens to a seller with **no** portfolio. Try it once with a fresh account. If they get stuck, use Instagram Login.
 
@@ -62,7 +62,7 @@ The buyer signs in nowhere and installs nothing.
 
 | Part | With a real account | State |
 |---|---|---|
-| **channels** | Reads the news, finds the shop, sends replies | Works. One key for each channel, not for each shop |
+| **channels** | Reads the news, finds the shop, sends replies | Works. A locked key for each shop |
 | **identity** | Only the owner may connect or turn off. Staff can reply | Works |
 | **chat** | One talk for each buyer. A reply typed in the Instagram or WhatsApp app shows here too, and stops our draft | Works |
 | **ai** | Writes the reply from the shop's own facts | Works, same on all channels |
@@ -74,7 +74,7 @@ The buyer signs in nowhere and installs nothing.
 | **shop** | Links in replies open the right item | Works. Needs your website name |
 | **assistant** | The seller asks "who is waiting?" across all channels | Works |
 | **usage** | Counts how screens feel, with no names | Nothing to change |
-| **admin** | You see which shops have a broken connection | **To build** |
+| **admin** | You see which shops have a broken connection | Works |
 
 ## 5. The AI
 
@@ -117,21 +117,21 @@ Lines without a tap use **fixed words written by us**, never the AI. On Instagra
 | 5 | The seller must keep [Allow access to messages](https://developers.facebook.com/documentation/instagram-platform/instagram-api-with-unified-login/eligibility-and-troubleshooting) on in Instagram | Read that error and show the exact setting |
 | 6 | Meta can change its rules or stop our app | The shop's page, orders and in-app chat never depend on Meta |
 
-### In our app. To fix before the first outside seller
+### In our app. All built, tested without a real account
 
-| # | Issue | What would go wrong | Fix |
+| # | Issue | What would go wrong | State |
 |---|---|---|---|
-| 7 | One key for each channel, in a file | Only you can connect | A key for each shop, locked with a master key kept outside the database |
-| 8 | No sign-in and return page | No Connect button for sellers | Build it. The return is tied to the shop that started it, so nobody can attach their account to another shop |
-| 9 | "Turn off" only stops us listening | Meta keeps sending, and we keep a key we do not need | Tell Meta to stop, and delete the key |
-| 10 | Nobody tells us when a seller removes us inside Meta | The shop looks connected but is silent | Read Meta's goodbye news, and check every key once a day |
-| 11 | No [deletion address for Meta](https://developers.facebook.com/documentation/development/create-an-app/app-dashboard/data-deletion-callback) | Meta expects a way to ask for deletion | A small page and address |
-| 12 | After WhatsApp connects, we have [24 hours to ask for the old chats](https://developers.facebook.com/documentation/business-messaging/whatsapp/embedded-signup/onboarding-business-app-users), or the seller starts again | The connection is lost | Ask at once, automatically |
-| 13 | **Old photos** in those chats look like new ones to our code (tested) | Photos from months ago could appear as new messages | Skip old chats completely. We do not store them |
-| 14 | We do not check **which number** got a "STOP" | If our alert number and sellers' numbers share one Meta app, a buyer who stops one shop loses order news from every shop | Check the number first |
-| 15 | All news is read one by one, for all shops | One slow photo makes every shop wait | Take turns by buyer. Fine for the first few shops |
-| 16 | The 24 hours start when **we** read a message, not when it was sent | After a break the app shows more time than is left. Meta refuses the reply and the seller sees why | Use Meta's own time |
-| 17 | You cannot see broken connections | You learn it from an angry seller | A line for each shop in admin |
+| 7 | One key for each channel, in a file | Only you can connect | **Built.** Each key is locked (AES-256-GCM) with `APP_SECRET`, which is never in the database. A key copied to another shop does not open |
+| 8 | No sign-in and return page | No Connect button for sellers | **Built.** Works for 30 minutes, for one shop, only in the browser that started it |
+| 9 | "Turn off" only stops us listening | Meta keeps sending, and we keep a key we do not need | **Built.** Our key is deleted first, then Meta is told. If Meta does not answer then, it may still send, and we ignore it |
+| 10 | Nobody tells us when a seller removes us inside Meta | The shop looks connected but is silent | **Built.** WhatsApp's goodbye news is read. For Instagram and Facebook every key is tried once a day, so we know within a day |
+| 11 | No [deletion address for Meta](https://developers.facebook.com/documentation/development/create-an-app/app-dashboard/data-deletion-callback) | Meta expects a way to ask for deletion | **Built:** the page `/delete-data`. Meta asks for an address like this, or an automatic one. We chose the page |
+| 12 | After WhatsApp connects, we have [24 hours to ask for the old chats](https://developers.facebook.com/documentation/business-messaging/whatsapp/embedded-signup/onboarding-business-app-users), or the seller starts again | The connection is lost | **Built.** Asked at once |
+| 13 | **Old photos** in those chats look like new ones to our code (tested) | Photos from months ago could appear as new messages | **Built.** Old chats are skipped and never stored |
+| 14 | We do not check **which number** got a "STOP" | If our alert number and sellers' numbers share one Meta app, a buyer who stops one shop loses order news from every shop | **Built.** Only a STOP to our own number counts |
+| 15 | All news is read one by one, for all shops | One slow photo makes every shop wait | **Built.** Three at a time. A slow photo holds up only the person who sent it |
+| 16 | The 24 hours start when **we** read a message, not when it was sent | After a break the app shows more time than is left. Meta refuses the reply and the seller sees why | **Built.** Meta's time is used |
+| 17 | You cannot see broken connections | You learn it from an angry seller | **Built.** Under "Stuck" on your desk, with the shop and the channel |
 
 ### Choices I made. Change them if you disagree
 
@@ -149,7 +149,7 @@ Each step ends with a test you can see.
 | Step | Who | What | Cost |
 |---|---|---|---|
 | **A** | You and me | Your own test accounts: WhatsApp, then Facebook, then Instagram ([SOP-08](../sops/08-test-with-real-accounts.md)) | ₹0 |
-| **B** | Me | The Connect button and issues 7 to 17, tested against a stand-in for Meta | ₹0 |
+| **B** | Me | **Done.** The Connect button and issues 7 to 17, tested against a stand-in for Meta | ₹0 |
 | **C** | You | Udyam. Then a website name and a privacy page | Udyam is free. The name is paid |
 | **D** | You, with my help | Meta checks the business, then the app. It wants [videos of the app being used](https://developers.facebook.com/documentation/business-messaging/whatsapp/solution-providers/get-started-for-tech-providers) and a login for the reviewer | No fee found |
 | **E** | Both | Three friendly sellers, Instagram only. Then Facebook, then WhatsApp | AWS running by then |
@@ -166,7 +166,19 @@ Each step ends with a test you can see.
 
 | Question | How we find out |
 |---|---|
+| **If WhatsApp's sign-in works from a plain link.** Meta describes it with its own script on the page. Our safety rules block outside scripts, so we use a link | Step A. If not, one page must load Meta's script |
 | What a seller without a business portfolio sees | Step A, with a fresh account |
 | If one sign-in can cover Instagram and Facebook together | Step A. Until then, separate buttons |
 | If buyers get the same ID under both Instagram sign-ins | Choose the sign-in before the first real seller, so it does not matter |
 | How long Meta's review takes | Meta gives no fixed time in the pages I read |
+
+## 10. For whoever runs the server
+
+| Setting | What it is |
+|---|---|
+| `META_APP_ID`, `META_APP_SECRET` | Your app at Meta |
+| `META_INSTAGRAM_LOGIN`, `META_FACEBOOK_LOGIN`, `META_WHATSAPP_LOGIN` | The number of each sign-in window ("configuration ID") you make at Meta. A channel without one cannot be connected by sellers |
+| `SITE_URL` | Meta sends the seller back to this address plus `/api/meta/back` |
+| `APP_SECRET` | Locks every key. **If it is lost or changed, every seller must connect again.** Keep a copy in a safe place |
+
+The code is in `src/modules/channels/connect.ts`.

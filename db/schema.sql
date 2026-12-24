@@ -219,6 +219,9 @@ create table channel_accounts (
   external_id text not null,                                 -- Meta's ID for this account, Page or number
   name text not null default '',
   status text not null default 'on' check (status in ('on','reconnect','off')),   -- reconnect: Meta refused our key
+  key_locked text,                                           -- this shop's own Meta key. Locked in src/secret.ts, so the database alone cannot open it
+  business_id text unique,                                   -- WhatsApp only: Meta's ID of the business that owns the number
+  checked_at timestamptz not null default now(),             -- when Meta last said yes or no to the key
   created_at timestamptz not null default now(),
   unique (channel, external_id),                             -- one account can never feed two shops
   unique (store_id, channel),
@@ -485,8 +488,12 @@ create table webhook_events (
   processed_at timestamptz,
   outcome text,
   received_at timestamptz not null default clock_timestamp(),
+  not_before timestamptz not null default '-infinity',       -- try again after this
   primary key (provider, event_id)
 );
+-- Whose news it is. News of one person is read in order, news of different people side by side.
+create function news_of(p jsonb) returns text language sql immutable as $$ select concat_ws(':', p->>'channel', p->>'account', coalesce(p->>'hiddenId', p->>'person')) $$;
+create index on webhook_events (news_of(payload), received_at) where processed_at is null;
 
 -- ───────── services vertical ─────────
 create table revisions (
@@ -1082,7 +1089,7 @@ $$;
 -- The only way a message is saved. Locking the chat row makes numbers follow the order of saving,
 -- so a screen that has seen message 7 can never miss message 6. Safe to call twice with one client_id.
 -- p_comment: this is the one private reply to a comment. p_from_channel: it was typed in Instagram, Facebook or WhatsApp itself.
-create function post_message(p_chat uuid, p_sender text, p_client_id uuid, p_body text, p_draft uuid default null, p_photos uuid[] default '{}', p_comment uuid default null, p_from_channel boolean default false)
+create function post_message(p_chat uuid, p_sender text, p_client_id uuid, p_body text, p_draft uuid default null, p_photos uuid[] default '{}', p_comment uuid default null, p_from_channel boolean default false, p_at timestamptz default null)
 returns messages language plpgsql as $$
 declare c chats; m messages; a channel_accounts; v_goes text; v_send boolean := false;
 begin
@@ -1111,7 +1118,8 @@ begin
    where chat_id = p_chat and status = 'ready' and outcome is null;
 
   update chats set last_seq = last_seq + 1, waiting_since = case when p_sender = 'buyer' then coalesce(waiting_since, now()) end,
-      reply_until = case when p_sender = 'buyer' and p_from_channel then now() + interval '24 hours' else reply_until end,
+      -- Meta counts from the moment they wrote, not from the moment we read it.
+      reply_until = case when p_sender = 'buyer' and p_from_channel then greatest(reply_until, least(coalesce(p_at, now()), now()) + interval '24 hours') else reply_until end,
       delete_after = case when person_id is not null then now() + interval '30 days' else delete_after end where id = p_chat;
   insert into messages (chat_id, seq, store_id, sender, client_id, body, photo_ids, via)
   values (p_chat, c.last_seq + 1, c.store_id, p_sender, p_client_id, p_body, p_photos, case when p_from_channel or v_send then 'channel' else 'app' end) returning * into m;
@@ -1293,6 +1301,7 @@ language sql stable security definer set search_path = public, pg_temp as $$
     when 'payment'       then (select store_id from payments where id::text = p_key)
     when 'public_photo'  then (select store_id from media where id::text = p_key and purpose in ('offering','logo'))
     when 'channel'       then (select store_id from channel_accounts where channel || ':' || external_id = p_key)
+    when 'whatsapp_business' then (select store_id from channel_accounts where business_id = p_key)
     when 'merchant'      then (select store_id from payment_connections where merchant_id = p_key)
   end
 $$;
@@ -1431,6 +1440,12 @@ language sql stable security definer set search_path = public, pg_temp as $$
   where d.report is not null and d.template is not null and d.created_at > now() - interval '30 days' order by d.created_at desc limit 100
 $$;
 
+-- Accounts whose key was not tried for a day.
+create function keys_to_check() returns table (store_id uuid, account_id uuid)
+language sql stable security definer set search_path = public, pg_temp as $$
+  select a.store_id, a.id from channel_accounts a where a.status = 'on' and a.key_locked is not null and a.checked_at < now() - interval '1 day' order by a.checked_at limit 500
+$$;
+
 -- What you, the founder, must look at. References only, no names or phones.
 create function needs_admin() returns table (kind text, store text, ref text, since timestamptz)
 language sql stable security definer set search_path = public, pg_temp as $$
@@ -1441,6 +1456,7 @@ language sql stable security definer set search_path = public, pg_temp as $$
   union all select 'buyer says paid, seller silent', s.handle, o.public_ref, p.created_at from payments p join orders o on o.id = p.order_id join stores s on s.id = p.store_id where p.status = 'claimed' and p.created_at < now() - interval '24 hours'
   union all select 'message failed', s.handle, b.topic, b.done_at from outbox b left join stores s on s.id = b.store_id where b.outcome in ('FAILED','UNKNOWN') and b.done_at > now() - interval '7 days'
   union all select 'message not read by us', s.handle, e.outcome, e.received_at from webhook_events e left join stores s on s.id = e.store_id where e.outcome like 'FAILED%' and e.received_at > now() - interval '7 days'
+  union all select 'connection ended', s.handle, a.channel, a.checked_at from channel_accounts a join stores s on s.id = a.store_id where a.status = 'reconnect'
   union all select 'payment does not match', s.handle, l.data->>'ref', l.created_at from audit_log l left join stores s on s.id = l.store_id where l.action = 'payment.mismatch' and l.created_at > now() - interval '30 days'
   order by 4 limit 200
 $$;
@@ -1455,7 +1471,7 @@ create function whatsapp_status(p_id text, p_status text) returns void language 
     and array_position(array['queued','sent','failed','delivered','read'], status) < array_position(array['queued','sent','failed','delivered','read'], p_status);
 $$;
 revoke execute on function whatsapp_stop(text), whatsapp_status(text, text), find_store(text, text), pickup_address_for_buyer(text), address_for_member(uuid, uuid),
-  claim_draft(interval), queue_auto_drafts(), delete_old_chats(), release_all_holds(), expire_unpaid_orders(), run_timers(), payments_to_ask(), delete_old_data(), needs_admin(), ai_health(int), switch_replies(uuid, uuid, boolean, text), reported_replies(), unsend_message(uuid, uuid) from public;
+  claim_draft(interval), queue_auto_drafts(), delete_old_chats(), release_all_holds(), expire_unpaid_orders(), run_timers(), payments_to_ask(), delete_old_data(), keys_to_check(), needs_admin(), ai_health(int), switch_replies(uuid, uuid, boolean, text), reported_replies(), unsend_message(uuid, uuid) from public;
 
 -- ═════════ Store isolation: a request can touch only the store set in app.store_id ═════════
 grant usage on schema public to app_user;

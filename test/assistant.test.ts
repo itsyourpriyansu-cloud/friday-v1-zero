@@ -8,7 +8,7 @@ import type { Demo } from '../db/demo.ts'
 import { PORT, reset, start as startDatabase } from '../db/local.ts'
 
 process.env.DATABASE_URL = `postgres://app_user@127.0.0.1:${PORT}/thezeroapp_test_seller`      // all must be set before the app is loaded
-process.env.WHATSAPP_APP_SECRET = 'test-secret'
+process.env.WHATSAPP_APP_SECRET = 'test-secret'; process.env.WHATSAPP_PHONE_ID = 'our-number'
 const app = await import('../server.ts'), { pool, sha256, withStore } = await import('../src/db.ts')
 const { alertOne } = await import('../src/modules/notify/index.ts'), { answerParts, change, command, newItem, numbers, period } = await import('../src/modules/assistant/understand.ts')
 const { LIMITS } = await import('../src/modules/assistant/index.ts'), { TOOLS } = await import('../src/modules/assistant/tools.ts')
@@ -301,12 +301,15 @@ test('no alert when the buyer has read it, said STOP or never agreed', async () 
   assert.equal(alerts.length, 1)
 
   const phone = (await owner.query('select phone from customers u join chats c on c.customer_id = u.id where c.id = $1', [c.chatId])).rows[0].phone
-  const news = JSON.stringify({ entry: [{ changes: [{ value: { statuses: [{ id: 'wamid.1', status: 'read' }], messages: [{ from: phone.slice(1), text: { body: 'STOP' } }] } }] }] })
-  const hook = (signature: string) => fetch(`${base}/api/whatsapp`, { method: 'POST', headers: { 'x-hub-signature-256': signature }, body: news }).then(r => r.status)
-  assert.equal(await hook('sha256=' + '0'.repeat(64)), 401, 'not signed by Meta')
-  assert.equal(await hook(''), 401)
+  const stopAt = (number: string) => JSON.stringify({ entry: [{ changes: [{ value: { metadata: { phone_number_id: number }, statuses: [{ id: 'wamid.1', status: 'read' }], messages: [{ from: phone.slice(1), text: { body: 'STOP' } }] } }] }] }), news = stopAt('our-number'), theirs = stopAt('a-sellers-number')
+  const hook = (signature: string, news: string) => fetch(`${base}/api/whatsapp`, { method: 'POST', headers: { 'x-hub-signature-256': signature }, body: news }).then(r => r.status)
+  assert.equal(await hook('sha256=' + '0'.repeat(64), news), 401, 'not signed by Meta')
+  assert.equal(await hook('', news), 401)
   assert.equal((await owner.query('select from customers where whatsapp_stopped_at is not null')).rowCount, 0)
-  assert.equal(await hook('sha256=' + createHmac('sha256', 'test-secret').update(news).digest('hex')), 200)
+  const signed = (n: string) => hook('sha256=' + createHmac('sha256', 'test-secret').update(n).digest('hex'), n)
+  // STOP to one seller's own number is between those two. It does not end the news from every other shop.
+  assert.equal(await signed(theirs), 200); assert.equal((await owner.query('select from customers where whatsapp_stopped_at is not null')).rowCount, 0)
+  assert.equal(await signed(news), 200)
   await post(`/api/chat/${c.token}/messages`, { clientId: randomUUID(), body: 'ok' }); await write(c, 'Hello again'); await drain()
   assert.equal(await outcome(c), 'NO_PERMISSION')
   assert.equal(alerts.length, 1)

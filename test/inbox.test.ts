@@ -10,7 +10,7 @@ import { PORT, reset, start as startDatabase } from '../db/local.ts'
 const folder = mkdtempSync(`${tmpdir()}/zero-inbox-`), phoneFile = `${folder}/whatsapp.jsonl`
 Object.assign(process.env, { DATABASE_URL: `postgres://app_user@127.0.0.1:${PORT}/thezeroapp_test_inbox`, WHATSAPP_FILE: phoneFile, PHOTO_FOLDER: `${folder}/photos`, LIMIT_TIMES: '50', DEMO: '1' })
 const app = await import('../server.ts'), { pool } = await import('../src/db.ts'), { alertOne } = await import('../src/modules/notify/index.ts'), { queueDrafts, workOnce } = await import('../src/modules/ai/index.ts')
-const { believed, pretendNews, receive, receiveOne, sendOne } = await import('../src/modules/channels/index.ts')
+const { believed, checkKeys, pretendNews, receive, receiveOne, sendOne } = await import('../src/modules/channels/index.ts')
 
 let owner: pg.Client, server: Awaited<ReturnType<typeof app.start>>, base = '', shops: { storeId: string; handle: string; session: string; type: string }[] = []
 before(async () => {
@@ -326,7 +326,7 @@ test('the real Meta, played by a stand-in: connect, names, photo, hidden number,
       : /\/700$/.test(url) ? { url: 'https://lookaside.fbsbx.com/p' } : /messages$/.test(url) ? (url.includes('/333/') ? { messages: [{ id: `wamid.${sent.length}` }] } : { message_id: `m.${sent.length}` }) : { success: true })
   }) as typeof fetch
   try {
-    const wa = (value: object) => ({ object: 'whatsapp_business_account', entry: [{ changes: [{ value: { metadata: { phone_number_id: '333' }, ...value } }] }] }), news = async (n: object) => { await receive(n); await settle() }
+    const wa = (value: object) => ({ object: 'whatsapp_business_account', entry: [{ changes: [{ field: 'messages', value: { metadata: { phone_number_id: '333' }, ...value } }] }] }), news = async (n: object) => { await receive(n); await settle() }
     const dm = (object: string, id: string, person: string, mid: string) => ({ object, entry: [{ id, messaging: [{ sender: { id: person }, message: { mid, text: 'Are you free on Friday?' } }] }] })
     const chat = async (person: string) => (await owner.query('select c.id, p.name, p.handle from chats c join channel_people p on p.id = c.person_id where $1 in (p.external_id, p.hidden_id)', [person])).rows
     for (const channel of ['instagram', 'facebook', 'whatsapp']) await ok('POST', at(s, 'channels'), { channel }, s.session)
@@ -350,7 +350,102 @@ test('the real Meta, played by a stand-in: connect, names, photo, hidden number,
     answer = undefined
     // Meta asks if the address is ours. Through a tunnel nobody reaches the demo's open doors.
     assert.equal((await call('GET', '/api/meta?hub.verify_token=ours&hub.challenge=42')).text, '42'); assert.equal((await call('GET', '/api/meta?hub.verify_token=x&hub.challenge=42')).status, 404)
-    for (const [path, want] of [['/demo', 404], ['/demo/whatsapp', 404], ['/studio', 404], ['/phone', 404], ['/admin', 404], [`/@${shopOf('general').handle}`, 200], ['/health', 200]] as const) assert.equal((await call('GET', path, undefined, undefined, undefined, { 'x-forwarded-for': '1.2.3.4' })).status, want, path)
+    for (const [path, want] of [['/demo', 404], ['/demo/whatsapp', 404], ['/studio', 404], ['/phone', 404], ['/admin', 404], [`/@${shopOf('general').handle}`, 200], ['/delete-data', 200], ['/health', 200]] as const) assert.equal((await call('GET', path, undefined, undefined, undefined, { 'x-forwarded-for': '1.2.3.4' })).status, want, path)
+  } finally { globalThis.fetch = real; for (const k of Object.keys(process.env)) if (k.startsWith('META_')) delete process.env[k] }
+})
+
+test('a seller connects by signing in at Meta: a locked key for each shop, tried daily, gone when turned off', async () => {
+  const real = globalThis.fetch, owns = shopOf('services'), open = async (handle: string, instagram: string | null = null): Promise<Shop> => ({ ...owns, handle, storeId: (await ok('POST', '/api/shops', { type: 'services', handle, name: 'Sign in', area: 'Kondapur', city: 'Hyderabad', instagram }, owns.session)).id })
+  // One number may open only a few shops, so the older test's shops are lent to nobody here.
+  await owner.query(`delete from store_members where store_id in (select id from stores where handle in ('real_one', 'real_two'))`)
+  const a = await open('sign_one', 'my.studio'), b = await open('sign_two'), asked: { method: string; path: string; key: string; body: any }[] = []
+  const world = { insta: [{ id: '5001', username: 'My.Studio' }], pages: [{ id: '6001', name: 'My Page', access_token: 'PAGE-KEY' }], phones: [{ id: '7001', verified_name: 'My WhatsApp', is_on_biz_app: true }], refuse: 0, photo: undefined as Promise<void> | undefined }
+  Object.assign(process.env, { META_APP_ID: '99', META_APP_SECRET: 'app-secret', META_INSTAGRAM_LOGIN: 'cfg-i', META_FACEBOOK_LOGIN: 'cfg-f', META_WHATSAPP_LOGIN: 'cfg-w' })
+  globalThis.fetch = (async (to: any, init: any) => {
+    const url = new URL(String(to)); if (String(to).startsWith(base)) return real(to, init)
+    if (url.hostname === 'lookaside.fbsbx.com') { await world.photo; return new Response(new Uint8Array(PNG)) }
+    assert.equal(url.hostname, 'graph.facebook.com', 'a shop key goes only to this address')
+    const path = url.pathname.slice('/v27.0/'.length); asked.push({ method: init.method, path, key: String(init.headers.authorization ?? '').slice(7), body: init.body && JSON.parse(init.body) })
+    if (path === 'oauth/access_token') return url.searchParams.get('code') === 'good' && url.searchParams.get('client_secret') === 'app-secret' && url.searchParams.get('redirect_uri')?.endsWith('/api/meta/back') ? Response.json({ access_token: 'SHOP-KEY' }) : new Response(JSON.stringify({ error: { code: 100 } }), { status: 400 })
+    if (world.refuse) return new Response(JSON.stringify({ error: { code: world.refuse } }), { status: 400 })
+    return Response.json(path === 'me/assigned_instagram_accounts' ? { data: world.insta } : path === 'me/accounts' ? { data: world.pages } : path === 'debug_token' ? { data: { granular_scopes: [{ scope: 'whatsapp_business_management', target_ids: ['8001'] }] } } : path === '8001/phone_numbers' ? { data: world.phones } : /messages$/.test(path) ? { message_id: `mid.${asked.length}` } : { success: true })
+  }) as typeof fetch
+  const start = async (s: Shop, channel: string) => new URL((await ok('POST', at(s, 'channels'), { channel }, s.session)).go)
+  const returns = async (query: string, session?: string) => { const r = await real(`${base}/api/meta/back?${query}`, { redirect: 'manual', headers: session ? { cookie: `session=${session}` } : {} }); assert.equal(r.status, 302); return r.headers.get('location')! }
+  const signIn = async (s: Shop, channel: string) => (await returns(`code=good&state=${(await start(s, channel)).searchParams.get('state')}`, s.session)).split('?')[1]
+  const saved = async (s: Shop, channel: string) => (await owner.query('select * from channel_accounts where store_id = $1 and channel = $2', [s.storeId, channel])).rows[0]
+  const status = async (s: Shop, channel: string) => (await saved(s, channel))?.status
+  try {
+    const page = await start(a, 'instagram'), state = page.searchParams.get('state')!
+    assert.equal(page.origin + page.pathname, 'https://www.facebook.com/v27.0/dialog/oauth'); assert.deepEqual(['client_id', 'config_id', 'response_type'].map(k => page.searchParams.get(k)), ['99', 'cfg-i', 'code'])
+    // Nobody can finish another person's sign-in, move it to another shop, or come without a login.
+    for (const [q, session] of [[`code=good&state=${state}`, undefined], [`code=good&state=${state}`, shopOf('bakery').session], [`code=good&state=${state.replace(a.storeId, b.storeId)}`, a.session], [`code=good&state=${state.replace('instagram', 'facebook')}`, a.session], ['code=good', a.session]] as const) assert.equal(await returns(q, session), '/studio')
+    assert.equal(await saved(a, 'instagram'), undefined); assert.equal(asked.length, 0, 'Meta was not even asked')
+    // Stopped halfway, an old code, nothing chosen, too much chosen.
+    assert.equal((await returns(`error=access_denied&state=${state}`, a.session)).split('?')[1], 'problem=SIGN_IN_STOPPED'); assert.equal((await returns(`code=old&state=${state}`, a.session)).split('?')[1], 'problem=KEY_REFUSED')
+    world.insta = []; assert.equal(await signIn(a, 'instagram'), 'problem=NOTHING_SHARED')
+    world.insta = [{ id: '5009', username: 'other' }, { id: '5001', username: 'My.Studio' }]; assert.equal(await signIn(b, 'instagram'), 'problem=SHARE_ONE')
+    // Two were chosen, and one is the name on the shop's page.
+    assert.equal(await signIn(a, 'instagram'), 'connected=instagram'); assert.equal((await saved(a, 'instagram')).external_id, '5001')
+    assert.equal(await signIn(a, 'facebook'), 'connected=facebook'); assert.equal(await signIn(a, 'whatsapp'), 'connected=whatsapp')
+    assert.deepEqual(asked.filter(x => /smb_app_data$/.test(x.path)).map(x => x.body.sync_type), ['smb_app_state_sync', 'history'], 'or Meta ends it after a day')
+    // The keys are not readable in the database, not on the screen, and do not open in another row.
+    const rows = (await owner.query('select * from channel_accounts')).rows, screen = await call('GET', at(a, 'channels'), undefined, a.session)
+    assert.ok(!/SHOP-KEY|PAGE-KEY/.test(JSON.stringify(rows) + screen.text) && !/key/i.test(Object.keys(screen.data[0]).join()))
+    const locked = (await saved(a, 'instagram')).key_locked; assert.ok(locked)
+    // Another shop cannot take the same account, and a refusal leaves nothing behind.
+    world.insta = [{ id: '5001', username: 'My.Studio' }]; assert.equal(await signIn(b, 'instagram'), 'problem=ACCOUNT_IN_USE'); assert.equal(await saved(b, 'instagram'), undefined)
+    world.phones = [{ id: '7002', verified_name: 'x', is_on_biz_app: false }]; assert.equal(await signIn(b, 'whatsapp'), 'problem=WHATSAPP_APP_NEEDED')
+
+    // Messages: each channel answers with its own key.
+    const dm = (object: string, id: string, person: string, mid: string, more: object = {}) => ({ object, entry: [{ id, messaging: [{ sender: { id: person }, timestamp: Date.now(), message: { mid, text: 'Are you free on Friday?' }, ...more }] }] })
+    const chat = async (person: string) => (await owner.query('select c.* from chats c join channel_people p on p.id = c.person_id where p.external_id = $1', [person])).rows[0]
+    const answer = async (person: string) => { assert.equal((await say(a, (await chat(person)).id, 'Yes')).status, 201); await settle(); return (await owner.query('select status, error_code from channel_sends where chat_id = $1 order by seq desc limit 1', [(await chat(person)).id])).rows[0] }
+    await receive(dm('instagram', '5001', '9101', 'n1')); await receive(dm('page', '6001', '9102', 'n2')); await settle()
+    asked.length = 0; await answer('9101'); await answer('9102'); assert.deepEqual(asked.filter(x => /messages$/.test(x.path)).map(x => [x.path, x.key]), [['5001/messages', 'SHOP-KEY'], ['6001/messages', 'PAGE-KEY']])
+    // The seller switched off "Allow access to messages". The connection itself is fine.
+    world.refuse = 200; assert.deepEqual(await answer('9101'), { status: 'failed', error_code: 'ACCESS_OFF' }); world.refuse = 0; assert.equal(await status(a, 'instagram'), 'on')
+
+    // The 24 hours start when the buyer wrote, even when we read it three hours later. An older message never makes them shorter.
+    const left = async (person: string) => Math.round((+(await chat(person)).reply_until - Date.now()) / 3_600_000)
+    await receive(dm('instagram', '5001', '9103', 'n3', { timestamp: Date.now() - 3 * 3_600_000 })); await settle(); assert.equal(await left('9103'), 21)
+    await receive(dm('instagram', '5001', '9103', 'n4')); await receive(dm('instagram', '5001', '9103', 'n5', { timestamp: Date.now() - 5 * 3_600_000 })); await settle(); assert.equal(await left('9103'), 24)
+    // Old WhatsApp chats come as "history" after connecting. None of them becomes a message.
+    const wa = (field: string, value: object, id = '8001') => ({ object: 'whatsapp_business_account', entry: [{ id, time: Math.floor(Date.now() / 1000) + 5, changes: [{ field, value: { metadata: { phone_number_id: '7001' }, ...value } }] }] })
+    const old = { message_echoes: [{ to: '919000000009', id: 'h1', type: 'image', image: { id: '1' } }], messages: [{ from: '919000000009', id: 'h2', type: 'text', text: { body: 'old' } }] }
+    assert.equal(await receive(wa('history', old)), 0); assert.equal(await receive(wa('messages', { messages: old.messages })), 1); await settle()
+
+    // One slow photo holds up only the person who sent it, and their next message still comes after it.
+    let done = () => {}; world.photo = new Promise(ok => { done = ok })
+    await receive(dm('instagram', '5001', '9104', 's1', { message: { mid: 's1', attachments: [{ type: 'image', payload: { url: 'https://lookaside.fbsbx.com/p' } }] } })); await receive(dm('instagram', '5001', '9104', 's2')); await receive(dm('instagram', '5001', '9105', 's3'))
+    const slow = receiveOne(); while (!(await owner.query(`select from pg_stat_activity where datname = current_database() and state = 'idle in transaction'`)).rowCount) await new Promise(ok => setTimeout(ok, 10))
+    assert.equal(await receiveOne(), true); assert.ok(await chat('9105')); assert.equal(await receiveOne(), false, 'the same person waits'); assert.equal(await chat('9104'), undefined)
+    done(); await slow; await settle(); assert.deepEqual((await owner.query('select cardinality(photo_ids) n from messages where chat_id = $1 order by seq', [(await chat('9104')).id])).rows.map(r => r.n), [1, 0])
+    // Our reply comes back from Meta before Meta told us its ID. It is still ours, and is not shown twice.
+    const id = (await chat('9105')).id; await say(a, id, 'Friday is fine'); let arrived = () => {}
+    const sending = sendOne(async () => { await new Promise<void>(ok => { arrived = ok }); return { result: 'ok', id: 'echo1' } }); while (!(await owner.query(`select from channel_sends where chat_id = $1 and status = 'sending'`, [id])).rowCount) await new Promise(ok => setTimeout(ok, 10))
+    await receive({ object: 'instagram', entry: [{ id: '5001', messaging: [{ sender: { id: '5001' }, recipient: { id: '9105' }, message: { mid: 'echo1', is_echo: true, text: 'Friday is fine' } }] }] }); await receiveOne(); arrived(); await sending
+    await owner.query(`update webhook_events set not_before = now() where processed_at is null`); await settle()
+    assert.equal((await owner.query(`select from messages where chat_id = $1 and body = 'Friday is fine'`, [id])).rowCount, 1)
+
+    // Once a day every key is tried. Silence from Meta changes nothing, a no does.
+    const due = () => owner.query(`update channel_accounts set checked_at = now() - interval '25 hours' where key_locked is not null and channel <> 'whatsapp'`)
+    asked.length = 0; await checkKeys(); assert.equal(asked.length, 0, 'not twice a day'); await due(); await checkKeys(); assert.equal(await status(a, 'instagram'), 'on'); assert.equal(asked.length, 2)
+    await due(); world.refuse = 2; await checkKeys(); assert.equal(await status(a, 'instagram'), 'on'); world.refuse = 190; await checkKeys(); world.refuse = 0
+    assert.deepEqual([await status(a, 'instagram'), await status(a, 'facebook')], ['reconnect', 'reconnect']); assert.equal((await say(a, id, 'x')).data.code, 'CHANNEL_OFF')
+    assert.ok((await owner.query('select * from needs_admin()')).rows.some(r => r.kind === 'connection ended' && r.store === 'sign_one' && r.ref === 'facebook'))
+    // Connecting again brings everything back, with the same chats. A key copied from another row does not open.
+    world.insta = [{ id: '5001', username: 'My.Studio' }]; assert.equal(await signIn(a, 'instagram'), 'connected=instagram'); assert.equal((await answer('9105')).status, 'sent')
+    await owner.query(`update channel_accounts set key_locked = (select key_locked from channel_accounts where store_id = $1 and channel = 'whatsapp') where store_id = $1 and channel = 'instagram'`, [a.storeId]); assert.deepEqual(await answer('9105'), { status: 'failed', error_code: '190' }); assert.equal(await status(a, 'instagram'), 'reconnect')
+
+    // Removed inside WhatsApp. News from before the newest sign-in is too old to count.
+    const gone = (time: number) => ({ object: 'whatsapp_business_account', entry: [{ id: 'x', time, changes: [{ field: 'account_update', value: { event: 'PARTNER_REMOVED', waba_info: { waba_id: '8001' } } }] }] }), now = Math.floor(Date.now() / 1000)
+    await receive(gone(now - 3600)); await settle(); assert.equal(await status(a, 'whatsapp'), 'on'); await receive(gone(now + 5)); await settle(); assert.equal(await status(a, 'whatsapp'), 'reconnect'); assert.equal((await saved(a, 'whatsapp')).key_locked, null)
+    // Turned off by the seller: our key is gone even when Meta does not answer, and Meta is told to stop.
+    world.pages = [{ id: '6001', name: 'My Page', access_token: 'PAGE-KEY' }]; assert.equal(await signIn(a, 'facebook'), 'connected=facebook'); asked.length = 0; world.refuse = 2
+    await ok('DELETE', at(a, `channels/${(await saved(a, 'facebook')).id}`), undefined, a.session); assert.equal((await saved(a, 'facebook')).key_locked, null); assert.deepEqual(asked.map(x => [x.method, x.path, x.key]), [['DELETE', '6001/subscribed_apps', 'PAGE-KEY']])
+    // Through the tunnel Meta reaches this address, and the seller lands on this PC, where they are signed in.
+    const jump = await real(`${base}/api/meta/back?code=1&state=2`, { redirect: 'manual', headers: { 'x-forwarded-for': '1.2.3.4' } }); assert.equal(jump.headers.get('location'), `http://localhost:${server.port}/api/meta/back?code=1&state=2`)
   } finally { globalThis.fetch = real; for (const k of Object.keys(process.env)) if (k.startsWith('META_')) delete process.env[k] }
 })
 

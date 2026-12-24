@@ -47,6 +47,24 @@ A channel with an empty key stays pretend, so you can add them one by one.
 
 Then press **Connect** under More, Instagram, Facebook, WhatsApp. The real account name must appear.
 
+## 2b. The Connect button that sellers will use
+
+Do this after section 2 works. It needs `META_APP_ID` and `META_APP_SECRET`.
+
+1. In the Meta app, add **Facebook Login for Business**. Under its settings, add this return address: `https://the-address-from-ngrok/api/meta/back`
+2. Make one **configuration** for each channel. Copy its number into `.env`:
+
+   ```
+   META_INSTAGRAM_LOGIN=
+   META_FACEBOOK_LOGIN=
+   META_WHATSAPP_LOGIN=
+   ```
+3. Start the app again, open **your shop on `http://localhost:8787`**, and press **Connect**. Meta sends you back to this PC.
+4. Press **Turn off**, then **Connect again**. The old chats must still be there.
+5. Remove our app inside Instagram's settings. Within a day the channel says **Needs you**.
+
+**WhatsApp is the uncertain one.** Meta describes its sign-in with a script, and we use a link. If it does not ask for your WhatsApp Business number, stop and tell me.
+
 ## 3. The same test for each
 
 - [ ] Write from another phone: "Do you stitch blouses?" It appears in Chats with the right name.

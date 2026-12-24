@@ -1,7 +1,7 @@
 // The list of addresses for buying, selling and running the site. Each line says who may use it and which module does the work.
 // Live chat, AI drafts and the assistant are in server.ts.
 import type { IncomingMessage } from 'node:http'
-import { AppError, pool } from './db.ts'
+import { AppError, log, pool } from './db.ts'
 import { type Body, int, uuid } from './input.ts'
 import { limit } from './limit.ts'
 import * as admin from './modules/admin/index.ts'
@@ -10,7 +10,7 @@ import * as chat from './modules/chat/index.ts'
 import { sellerMember } from './modules/chat/index.ts'
 import * as channels from './modules/channels/index.ts'
 import * as identity from './modules/identity/index.ts'
-import { proveAddress } from './modules/notify/index.ts'
+import { ownNumberNews, proveAddress } from './modules/notify/index.ts'
 import * as orders from './modules/orders/index.ts'
 import * as payments from './modules/payments/index.ts'
 import * as quotes from './modules/quotes/index.ts'
@@ -23,6 +23,8 @@ export type Call = { url: URL; req: IncomingMessage; session: string | undefined
 /** Plain data becomes JSON. These two are for everything else. */
 export class File_ { readonly type: string; readonly body: Buffer | string; readonly cache: string; readonly name?: string
   constructor(type: string, body: Buffer | string, cache = 'no-store', name?: string) { this.type = type; this.body = body; this.cache = cache; this.name = name } }
+/** Sends the browser to another page of ours. */
+export class Go { readonly to: string; constructor(to: string) { this.to = to } }
 export class Cookie { readonly session: string; constructor(session: string) { this.session = session } }
 
 type Run = (c: Call) => unknown
@@ -61,6 +63,21 @@ on('POST /api/meta', async c => {
   let news: unknown
   try { news = JSON.parse(raw.toString()) } catch { throw new AppError('BAD_JSON', 400) }
   await channels.receive(news)
+  await ownNumberNews(news)                                    // one Meta app may hold our alert number too
+})
+// A seller comes back from Meta's sign-in page. Whatever happened is said on the channels page.
+on('GET /api/meta/back', async c => {
+  const from = channels.readSignIn(c.url.searchParams.get('state'), c.session)
+  if (!from) return new Go('/studio')
+  const page = `/studio/${from.storeId}/more/channels`
+  try {
+    const who = await sellerMember(c.session, from.storeId); allow(who, 'edit_shop')
+    await channels.finishSignIn(who, from.channel, c.url.searchParams.get('code'))
+    return new Go(`${page}?connected=${from.channel}`)
+  } catch (err) {
+    log('connect_failed', { channel: from.channel, code: err instanceof AppError ? err.message : (err as Error).name, ...(err instanceof AppError ? err.data : {}) })
+    return new Go(`${page}?problem=${err instanceof AppError ? err.message : 'SOMETHING_BROKE'}`)
+  }
 })
 
 // ───────── a buyer with their private link ─────────
@@ -99,7 +116,7 @@ seller('GET comments', 'reply', (who, c) => channels.commentList(who, c.url.sear
 seller('POST comments/:id/answer', 'reply', async (who, c) => channels.answerComment(who, c.id(1), await c.json()))
 seller('POST comments/:id/skip', 'reply', async (who, c) => { await c.json(); return channels.skipComment(who, c.id(1)) })
 seller('GET channels', 'edit_shop', who => channels.accounts(who))
-seller('POST channels', 'edit_shop', async (who, c) => channels.connect(who, await c.json()))
+seller('POST channels', 'edit_shop', async (who, c) => channels.connect(who, await c.json(), c.session))
 seller('DELETE channels/:id', 'edit_shop', (who, c) => { sameSite(c); return channels.disconnect(who, c.id(1)) })
 seller('GET numbers', 'see_money', who => channels.numbers(who))
 seller('GET today', 'see_orders', who => orders.today(who))

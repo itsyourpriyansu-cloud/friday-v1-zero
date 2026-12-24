@@ -1,6 +1,6 @@
 // Runs beside the server. Prepares AI drafts by itself, one at a time, and deletes ended chats.
 import { listen, log, pool, requireWall } from '../src/db.ts'
-import { receiveOne, sendOne } from '../src/modules/channels/index.ts'
+import { checkKeys, receiveOne, sendOne } from '../src/modules/channels/index.ts'
 import { queueDrafts, workOnce } from '../src/modules/ai/index.ts'
 import { alertOne } from '../src/modules/notify/index.ts'
 import { askBank, refundOne } from '../src/modules/payments/index.ts'
@@ -17,6 +17,7 @@ const deleteOld = async () => {
     log('chats_deleted', { count: (await pool.query('select delete_old_chats() n')).rows[0].n })
     await deletePhotoFiles((await pool.query('select delete_old_data() k')).rows.map(r => r.k))
   } catch (err) { log('delete_failed', { code: (err as { code?: string }).code }) }
+  await checkKeys().catch(err => log('key_check_failed', { code: err.code, name: err.name }))
 }
 deleteOld()
 const hourly = setInterval(deleteOld, 3_600_000)
@@ -36,9 +37,10 @@ const minute = setInterval(() => { ticking ??= everyMinute().finally(() => { tic
 let alerting: Promise<void> | undefined
 const alerts = setInterval(() => { alerting ??= (async () => { while (await alertOne() || await refundOne()); })().catch(err => log('alert_error', { code: err.code, name: err.name })).finally(() => { alerting = undefined }) }, Number(process.env.ALERT_MS ?? 3_000))
 
-// Instagram, Facebook and WhatsApp talks: read what came in, send what the seller approved.
-let talking: Promise<void> | undefined
-const talks = setInterval(() => { talking ??= (async () => { while (await receiveOne() || await sendOne()); })().catch(err => log('talk_error', { code: err.code, name: err.name })).finally(() => { talking = undefined }) }, Number(process.env.TALK_MS ?? 1_000))
+// Instagram, Facebook and WhatsApp talks: read what came in, send what the seller approved. Three at a time, so one slow photo does not hold up every shop.
+// Each uses up to two database lines, and there are ten.
+let talking: Promise<unknown> | undefined
+const talks = setInterval(() => { talking ??= Promise.all([1, 2, 3].map(async () => { while (await receiveOne() || await sendOne()); })).catch(err => log('talk_error', { code: err.code, name: err.name })).finally(() => { talking = undefined }) }, Number(process.env.TALK_MS ?? 1_000))
 
 let running = true
 for (const signal of ['SIGINT', 'SIGTERM'] as const) process.on(signal, () => { running = false; wake() })

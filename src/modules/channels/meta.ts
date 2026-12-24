@@ -6,16 +6,17 @@ import { AppError, pool } from '../../db.ts'
 import { type Body, maybe, oneOf, text, uuid } from '../../input.ts'
 import { signed } from '../../secret.ts'
 import type { Sent } from '../notify/index.ts'
-import { reason } from './real.ts'
+import { type Key, reason } from './real.ts'
 
 export type Channel = 'instagram' | 'facebook' | 'whatsapp'
 /** Every channel's news in one shape. */
-export type Inbound = { kind: 'message' | 'comment' | 'echo' | 'deleted' | 'failed'; id: string; channel: Channel; account: string; person: string; name?: string; handle?: string; text?: string
+export type Inbound = { kind: 'message' | 'comment' | 'echo' | 'deleted' | 'failed' | 'removed'; id: string; channel: Channel; account: string; person: string; name?: string; handle?: string; text?: string
   /** WhatsApp's second ID for a person. It stays when they hide their number. */
   hiddenId?: string; /** failed: why our message did not arrive */ code?: string
+  /** When it was written, by Meta's clock. */ at?: string
   photo?: string; other?: string; ours?: boolean; post?: string; postTitle?: string }
 /** `comment` alone: the private reply to that comment. With `open`: the reply everyone can read. */
-export type Outgoing = { channel: Channel; account: string; person: string; text: string; comment?: string; open?: boolean }
+export type Outgoing = { channel: Channel; account: string; person: string; text: string; comment?: string; open?: boolean; key?: Key }
 
 const REAL_SITE = process.env.NODE_ENV === 'production', OUR_APP = process.env.META_APP_ID ?? 'thezeroapp'
 const SECRET = process.env.META_APP_SECRET ?? (REAL_SITE ? '' : signed('meta', 'webhook'))
@@ -26,6 +27,8 @@ export function believed(raw: Buffer, signature: string): boolean {
   return [SECRET, process.env.META_INSTAGRAM_SECRET ?? ''].some(secret => { const mine = Buffer.from(sign(raw, secret)); return !!secret && mine.length === theirs.length && timingSafeEqual(mine, theirs) })
 }
 
+/** Meta writes the time in seconds in some places and in milliseconds in others. */
+const when = (t: unknown) => { const n = Number(t); return n > 0 && n < 4e12 ? new Date(n < 1e11 ? n * 1000 : n).toISOString() : undefined }
 /** Reads what Meta sent. Anything we do not use, such as "typing" or "seen", is left out. */
 export function readNews(news: any): Inbound[] {
   const out: Inbound[] = [], list = (v: unknown): any[] => Array.isArray(v) ? v.filter(x => x && typeof x === 'object') : []
@@ -34,7 +37,7 @@ export function readNews(news: any): Inbound[] {
     for (const m of list(e.messaging)) {
       const said = m.message, echo = said?.is_echo === true, them = echo ? m.recipient : m.sender
       if (!said?.mid || !them?.id || String(them.id) === String(e.id)) continue        // the last one: a test message to themselves
-      const base = { id: String(said.mid), channel, account: String(e.id), person: String(them.id), name: them.name, handle: them.username }
+      const base = { id: String(said.mid), channel, account: String(e.id), person: String(them.id), name: them.name, handle: them.username, at: when(m.timestamp) }
       if (said.is_deleted) { out.push({ ...base, kind: 'deleted' }); continue }
       const parts = list(said.attachments), photos = parts.filter(a => a.type === 'image' && a.payload?.url), rest = parts.find(a => !photos.includes(a))
       out.push({ ...base, kind: echo ? 'echo' : 'message', text: said.text, photo: photos[0]?.payload.url, other: rest ? ({ ig_reel: 'share', reel: 'share', ig_post: 'share', media: 'share', story_mention: 'story', ig_story: 'story' } as Record<string, string>)[rest.type] ?? rest.type : undefined, ours: echo && String(said.app_id ?? '') === OUR_APP })
@@ -43,15 +46,19 @@ export function readNews(news: any): Inbound[] {
     }
     // Meta's documents show Instagram comments both inside "changes" and directly in the entry.
     for (const { field, value: v } of [...list(e.changes), ...(e.field ? [e] : [])]) {
-      if (field === 'comments' && v?.id && v.from?.id) out.push({ kind: 'comment', id: String(v.id), channel: 'instagram', account: String(e.id), person: String(v.from.id), handle: v.from.username, name: v.from.name, text: v.text, post: String(v.media?.id ?? ''), postTitle: v.media?.caption })
-      if (field === 'feed' && v?.item === 'comment' && v.verb === 'add' && v.from?.id) out.push({ kind: 'comment', id: String(v.comment_id), channel: 'facebook', account: String(e.id), person: String(v.from.id), name: v.from.name, text: v.message, post: String(v.post_id ?? ''), postTitle: v.post?.message })
+      if (field === 'comments' && v?.id && v.from?.id) out.push({ kind: 'comment', id: String(v.id), channel: 'instagram', account: String(e.id), person: String(v.from.id), handle: v.from.username, name: v.from.name, text: v.text, post: String(v.media?.id ?? ''), postTitle: v.media?.caption, at: when(e.time) })
+      if (field === 'feed' && v?.item === 'comment' && v.verb === 'add' && v.from?.id) out.push({ kind: 'comment', id: String(v.comment_id), channel: 'facebook', account: String(e.id), person: String(v.from.id), name: v.from.name, text: v.message, post: String(v.post_id ?? ''), postTitle: v.post?.message, at: when(v.created_time) })
       if (news.object !== 'whatsapp_business_account') continue
+      // The seller disconnected us inside WhatsApp, or WhatsApp did it.
+      if (field === 'account_update' && v?.event === 'PARTNER_REMOVED' && v.waba_info?.waba_id) out.push({ kind: 'removed', id: `${v.waba_info.waba_id}:${e.time}`, channel: 'whatsapp', account: String(v.waba_info.waba_id), person: '', at: when(e.time) })
+      // Old chats come in the same shape as new ones, under "history". We do not read them.
+      if (field !== 'messages' && field !== 'smb_message_echoes') continue
       const account = String(v?.metadata?.phone_number_id ?? '')
       for (const m of list(v?.messages)) {
         // A buyer who chose a WhatsApp username may hide the number. Then only from_user_id comes.
         const c = list(v.contacts).find(c => c.wa_id ? c.wa_id === m.from : c.user_id === m.from_user_id)?.profile
         if (!m.from && !m.from_user_id) continue
-        const base = { id: String(m.id), channel: 'whatsapp' as const, account, person: String(m.from ?? m.from_user_id), hiddenId: m.from_user_id, handle: m.from ? `+${m.from}` : c?.username && `@${c.username}`, name: c?.name }
+        const base = { id: String(m.id), channel: 'whatsapp' as const, account, person: String(m.from ?? m.from_user_id), hiddenId: m.from_user_id, handle: m.from ? `+${m.from}` : c?.username && `@${c.username}`, name: c?.name, at: when(m.timestamp) }
         if (m.type === 'revoke') out.push({ ...base, id: String(m.revoke?.original_message_id), kind: 'deleted' })
         else if (m.type !== 'reaction' && m.type !== 'system') out.push({ ...base, kind: 'message', text: m.text?.body ?? m.button?.text ?? m.image?.caption, photo: m.image?.id, other: m.type === 'text' || m.type === 'image' ? undefined : m.type === 'document' ? 'file' : m.type })
       }

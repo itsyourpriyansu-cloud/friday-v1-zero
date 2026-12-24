@@ -138,13 +138,18 @@ export function proveAddress(url: URL, word = WHATSAPP_VERIFY_TOKEN): string {
   if (!word || !same(sha256(url.searchParams.get('hub.verify_token') ?? ''), sha256(word))) throw new AppError('NOT_FOUND', 404)
   return url.searchParams.get('hub.challenge') ?? ''
 }
-/** News from Meta: delivered, read, or a buyer who wrote STOP. Only messages signed with our secret are believed. */
+/** News about our own alert number: delivered, read, or a buyer who wrote STOP. A STOP to a seller's number is that seller's chat, not ours. */
+export async function ownNumberNews(news: any) {
+  for (const { value } of (Array.isArray(news?.entry) ? news.entry : []).flatMap((e: any) => Array.isArray(e?.changes) ? e.changes : [])) {
+    if (!WHATSAPP_PHONE_ID || value?.metadata?.phone_number_id !== WHATSAPP_PHONE_ID) continue
+    for (const s of value.statuses ?? []) await pool.query('select whatsapp_status($1, $2)', [String(s.id), String(s.status)])
+    for (const m of value.messages ?? []) if (/^\W*(?:stop|unsubscribe|band karo|aapandi|aapeyandi)\W*$/i.test(m.text?.body ?? m.button?.text ?? '')) await pool.query('select whatsapp_stop($1)', [`+${m.from}`])
+  }
+}
+/** Only messages signed with our secret are believed. */
 export async function whatsappNews(raw: Buffer, signature: string | undefined) {
   if (!WHATSAPP_APP_SECRET || !same(signature ?? '', 'sha256=' + createHmac('sha256', WHATSAPP_APP_SECRET).update(raw).digest('hex'))) throw new AppError('BAD_SIGNATURE', 401)
   let news: any
   try { news = JSON.parse(raw.toString()) } catch { throw new AppError('BAD_JSON', 400) }
-  for (const { value } of (news.entry ?? []).flatMap((e: any) => e.changes ?? [])) {
-    for (const s of value?.statuses ?? []) await pool.query('select whatsapp_status($1, $2)', [String(s.id), String(s.status)])
-    for (const m of value?.messages ?? []) if (/^\W*(?:stop|unsubscribe|band karo|aapandi|aapeyandi)\W*$/i.test(m.text?.body ?? m.button?.text ?? '')) await pool.query('select whatsapp_stop($1)', [`+${m.from}`])
-  }
+  await ownNumberNews(news)
 }

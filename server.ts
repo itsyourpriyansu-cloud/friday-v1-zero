@@ -5,7 +5,7 @@ import { ask, decide, openAssistant } from './src/modules/assistant/index.ts'
 import { AppError, listen, log, pool, requireWall, withStore } from './src/db.ts'
 import { deleteAnswer, latestDraft, missingDetails, reportDraft, requestDraft, saveAnswer, saveItemDetail, sendReady } from './src/modules/ai/index.ts'
 import { isUuid } from './src/modules/chat/index.ts'
-import { Cookie, File_, findRoute } from './src/routes.ts'
+import { Cookie, File_, findRoute, Go } from './src/routes.ts'
 import { publicShop } from './src/modules/shop/index.ts'
 import { PRETEND_FILE, proveAddress, whatsappNews } from './src/modules/notify/index.ts'
 import { type Access, buyerAccess, inbox, messageNews, messagesAfter, sellerAccess, sellerMember, sellerStore, send } from './src/modules/chat/index.ts'
@@ -101,7 +101,7 @@ async function screen(address: string, path: string[]): Promise<{ head: Record<s
   const file = /^\/app\/([a-z]+\.(js|css|svg|json|ttf))$/.exec(address)
   // shortcut: asked again on every visit. Behind CloudFront, give the files names that change with their content and keep them for a year.
   if (file) return existsSync(`web/${file[1]}`) ? { head: { ...HEADERS, 'cache-control': file[2] === 'ttf' ? 'public, max-age=31536000, immutable' : 'no-cache', 'content-type': TYPES[file[2]!]! }, body: readFileSync(`web/${file[1]}`) } : undefined
-  const first = path[0]!, script = first.startsWith('@') || ['', 'o', 'q', 'c', 'orders'].includes(first) ? 'buyer' : first === 'studio' ? 'studio' : first === 'admin' ? 'admin' : DEMO && first === 'phone' ? 'phone' : undefined
+  const first = path[0]!, script = first.startsWith('@') || ['', 'o', 'q', 'c', 'orders', 'delete-data'].includes(first) ? 'buyer' : first === 'studio' ? 'studio' : first === 'admin' ? 'admin' : DEMO && first === 'phone' ? 'phone' : undefined
   if (!script) return
   let title = 'TheZeroApp', about = 'Your shop link, chats, orders and payments in one place.'
   // Instagram and WhatsApp show this name when someone shares the link.
@@ -113,7 +113,9 @@ async function screen(address: string, path: string[]): Promise<{ head: Record<s
 async function route(req: IncomingMessage, res: ServerResponse) {
   const url = new URL(req.url ?? '/', 'http://local')
   const path = url.pathname.split('/').slice(1), is = (method: string, ...rest: string[]) => req.method === method && path.slice(-rest.length).join('/') === rest.join('/')
-  if (DEMO && !fromThisPc(req) && !/^\/(?:app\/[^/]+|@[^/]+(?:\/.*)?|[oqc]\/.+|orders|health|api\/(?:meta|whatsapp|shop-types|photos\/.+|shops\/.+|orders\/.+|quotes\/.+|chat\/.+))$/.test(url.pathname)) throw new AppError('NOT_FOUND', 404)
+  // Meta sends the seller back to the public address, but the demo's studio lives on this PC.
+  if (DEMO && !fromThisPc(req) && url.pathname === '/api/meta/back') return void res.writeHead(302, { ...HEADERS, location: `http://localhost:${req.socket.localPort}${url.pathname}${url.search}` }).end()
+  if (DEMO && !fromThisPc(req) && !/^\/(?:app\/[^/]+|@[^/]+(?:\/.*)?|[oqc]\/.+|orders|delete-data|health|api\/(?:meta|whatsapp|shop-types|photos\/.+|shops\/.+|orders\/.+|quotes\/.+|chat\/.+))$/.test(url.pathname)) throw new AppError('NOT_FOUND', 404)
   if (url.pathname === '/health') { await pool.query('select 1'); return reply(res, 200, { ok: true }) }
 
   if (url.pathname === '/api/whatsapp') {
@@ -173,6 +175,7 @@ async function route(req: IncomingMessage, res: ServerResponse) {
     const word = (n: number) => words[n]!, id = (n: number) => { if (!isUuid(words[n])) throw new AppError('NOT_FOUND', 404); return words[n]!.toLowerCase() }
     const out = await found.run({ url, req, session: cookie(req), ip: address(req), word, id, json: () => readJson(req), bytes: most => readBody(req, most) })
     if (out instanceof File_) return void res.writeHead(200, { ...HEADERS, 'content-type': out.type, 'cache-control': out.cache, ...(out.name ? { 'content-disposition': `attachment; filename="${out.name}"` } : {}) }).end(out.body)
+    if (out instanceof Go) return void res.writeHead(302, { ...HEADERS, location: out.to }).end()
     if (out instanceof Cookie) { res.setHeader('set-cookie', `session=${out.session}; HttpOnly; SameSite=Lax; Path=/; Max-Age=${out.session ? 2_592_000 : 0}${DEMO || process.env.NODE_ENV !== 'production' ? '' : '; Secure'}`); return reply(res, 200, { ok: true }) }
     return reply(res, 200, out ?? { ok: true })
   }

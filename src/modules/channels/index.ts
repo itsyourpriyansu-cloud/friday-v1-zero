@@ -3,7 +3,7 @@
 // The rules Meta sets are kept by post_message() in the database: 24 hours to answer, and one private message for each comment.
 import type { PoolClient } from 'pg'
 import { AppError, log, pool, uuidOf, withStore } from '../../db.ts'
-import { type Body, oneOf, text, uuid } from '../../input.ts'
+import { type Body, text, uuid } from '../../input.ts'
 import type { Member } from '../../permissions.ts'
 import { personLink } from '../../secret.ts'
 import { modelFor, think } from '../ai/index.ts'
@@ -11,10 +11,11 @@ import { type Context, shopFacts } from '../ai/facts.ts'
 import type { Sent } from '../notify/index.ts'
 import { PHOTO_LIMIT, savePhoto } from '../shop/index.ts'
 import { type Channel, type Inbound, type Outgoing, photoOf, pretendSend, readNews } from './meta.ts'
-import { isReal, keyFor, nameOf, realAccount, realPhoto, realSend, wordsOf } from './real.ts'
+import { keyOf, removed, SITE } from './connect.ts'
+import { isReal, type Key, nameOf, realPhoto, realSend, wordsOf } from './real.ts'
 
 export { believed, type Channel, photoOf, pretendNews, pretendPhone, pretendPhoto } from './meta.ts'
-export const SITE = process.env.SITE_URL ?? 'http://localhost:8787'
+export { accounts, checkKeys, connect, disconnect, finishSignIn, readSignIn, SITE } from './connect.ts'
 const TRIES = 5
 
 // ───────── coming in ─────────
@@ -25,23 +26,24 @@ export async function receive(news: unknown): Promise<number> {
   return saved
 }
 
-/** Worker only: reads the oldest news. Returns false when there is none. */
+/** Worker only: reads the oldest news. News of one person stays in order, and a slow photo makes only that person wait. Returns false when there is none. */
 export async function receiveOne(): Promise<boolean> {
   const db = await pool.connect()
   try {
     await db.query('begin')
-    // shortcut: one after the other for all shops, so a person's messages stay in order. With many shops, take turns by person instead.
-    if (!(await db.query(`select pg_try_advisory_xact_lock(hashtext('meta-news')) ok`)).rows[0].ok) { await db.query('rollback'); return false }
-    const e = (await db.query(`select event_id, payload, attempts from webhook_events where provider = 'meta' and processed_at is null order by received_at limit 1`)).rows[0]
+    const e = (await db.query(`select event_id, payload, attempts from webhook_events e where provider = 'meta' and processed_at is null and not_before <= clock_timestamp()
+      and not exists (select from webhook_events b where b.processed_at is null and b.provider = 'meta' and news_of(b.payload) = news_of(e.payload) and (b.received_at, b.event_id) < (e.received_at, e.event_id))
+      order by received_at limit 1 for update skip locked`)).rows[0]
     if (!e) { await db.query('rollback'); return false }
-    const storeId = (await db.query(`select find_store('channel', $1) s`, [`${e.payload.channel}:${e.payload.account}`])).rows[0].s as string | null
+    const storeId = (await db.query(`select find_store($1, $2) s`, e.payload.kind === 'removed' ? ['whatsapp_business', e.payload.account] : ['channel', `${e.payload.channel}:${e.payload.account}`])).rows[0].s as string | null
     let outcome: string | undefined
     try { outcome = storeId ? await take(storeId, e.payload) : 'NOT_CONNECTED' }
     catch (err) { outcome = e.attempts + 1 < TRIES ? undefined : `FAILED ${(err as Error).name}`; log('news_failed', { code: (err as { code?: string }).code, name: (err as Error).name, attempt: e.attempts + 1 }) }
+    // Our own reply came back before Meta told us its ID. A moment later we can tell that it is ours.
+    if (outcome === 'WAIT') { await db.query(`update webhook_events set not_before = clock_timestamp() + interval '1 second' where provider = 'meta' and event_id = $1`, [e.event_id]); await db.query('commit'); return true }
     // Once read, the words are kept only in the chat, so deleting the chat deletes them everywhere.
-    await db.query(`update webhook_events set attempts = attempts + 1, store_id = $2, outcome = $3, processed_at = case when $3::text is null then null else now() end, payload = case when $3::text is null then payload else '{}' end where provider = 'meta' and event_id = $1`, [e.event_id, storeId, outcome ?? null])
+    await db.query(`update webhook_events set attempts = attempts + 1, not_before = clock_timestamp() + make_interval(secs => attempts * 2), store_id = $2, outcome = $3, processed_at = case when $3::text is null then null else now() end, payload = case when $3::text is null then payload else '{}' end where provider = 'meta' and event_id = $1`, [e.event_id, storeId, outcome ?? null])
     await db.query('commit')
-    if (outcome === undefined) await new Promise(ok => setTimeout(ok, 200))
     return true
   } catch (err) { await db.query('rollback').catch(() => {}); throw err } finally { db.release() }
 }
@@ -50,19 +52,21 @@ const NO_WORDS: Record<string, string> = { audio: 'Voice note', video: 'Video', 
 const APP: Record<Channel, string> = { instagram: 'Instagram', facebook: 'Messenger', whatsapp: 'WhatsApp' }
 
 /** What Meta leaves out is asked for once: the person's name, and the words of the post under a comment. */
-async function fillIn(storeId: string, n: Inbound): Promise<Inbound> {
-  if (!isReal(n.account) || !keyFor(n.channel)) return n
+async function fillIn(storeId: string, n: Inbound, key: Key | undefined): Promise<Inbound> {
+  if (!key) return n
   const known = await withStore(storeId, async db => (await db.query(`select (select coalesce(p.name, p.handle) from channel_people p where p.account_id = a.id and p.external_id = $3) who, (select post_title from comments where account_id = a.id and post_id = $4 and post_title <> '' limit 1) post
     from channel_accounts a where a.channel = $1 and a.external_id = $2`, [n.channel, n.account, n.person, n.post ?? ''])).rows[0])
-  if (n.kind === 'comment' && n.post && !n.postTitle) return { ...n, postTitle: known?.post ?? await wordsOf(n.channel, n.post) }
-  return n.kind === 'message' && n.channel !== 'whatsapp' && !n.name && !known?.who ? { ...n, ...await nameOf(n.channel, n.person) } : n
+  if (n.kind === 'comment' && n.post && !n.postTitle) return { ...n, postTitle: known?.post ?? await wordsOf(key, n.channel, n.post) }
+  return n.kind === 'message' && n.channel !== 'whatsapp' && !n.name && !known?.who ? { ...n, ...await nameOf(key, n.channel, n.person) } : n
 }
 
 async function take(storeId: string, news: Inbound): Promise<string> {
-  const n = await fillIn(storeId, news)
+  if (news.kind === 'removed') return removed(storeId, news)
+  const locked = isReal(news.account) && await withStore(storeId, async db => (await db.query('select store_id, channel, external_id, key_locked from channel_accounts where channel = $1 and external_id = $2', [news.channel, news.account])).rows[0])
+  const key = locked ? keyOf(locked) : undefined, n = await fillIn(storeId, news, key)
   // The photo is fetched first, because Meta's address for it soon stops working. It then lives in our app like any other photo.
   let photo: string | undefined, lost = false
-  if (n.photo && n.kind !== 'deleted') try { photo = (await savePhoto(storeId, 'chat', await (n.photo.startsWith('pretend:') ? photoOf(n.photo) : realPhoto(n.channel, n.photo, PHOTO_LIMIT)))).id } catch (err) { if (!(err instanceof AppError)) throw err; lost = true }
+  if (n.photo && n.kind !== 'deleted') try { photo = (await savePhoto(storeId, 'chat', await (n.photo.startsWith('pretend:') ? photoOf(n.photo) : realPhoto(key, n.channel, n.photo, PHOTO_LIMIT)))).id } catch (err) { if (!(err instanceof AppError)) throw err; lost = true }
   return withStore(storeId, async db => {
     const account = (await db.query('select id, status, name from channel_accounts where channel = $1 and external_id = $2', [n.channel, n.account])).rows[0]
     if (!account || account.status === 'off') return 'OFF'
@@ -81,8 +85,8 @@ async function take(storeId: string, news: Inbound): Promise<string> {
     const personId = await person(db, storeId, account.id, n)
     if (n.kind === 'comment') {
       if (n.person === n.account || (n.handle && `@${n.handle}` === account.name)) return 'OWN_COMMENT'
-      const id = (await db.query(`insert into comments (store_id, account_id, external_id, person_id, post_id, post_title, body) values ($1, $2, $3, $4, $5, $6, $7) on conflict (account_id, external_id) do nothing returning id`,
-        [storeId, account.id, n.id, personId, n.post ?? '', (n.postTitle ?? '').slice(0, 200), clean(n.text) || 'Sticker'])).rows[0]?.id
+      const id = (await db.query(`insert into comments (store_id, account_id, external_id, person_id, post_id, post_title, body, created_at) values ($1, $2, $3, $4, $5, $6, $7, least(coalesce($8, now()), now())) on conflict (account_id, external_id) do nothing returning id`,
+        [storeId, account.id, n.id, personId, n.post ?? '', (n.postTitle ?? '').slice(0, 200), clean(n.text) || 'Sticker', n.at ?? null])).rows[0]?.id
       if (!id) return 'REPEATED'
       const c = await suggest(db, storeId, id)
       await db.query('update comments set topic = $2, status = $3 where id = $1', [id, c.topic, c.asks ? 'waiting' : 'skipped'])
@@ -91,8 +95,9 @@ async function take(storeId: string, news: Inbound): Promise<string> {
     // Our own replies come back as echoes. A reply the seller typed in the Instagram app does too, and that one is new to us.
     if (n.kind === 'echo' && (n.ours || (await db.query('select from channel_sends where external_id = $1', [n.id])).rowCount)) return 'OURS'
     const chatId = await chatFor(db, storeId, personId), said = clean(n.text)
+    if (n.kind === 'echo' && (await db.query(`select from channel_sends where chat_id = $1 and status = 'sending'`, [chatId])).rowCount) return 'WAIT'
     const words = said || (photo ? 'Photo' : lost ? `Photo we could not open. Open ${APP[n.channel]} to see it.` : `${NO_WORDS[n.other ?? 'other'] ?? NO_WORDS.other}. Open ${APP[n.channel]} to see it.`)
-    await db.query(`select post_message($1, $2, $3, $4, null, $5, null, true)`, [chatId, n.kind === 'echo' ? 'seller' : 'buyer', messageId(n), words, photo ? [photo] : []])
+    await db.query(`select post_message($1, $2, $3, $4, null, $5, null, true, $6)`, [chatId, n.kind === 'echo' ? 'seller' : 'buyer', messageId(n), words, photo ? [photo] : [], n.at ?? null])
     return n.kind === 'echo' ? 'ECHO' : 'MESSAGE'
   })
 }
@@ -176,22 +181,23 @@ export async function sendOne(send: (m: Outgoing) => Promise<Sent> = m => isReal
       and not exists (select from outbox b where b.done_at is null and b.id < o.id and b.topic = 'channel.message' and b.payload->>'chat_id' = o.payload->>'chat_id')
     order by id limit 1 for update skip locked) returning id, store_id, topic, payload, attempts`)).rows[0]
   if (!job) return false
+  const keyFor = (a: { channel: Channel; account: string; key_locked: string | null }) => isReal(a.account) ? keyOf({ ...a, store_id: job.store_id, external_id: a.account }) : undefined
   const isPublic = job.topic === 'channel.public', at = [job.payload.chat_id, job.payload.seq]
   const ready = await withStore(job.store_id, async (db): Promise<Outgoing | string> => {
     if (isPublic) {
-      const c = (await db.query(`select c.external_id, c.public_reply, a.channel, a.external_id account, p.external_id person from comments c join channel_accounts a on a.id = c.account_id join channel_people p on p.id = c.person_id where c.id = $1 and public_status = 'held'`, [job.payload.comment_id])).rows[0]
+      const c = (await db.query(`select c.external_id, c.public_reply, a.channel, a.external_id account, a.key_locked, p.external_id person from comments c join channel_accounts a on a.id = c.account_id join channel_people p on p.id = c.person_id where c.id = $1 and public_status = 'held'`, [job.payload.comment_id])).rows[0]
       if (!c) return 'GONE'
       await db.query(`update comments set public_status = 'unknown' where id = $1`, [job.payload.comment_id])
-      return { channel: c.channel, account: c.account, person: c.person, text: c.public_reply, comment: c.external_id, open: true }
+      return { channel: c.channel, account: c.account, person: c.person, text: c.public_reply, comment: c.external_id, open: true, key: keyFor(c) }
     }
-    const m = (await db.query(`select s.status, m.body, a.channel, a.external_id account, a.status account_status, p.external_id person, c.external_id comment from channel_sends s join messages m using (chat_id, seq) join chats h on h.id = s.chat_id
+    const m = (await db.query(`select s.status, m.body, a.channel, a.external_id account, a.key_locked, a.status account_status, p.external_id person, c.external_id comment from channel_sends s join messages m using (chat_id, seq) join chats h on h.id = s.chat_id
       join channel_people p on p.id = h.person_id join channel_accounts a on a.id = p.account_id left join comments c on c.id = s.comment_id where s.chat_id = $1 and s.seq = $2 for update of s`, at)).rows[0]
     if (!m) return 'GONE'
     // It was being sent when the worker stopped. It may have arrived, so it is never sent twice.
     if (m.status !== 'queued') { await db.query(`update channel_sends set status = 'unknown' where chat_id = $1 and seq = $2 and status = 'sending'`, at); return 'UNKNOWN' }
     if (m.account_status !== 'on') { await db.query(`update channel_sends set status = 'failed', error_code = 'CHANNEL_OFF' where chat_id = $1 and seq = $2`, at); return 'CHANNEL_OFF' }
     await db.query(`update channel_sends set status = 'sending' where chat_id = $1 and seq = $2`, at)
-    return { channel: m.channel, account: m.account, person: m.person, text: m.body, comment: m.comment ?? undefined }
+    return { channel: m.channel, account: m.account, person: m.person, text: m.body, comment: m.comment ?? undefined, key: keyFor(m) }
   })
   let outcome = typeof ready === 'string' ? ready : 'UNKNOWN'
   if (typeof ready !== 'string') {
@@ -199,7 +205,7 @@ export async function sendOne(send: (m: Outgoing) => Promise<Sent> = m => isReal
     if (sent) outcome = sent.result === 'ok' ? 'SENT' : sent.result === 'again' && job.attempts < TRIES ? 'AGAIN' : 'FAILED'
     await withStore(job.store_id, async db => {
       // Meta says 190 when our key has ended, for example after a new password. Only the seller can connect again.
-      if (sent?.code === '190') await db.query(`update channel_accounts set status = 'reconnect' where channel = $1 and external_id = $2 and status = 'on'`, [ready.channel, ready.account])
+      if (sent?.code === '190') await db.query(`update channel_accounts set status = 'reconnect', checked_at = now() where channel = $1 and external_id = $2 and status = 'on'`, [ready.channel, ready.account])
       const status = { SENT: 'sent', AGAIN: 'queued', FAILED: 'failed' }[outcome] ?? 'unknown'
       if (isPublic) return void await db.query('update comments set public_status = $2 where id = $1', [job.payload.comment_id, status === 'queued' ? 'held' : status])
       const row = (await db.query('update channel_sends set status = $3, external_id = $4, error_code = $5 where chat_id = $1 and seq = $2 returning comment_id', [...at, status, sent?.id ?? null, sent?.code ?? null])).rows[0]
@@ -213,23 +219,6 @@ export async function sendOne(send: (m: Outgoing) => Promise<Sent> = m => isReal
   log('channel_send', { outbox: job.id, topic: job.topic, outcome, attempt: job.attempts })
   return true
 }
-
-// ───────── connecting ─────────
-export const accounts = (who: Member) => withStore(who.storeId, async db => (await db.query(`select id, channel, name, status, created_at "since" from channel_accounts order by channel`)).rows)
-/** With a key in .env this connects your own real account. Without one it connects the pretend account. shortcut: not on the real site yet, see real.ts. */
-export async function connect(who: Member, b: Body) {
-  if (process.env.NODE_ENV === 'production') throw new AppError('CHANNEL_NOT_READY', 503)
-  const channel = oneOf(b.channel, 'channel', ['instagram', 'facebook', 'whatsapp']) as Channel, real = keyFor(channel) ? await realAccount(channel) : undefined
-  await withStore(who.storeId, async db => {
-    const s = (await db.query('select handle, name, instagram from stores where id = $1', [who.storeId])).rows[0]
-    const id = real?.id ?? `${channel}_${s.handle}`, name = real?.name ?? (channel === 'instagram' ? `@${s.instagram ?? s.handle}` : s.name)
-    // The IDs of buyers belong to one account. Under another account they would mean nobody, or somebody else.
-    if ((await db.query('select from channel_accounts a where channel = $1 and external_id <> $2 and exists (select from channel_people where account_id = a.id)', [channel, id])).rowCount) throw new AppError('OTHER_ACCOUNT', 409)
-    await db.query(`insert into channel_accounts (store_id, channel, external_id, name) values ($1, $2, $3, $4) on conflict (store_id, channel) do update set status = 'on', external_id = excluded.external_id, name = excluded.name`, [who.storeId, channel, id, name])
-  }).catch(err => { throw err.code === '23505' ? new AppError('ACCOUNT_IN_USE', 409) : err })
-  return accounts(who)
-}
-export const disconnect = (who: Member, id: string) => withStore(who.storeId, async db => { if (!(await db.query(`update channel_accounts set status = 'off' where id = $1`, [id])).rowCount) throw new AppError('NOT_FOUND', 404) }).then(() => accounts(who))
 
 // ───────── who is this? ─────────
 /** The seller says that this Instagram person is the buyer of an order made elsewhere. A name alone never decides it. */
