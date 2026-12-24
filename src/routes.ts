@@ -10,6 +10,7 @@ import * as chat from './modules/chat/index.ts'
 import { sellerMember } from './modules/chat/index.ts'
 import * as channels from './modules/channels/index.ts'
 import * as identity from './modules/identity/index.ts'
+import { proveAddress } from './modules/notify/index.ts'
 import * as orders from './modules/orders/index.ts'
 import * as payments from './modules/payments/index.ts'
 import * as quotes from './modules/quotes/index.ts'
@@ -52,7 +53,8 @@ on('POST /api/shops/:handle/photos', async c => { photoOnly(c); limit(`photo-ip:
 on('GET /api/photos/:id', async c => photo(await shop.openPhoto(c.id(0))))
 on('POST /api/orders/recover', async c => orders.recover(await c.json(), c.ip))
 
-// Meta's news about Instagram, Facebook and WhatsApp talks. Only news signed with our secret is read.
+// Meta's news about Instagram, Facebook and WhatsApp talks. Only news signed with our secret is read. First Meta asks if this address is ours.
+on('GET /api/meta', c => new File_('text/plain', proveAddress(c.url, process.env.META_VERIFY_TOKEN)))
 on('POST /api/meta', async c => {
   const raw = await c.bytes(1_000_000)
   if (!channels.believed(raw, String(c.req.headers['x-hub-signature-256'] ?? ''))) throw new AppError('NOT_META', 401)

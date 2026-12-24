@@ -301,6 +301,59 @@ test('when Meta says no: closed messages, an ended key, and a worker that stoppe
   assert.deepEqual(await got(w), []); assert.equal((await row(s, w)).notDelivered, true)
 })
 
+test('one story on Instagram, Facebook and WhatsApp: ask, answer, photo and price, all in the same chat', async () => {
+  const s = shopOf('boutique')
+  for (const channel of ['instagram', 'facebook', 'whatsapp']) {
+    const p = someone(s, channel, 'Asha'); await act(p, 'dm', 'Do you stitch blouses?')
+    const id = (await row(s, p)).chatId; assert.equal((await say(s, id, 'Yes, we do')).status, 201); await settle(); assert.deepEqual(await got(p), ['Yes, we do'], channel)
+    await sendPhoto(p, 'Like this one'); await ok('POST', at(s, `chats/${id}/quote`), price(s), s.session); await settle()
+    const link = linkIn((await got(p)).at(-1)!, 'q'); assert.ok(link, `${channel}: the price came as a link in the same chat`)
+    assert.equal((await inbox(s)).filter(c => c.chatId === id).length, 1)
+    await act(p, 'seller_app', 'I answered on my phone'); assert.ok((await events(id, s.session, s)).some((m: any) => m.body === 'I answered on my phone'), `${channel}: typed in the app itself`)
+  }
+})
+
+test('the real Meta, played by a stand-in: connect, names, photo, hidden number, late failure, and what each refusal means', async () => {
+  const real = globalThis.fetch, open = async (handle: string): Promise<Shop> => ({ ...shopOf('services'), handle, storeId: (await ok('POST', '/api/shops', { type: 'services', handle, name: 'Real test', area: 'Kondapur', city: 'Hyderabad' }, shopOf('services').session)).id })
+  const s = await open('real_one'), other = await open('real_two'), sent: { url: string; body: any }[] = []; let answer: { status: number; body: unknown } | undefined
+  Object.assign(process.env, { META_INSTAGRAM_TOKEN: 'i', META_FACEBOOK_TOKEN: 'f', META_WHATSAPP_TOKEN: 'w', META_WHATSAPP_PHONE_ID: '333', META_WHATSAPP_BUSINESS_ID: '444', META_VERIFY_TOKEN: 'ours' })
+  globalThis.fetch = (async (to: any, init: any) => {
+    const url = String(to); if (url.startsWith(base)) return real(to, init)
+    if (init?.method === 'POST') sent.push({ url, body: JSON.parse(init.body) })
+    if (answer && /messages$/.test(url)) return new Response(JSON.stringify(answer.body), { status: answer.status })
+    if (url === 'https://lookaside.fbsbx.com/p') return new Response(new Uint8Array(PNG))
+    return Response.json(/me\?fields=user_id/.test(url) ? { data: [{ user_id: '111', username: 'shop' }] } : /me\?/.test(url) ? { id: '222', name: 'Page' } : /333\?/.test(url) ? { verified_name: 'Shop' } : /\/901\?/.test(url) ? { name: 'Ravi K', username: 'ravi' }
+      : /\/700$/.test(url) ? { url: 'https://lookaside.fbsbx.com/p' } : /messages$/.test(url) ? (url.includes('/333/') ? { messages: [{ id: `wamid.${sent.length}` }] } : { message_id: `m.${sent.length}` }) : { success: true })
+  }) as typeof fetch
+  try {
+    const wa = (value: object) => ({ object: 'whatsapp_business_account', entry: [{ changes: [{ value: { metadata: { phone_number_id: '333' }, ...value } }] }] }), news = async (n: object) => { await receive(n); await settle() }
+    const dm = (object: string, id: string, person: string, mid: string) => ({ object, entry: [{ id, messaging: [{ sender: { id: person }, message: { mid, text: 'Are you free on Friday?' } }] }] })
+    const chat = async (person: string) => (await owner.query('select c.id, p.name, p.handle from chats c join channel_people p on p.id = c.person_id where $1 in (p.external_id, p.hidden_id)', [person])).rows
+    for (const channel of ['instagram', 'facebook', 'whatsapp']) await ok('POST', at(s, 'channels'), { channel }, s.session)
+    assert.deepEqual((await owner.query('select external_id e from channel_accounts where store_id = $1 order by 1', [s.storeId])).rows.map(r => r.e), ['111', '222', '333'])
+    await act(someone(shopOf('general')), 'dm', 'Hi')
+    await no('ACCOUNT_IN_USE', 'POST', at(other, 'channels'), { channel: 'facebook' }, other.session); await no('OTHER_ACCOUNT', 'POST', at(shopOf('general'), 'channels'), { channel: 'instagram' }, shopOf('general').session)
+    await news(dm('instagram', '111', '901', 'a1')); await news(dm('page', '222', '902', 'a2'))
+    await news(wa({ contacts: [{ wa_id: '919000000001', user_id: 'IN.77', profile: { name: 'Meena' } }], messages: [{ from: '919000000001', from_user_id: 'IN.77', id: 'w1', type: 'image', image: { id: '700' } }] }))
+    assert.equal((await chat('901'))[0].name, 'Ravi K')
+    // Today the number is hidden. It is still the same person and the same chat.
+    await news(wa({ contacts: [{ user_id: 'IN.77', profile: { username: 'meena' } }], messages: [{ from_user_id: 'IN.77', id: 'w2', type: 'text', text: { body: 'hello' } }] })); assert.equal((await chat('IN.77')).length, 1)
+    await news(wa({ messages: [{ from_user_id: 'IN.88', id: 'w3', type: 'text', text: { body: 'hello' } }] }))
+    assert.equal((await owner.query(`select from messages m where chat_id = $1 and cardinality(photo_ids) = 1`, [(await chat('IN.77'))[0].id])).rowCount, 1, 'the photo was fetched')
+    const last = async (person: string, text = 'Yes') => { sent.length = 0; assert.equal((await say(s, (await chat(person))[0].id, text)).status, 201); await settle(); return sent.at(-1)! }
+    const status = async (person: string) => (await owner.query('select status, error_code from channel_sends where chat_id = $1 order by seq desc limit 1', [(await chat(person))[0].id])).rows[0]
+    assert.deepEqual((await last('901')).body, { recipient: { id: '901' }, message: { text: 'Yes' } }); assert.equal((await last('902')).body.messaging_type, 'RESPONSE')
+    assert.equal((await last('IN.88')).body.recipient, 'IN.88'); const w = await last('IN.77'); assert.equal(w.body.to, '919000000001'); assert.equal(w.body.text.body, 'Yes')
+    const id = (await owner.query('select external_id e from channel_sends where chat_id = $1', [(await chat('IN.77'))[0].id])).rows[0].e
+    await news(wa({ statuses: [{ id, status: 'failed', errors: [{ code: 131042 }] }] })); assert.deepEqual(await status('IN.77'), { status: 'failed', error_code: '131042' }, 'WhatsApp said no later')
+    for (const [error, code, as] of [[{ code: 10, error_subcode: 2018278 }, 'failed', '10'], [{ code: 551 }, 'failed', '551'], [{ code: 1 }, 'unknown', null]] as const) { answer = { status: 400, body: { error } }; await last('902'); assert.deepEqual(await status('902'), { status: code, error_code: as }) }
+    answer = undefined
+    // Meta asks if the address is ours. Through a tunnel nobody reaches the demo's open doors.
+    assert.equal((await call('GET', '/api/meta?hub.verify_token=ours&hub.challenge=42')).text, '42'); assert.equal((await call('GET', '/api/meta?hub.verify_token=x&hub.challenge=42')).status, 404)
+    for (const [path, want] of [['/demo', 404], ['/demo/whatsapp', 404], ['/studio', 404], ['/phone', 404], ['/admin', 404], [`/@${shopOf('general').handle}`, 200], ['/health', 200]] as const) assert.equal((await call('GET', path, undefined, undefined, undefined, { 'x-forwarded-for': '1.2.3.4' })).status, want, path)
+  } finally { globalThis.fetch = real; for (const k of Object.keys(process.env)) if (k.startsWith('META_')) delete process.env[k] }
+})
+
 test('taken back: words and photo are gone from the chat, the draft and the disk list', async () => {
   const s = shopOf('general'), p = someone(s); await sendPhoto(p, 'my private photo')
   const r = await row(s, p), id = (await phone(p)).find(m => m.body === 'my private photo').id, photo = (await events(r.chatId, s.session, s))[0].photos[0]

@@ -9,7 +9,7 @@
     "db:start": "node db/local.ts start",
     "db:stop": "node db/local.ts stop",
     "db:reset": "node db/local.ts reset",
-    "demo": "node demo.ts",
+    "demo": "node --env-file-if-exists=.env demo.ts",
     "server": "node server.ts",
     "worker": "node worker/index.ts",
     "try": "node test/try.ts",

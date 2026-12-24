@@ -233,6 +233,7 @@ create table channel_people (
   external_id text not null,
   name text,
   handle text,                                               -- Instagram name, or the WhatsApp number
+  hidden_id text,                                            -- WhatsApp only: the ID that stays when a buyer hides the number
   customer_id uuid,
   linked_by text check (linked_by in ('phone','seller','typed')),   -- typed: they typed the number themselves, so it is not proven
   created_at timestamptz not null default now(),
@@ -242,6 +243,7 @@ create table channel_people (
   unique (store_id, id),
   check ((customer_id is null) = (linked_by is null))
 );
+create unique index channel_people_hidden_idx on channel_people (account_id, hidden_id);
 create index channel_people_customer_idx on channel_people (customer_id) where customer_id is not null;
 
 create table comments (

@@ -134,8 +134,8 @@ export async function alertOne(send: (a: Alert) => Promise<Sent> = sender): Prom
 
 const same = (a: string, b: string) => a.length === b.length && timingSafeEqual(Buffer.from(a), Buffer.from(b))
 /** Meta asks once whether this address is ours. */
-export function proveAddress(url: URL): string {
-  if (!WHATSAPP_VERIFY_TOKEN || !same(sha256(url.searchParams.get('hub.verify_token') ?? ''), sha256(WHATSAPP_VERIFY_TOKEN))) throw new AppError('NOT_FOUND', 404)
+export function proveAddress(url: URL, word = WHATSAPP_VERIFY_TOKEN): string {
+  if (!word || !same(sha256(url.searchParams.get('hub.verify_token') ?? ''), sha256(word))) throw new AppError('NOT_FOUND', 404)
   return url.searchParams.get('hub.challenge') ?? ''
 }
 /** News from Meta: delivered, read, or a buyer who wrote STOP. Only messages signed with our secret are believed. */

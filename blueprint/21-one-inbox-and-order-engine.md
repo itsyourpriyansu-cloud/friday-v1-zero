@@ -361,7 +361,18 @@ Create these yourself and never send me a password or a secret key in chat.
 | 5 | A Cashfree account | Real payments | Udyam |
 | 6 | A website name and an AWS account | Meta must be able to reach our app, and to read a privacy page | Your yes to the cost |
 
-**Still to build for real accounts:** signing in with Instagram, keeping its key safe and renewing it, and a public address for Meta's messages. Today only the pretend accounts connect.
+**Your own accounts can now connect** with keys in a file on your PC: [steps](../sops/08-test-with-real-accounts.md). Tested against a stand-in for Meta, **not yet with a real account**.
+
+**Still to build for other sellers:** signing in with Instagram, a locked key for each shop, and renewing it.
+
+**What the real Meta does differently, and what we built**
+
+| The real Meta | Our app |
+|---|---|
+| A WhatsApp buyer with a username [may hide the number](https://developers.facebook.com/documentation/business-messaging/whatsapp/business-scoped-user-ids) | Meta's second ID keeps them one person and one chat |
+| WhatsApp can say yes first and [report a failure later](https://developers.facebook.com/documentation/business-messaging/whatsapp/webhooks/reference/messages/status) | "Sent" turns into "Not delivered", with the reason |
+| Instagram messages come without a name, comments without the post's words | Asked for once |
+| Instagram comments need [Advanced Access](https://developers.facebook.com/documentation/instagram-platform/webhooks/setup) | Test them after App Review. Messages come first |
 
 **What Meta's rules mean for us** (read on 24 December 2026)
 

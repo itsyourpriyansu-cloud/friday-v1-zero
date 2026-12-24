@@ -9,8 +9,9 @@ import { personLink } from '../../secret.ts'
 import { modelFor, think } from '../ai/index.ts'
 import { type Context, shopFacts } from '../ai/facts.ts'
 import type { Sent } from '../notify/index.ts'
-import { savePhoto } from '../shop/index.ts'
+import { PHOTO_LIMIT, savePhoto } from '../shop/index.ts'
 import { type Channel, type Inbound, type Outgoing, photoOf, pretendSend, readNews } from './meta.ts'
+import { isReal, keyFor, nameOf, realAccount, realPhoto, realSend, wordsOf } from './real.ts'
 
 export { believed, type Channel, photoOf, pretendNews, pretendPhone, pretendPhoto } from './meta.ts'
 export const SITE = process.env.SITE_URL ?? 'http://localhost:8787'
@@ -48,13 +49,30 @@ export async function receiveOne(): Promise<boolean> {
 const NO_WORDS: Record<string, string> = { audio: 'Voice note', video: 'Video', sticker: 'Sticker', share: 'Shared post', story: 'Story reply', file: 'File', other: 'Something this inbox cannot show' }
 const APP: Record<Channel, string> = { instagram: 'Instagram', facebook: 'Messenger', whatsapp: 'WhatsApp' }
 
-async function take(storeId: string, n: Inbound): Promise<string> {
+/** What Meta leaves out is asked for once: the person's name, and the words of the post under a comment. */
+async function fillIn(storeId: string, n: Inbound): Promise<Inbound> {
+  if (!isReal(n.account) || !keyFor(n.channel)) return n
+  const known = await withStore(storeId, async db => (await db.query(`select (select coalesce(p.name, p.handle) from channel_people p where p.account_id = a.id and p.external_id = $3) who, (select post_title from comments where account_id = a.id and post_id = $4 and post_title <> '' limit 1) post
+    from channel_accounts a where a.channel = $1 and a.external_id = $2`, [n.channel, n.account, n.person, n.post ?? ''])).rows[0])
+  if (n.kind === 'comment' && n.post && !n.postTitle) return { ...n, postTitle: known?.post ?? await wordsOf(n.channel, n.post) }
+  return n.kind === 'message' && n.channel !== 'whatsapp' && !n.name && !known?.who ? { ...n, ...await nameOf(n.channel, n.person) } : n
+}
+
+async function take(storeId: string, news: Inbound): Promise<string> {
+  const n = await fillIn(storeId, news)
   // The photo is fetched first, because Meta's address for it soon stops working. It then lives in our app like any other photo.
   let photo: string | undefined, lost = false
-  if (n.photo && n.kind !== 'deleted') try { photo = (await savePhoto(storeId, 'chat', await photoOf(n.photo))).id } catch (err) { if (!(err instanceof AppError)) throw err; lost = true }
+  if (n.photo && n.kind !== 'deleted') try { photo = (await savePhoto(storeId, 'chat', await (n.photo.startsWith('pretend:') ? photoOf(n.photo) : realPhoto(n.channel, n.photo, PHOTO_LIMIT)))).id } catch (err) { if (!(err instanceof AppError)) throw err; lost = true }
   return withStore(storeId, async db => {
-    const account = (await db.query('select id, status from channel_accounts where channel = $1 and external_id = $2', [n.channel, n.account])).rows[0]
+    const account = (await db.query('select id, status, name from channel_accounts where channel = $1 and external_id = $2', [n.channel, n.account])).rows[0]
     if (!account || account.status === 'off') return 'OFF'
+    if (n.kind === 'failed') {
+      const late = (await db.query(`update channel_sends set status = 'failed', error_code = $2 where external_id = $1 and status <> 'failed' returning chat_id`, [n.id, n.code])).rows[0]
+      if (late) await db.query(`select pg_notify('chat', $1)`, [late.chat_id])
+      return late ? 'NOT_DELIVERED' : 'NOT_OURS'
+    }
+    // Known by the ID that stays, even when the number is hidden today and was not last week.
+    if (n.hiddenId) n.person = (await db.query('select external_id from channel_people where account_id = $1 and hidden_id = $2', [account.id, n.hiddenId])).rows[0]?.external_id ?? n.person
     if (n.kind === 'deleted') {
       const c = (await db.query('select c.id from chats c join channel_people p on p.id = c.person_id where p.account_id = $1 and p.external_id = $2', [account.id, n.person])).rows[0]
       if (c) await db.query('select unsend_message($1, $2)', [c.id, messageId(n)])
@@ -62,7 +80,7 @@ async function take(storeId: string, n: Inbound): Promise<string> {
     }
     const personId = await person(db, storeId, account.id, n)
     if (n.kind === 'comment') {
-      if (n.person === n.account) return 'OWN_COMMENT'
+      if (n.person === n.account || (n.handle && `@${n.handle}` === account.name)) return 'OWN_COMMENT'
       const id = (await db.query(`insert into comments (store_id, account_id, external_id, person_id, post_id, post_title, body) values ($1, $2, $3, $4, $5, $6, $7) on conflict (account_id, external_id) do nothing returning id`,
         [storeId, account.id, n.id, personId, n.post ?? '', (n.postTitle ?? '').slice(0, 200), clean(n.text) || 'Sticker'])).rows[0]?.id
       if (!id) return 'REPEATED'
@@ -83,11 +101,11 @@ const clean = (t?: string) => (t ?? '').replaceAll('\0', '').trim().slice(0, 200
 
 /** The same person on the same account is always the same row. Two people with one name never are. */
 async function person(db: PoolClient, storeId: string, accountId: string, n: Inbound): Promise<string> {
-  const p = (await db.query(`insert into channel_people (store_id, account_id, external_id, name, handle) values ($1, $2, $3, $4, $5) on conflict (account_id, external_id)
-    do update set name = coalesce(excluded.name, channel_people.name), handle = coalesce(excluded.handle, channel_people.handle) returning id, customer_id`, [storeId, accountId, n.person, clean(n.name).slice(0, 60) || null, clean(n.handle).slice(0, 60) || null])).rows[0]
+  const p = (await db.query(`insert into channel_people (store_id, account_id, external_id, name, handle, hidden_id) values ($1, $2, $3, $4, $5, $6) on conflict (account_id, external_id)
+    do update set name = coalesce(excluded.name, channel_people.name), handle = coalesce(excluded.handle, channel_people.handle), hidden_id = coalesce(excluded.hidden_id, channel_people.hidden_id) returning id, customer_id`, [storeId, accountId, n.person, clean(n.name).slice(0, 60) || null, clean(n.handle).slice(0, 60) || null, n.hiddenId ?? null])).rows[0]
   // WhatsApp proves the number, so a buyer who ordered with it before is known at once. Instagram never tells us a number.
-  if (n.channel === 'whatsapp' && !p.customer_id && n.kind === 'message') {
-    const c = (await db.query(`update customers set phone_proven_at = coalesce(phone_proven_at, now()) where phone = $1 returning id`, [`+${n.person}`])).rows[0]
+  if (n.channel === 'whatsapp' && !p.customer_id && n.kind === 'message' && n.handle?.startsWith('+')) {
+    const c = (await db.query(`update customers set phone_proven_at = coalesce(phone_proven_at, now()) where phone = $1 returning id`, [n.handle])).rows[0]
     if (c) await db.query(`update channel_people set customer_id = $2, linked_by = 'phone' where id = $1`, [p.id, c.id])
   }
   return p.id
@@ -152,7 +170,7 @@ const queuePublic = (db: PoolClient, storeId: string, id: string) => db.query(`i
 
 // ───────── going out ─────────
 /** Worker only: sends one reply to Instagram, Facebook or WhatsApp. Messages of one chat leave in order. Returns false when nothing is due. */
-export async function sendOne(send: (m: Outgoing) => Promise<Sent> = pretendSend): Promise<boolean> {
+export async function sendOne(send: (m: Outgoing) => Promise<Sent> = m => isReal(m.account) ? realSend(m) : pretendSend(m)): Promise<boolean> {
   const job = (await pool.query(`update outbox set attempts = attempts + 1, run_at = now() + make_interval(mins => attempts + 1) where id = (
     select o.id from outbox o where done_at is null and run_at <= now() and topic in ('channel.message','channel.public')
       and not exists (select from outbox b where b.done_at is null and b.id < o.id and b.topic = 'channel.message' and b.payload->>'chat_id' = o.payload->>'chat_id')
@@ -198,12 +216,19 @@ export async function sendOne(send: (m: Outgoing) => Promise<Sent> = pretendSend
 
 // ───────── connecting ─────────
 export const accounts = (who: Member) => withStore(who.storeId, async db => (await db.query(`select id, channel, name, status, created_at "since" from channel_accounts order by channel`)).rows)
-/** shortcut: only the pretend accounts can be connected. The real ones need your Meta business account and Meta's approval. */
-export const connect = (who: Member, b: Body) => withStore(who.storeId, async db => {
+/** With a key in .env this connects your own real account. Without one it connects the pretend account. shortcut: not on the real site yet, see real.ts. */
+export async function connect(who: Member, b: Body) {
   if (process.env.NODE_ENV === 'production') throw new AppError('CHANNEL_NOT_READY', 503)
-  const channel = oneOf(b.channel, 'channel', ['instagram', 'facebook', 'whatsapp']), s = (await db.query('select handle, name, instagram from stores where id = $1', [who.storeId])).rows[0]
-  await db.query(`insert into channel_accounts (store_id, channel, external_id, name) values ($1, $2, $3, $4) on conflict (store_id, channel) do update set status = 'on'`, [who.storeId, channel, `${channel}_${s.handle}`, channel === 'instagram' ? `@${s.instagram ?? s.handle}` : s.name])
-}).then(() => accounts(who))
+  const channel = oneOf(b.channel, 'channel', ['instagram', 'facebook', 'whatsapp']) as Channel, real = keyFor(channel) ? await realAccount(channel) : undefined
+  await withStore(who.storeId, async db => {
+    const s = (await db.query('select handle, name, instagram from stores where id = $1', [who.storeId])).rows[0]
+    const id = real?.id ?? `${channel}_${s.handle}`, name = real?.name ?? (channel === 'instagram' ? `@${s.instagram ?? s.handle}` : s.name)
+    // The IDs of buyers belong to one account. Under another account they would mean nobody, or somebody else.
+    if ((await db.query('select from channel_accounts a where channel = $1 and external_id <> $2 and exists (select from channel_people where account_id = a.id)', [channel, id])).rowCount) throw new AppError('OTHER_ACCOUNT', 409)
+    await db.query(`insert into channel_accounts (store_id, channel, external_id, name) values ($1, $2, $3, $4) on conflict (store_id, channel) do update set status = 'on', external_id = excluded.external_id, name = excluded.name`, [who.storeId, channel, id, name])
+  }).catch(err => { throw err.code === '23505' ? new AppError('ACCOUNT_IN_USE', 409) : err })
+  return accounts(who)
+}
 export const disconnect = (who: Member, id: string) => withStore(who.storeId, async db => { if (!(await db.query(`update channel_accounts set status = 'off' where id = $1`, [id])).rowCount) throw new AppError('NOT_FOUND', 404) }).then(() => accounts(who))
 
 // ───────── who is this? ─────────

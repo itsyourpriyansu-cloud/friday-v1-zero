@@ -16,6 +16,8 @@ const FROM_DATABASE: Record<string, number> = { CHAT_NOT_FOUND: 404, DRAFT_OUT_O
 
 /** Who is calling, for the limits. shortcut: trusts the last address added by our own front door, so set BEHIND_PROXY only on AWS. */
 const address = (req: IncomingMessage) => (process.env.BEHIND_PROXY === '1' ? String(req.headers['x-forwarded-for'] ?? '').split(',').at(-1)!.trim() : '') || req.socket.remoteAddress || 'unknown'
+/** The demo signs in whoever opens it, so it stays on this PC. A tunnel, needed for Meta's news, shows only the buyers' pages. */
+const fromThisPc = (req: IncomingMessage) => /^(?:localhost|127\.0\.0\.1)(?::\d+)?$/.test(req.headers.host ?? '') && !req.headers['x-forwarded-for']
 const cookie = (req: IncomingMessage) => /(?:^|;\s*)session=([^;]+)/.exec(req.headers.cookie ?? '')?.[1]
 const HEADERS = { 'cache-control': 'no-store', 'referrer-policy': 'no-referrer', 'x-content-type-options': 'nosniff' }
 
@@ -111,6 +113,7 @@ async function screen(address: string, path: string[]): Promise<{ head: Record<s
 async function route(req: IncomingMessage, res: ServerResponse) {
   const url = new URL(req.url ?? '/', 'http://local')
   const path = url.pathname.split('/').slice(1), is = (method: string, ...rest: string[]) => req.method === method && path.slice(-rest.length).join('/') === rest.join('/')
+  if (DEMO && !fromThisPc(req) && !/^\/(?:app\/[^/]+|@[^/]+(?:\/.*)?|[oqc]\/.+|orders|health|api\/(?:meta|whatsapp|shop-types|photos\/.+|shops\/.+|orders\/.+|quotes\/.+|chat\/.+))$/.test(url.pathname)) throw new AppError('NOT_FOUND', 404)
   if (url.pathname === '/health') { await pool.query('select 1'); return reply(res, 200, { ok: true }) }
 
   if (url.pathname === '/api/whatsapp') {

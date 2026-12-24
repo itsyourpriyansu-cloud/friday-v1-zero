@@ -13,6 +13,7 @@ Short, copy-paste, solo-founder runbooks for running **TheZeroApp** smoothly wit
 | Run daily/weekly/monthly checks or fix a live P0/P1 outage | [SOP-05 · System Ops & Incidents](05-ops-and-incidents.md) | 2–30 min |
 | Manage GitHub privacy, branches, CI checks, Dependabot, and releases | [SOP-06 · GitHub & Releases](06-github-and-releases.md) | 5 min |
 | Run product design discovery, UX reviews, and maintain Brilliant `.bl` files | [SOP-07 · Product Design & Design Files](07-product-design-and-files.md) | 10 min |
+| Test with your own Facebook, WhatsApp and Instagram | [SOP-08 · Real Accounts](08-test-with-real-accounts.md) | 1 hour |
 
 ## Golden Rules Across All 7 SOPs
 1. **Automate instead of memorizing:** If a mistake happens twice, add a check to `test/` or `.github/workflows/ci.yml`.
