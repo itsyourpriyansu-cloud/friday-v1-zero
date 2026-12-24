@@ -5,7 +5,7 @@ import { type Body, date, maybe, text, uuid } from '../../input.ts'
 import { may, type Member } from '../../permissions.ts'
 
 /** `when`: now = someone or some money is waiting. today = due today or late. next = good to do soon. `open`: the screen that finishes it. */
-export type Task = { key: string; kind: string; when: 'now' | 'today' | 'next'; title: string; detail: string; due?: string | null; open: string }
+export type Task = { key: string; kind: string; when: 'now' | 'today' | 'next'; title: string; detail: string; due?: string | null; open: string; urgent: boolean }
 
 const ITEMS = `(select string_agg(title, ', ' order by title) from order_items where order_id = o.id)`
 const TODAY = `(now() at time zone 'Asia/Kolkata')::date`
@@ -15,7 +15,8 @@ const many = (n: number, one: string, more = `${one}s`) => `${n} ${n === 1 ? one
 
 export const home = (who: Member) => withStore(who.storeId, async db => {
   const rows = async (sql: string) => (await db.query(sql)).rows, out: Task[] = [], owner = may(who, 'handle_money')
-  const add = (key: string, kind: string, when: Task['when'], title: string, detail: string, open: string, due?: Date | string | null) => out.push({ key, kind, when, title, detail, open, due: due instanceof Date ? due.toISOString() : due })
+  const add = (key: string, kind: string, when: Task['when'], title: string, detail: string, open: string, due?: Date | string | null) => out.push({ key, kind, when, title, detail, open, due: due instanceof Date ? due.toISOString() : due, urgent: kind === 'clock' || key.startsWith('bank:') })
+  // Urgent: a talk that is about to close, and money a buyer says they sent. Both have someone stuck behind them.
   const shop = (await db.query('select s.status, s.name, (select name from users where id = $2) person from stores s where s.id = $1', [who.storeId, who.userId])).rows[0]
   if (shop.status === 'draft' && owner) add('setup', 'setup', 'now', 'Finish opening your shop', 'Buyers cannot see it yet', 'setup')
 
@@ -66,7 +67,7 @@ export const home = (who: Member) => withStore(who.storeId, async db => {
     add(`teach:${m.note}`, 'idea', 'next', `Save your answer about ${m.note.replaceAll('_', ' ')}`, `Buyers asked ${m.n} times. Then replies write themselves`, 'more/answers')
   const chatsWaiting = chats.ready + chats.needs + comments.n
   const rank = { now: 0, today: 1, next: 2 }
-  return { shop: shop.name, name: shop.person, live: shop.status, chatsWaiting, tasks: out.map((t, i) => ({ t, i })).sort((a, b) => rank[a.t.when] - rank[b.t.when] || a.i - b.i).map(x => x.t), own, done }
+  return { shop: shop.name, name: shop.person, live: shop.status, chatsWaiting, tasks: out.map((t, i) => ({ t, i })).sort((a, b) => rank[a.t.when] - rank[b.t.when] || Number(b.t.urgent) - Number(a.t.urgent) || a.i - b.i).map(x => x.t), own, done }
 }, true)
 
 export const addTask = (who: Member, b: Body) => withStore(who.storeId, async db => {

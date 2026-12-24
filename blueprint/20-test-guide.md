@@ -61,7 +61,10 @@ Write ✅ or ❌ in the last column.
 | 14 | Buy a cake at Crumb Studio. On the payment page press **Try a slow bank**, then the Back arrow | "Checking with your bank", with no Pay button. Back shows your order and **Check again before you pay**. About 8 seconds later you are booked | |
 | 15 | On Crumb Studio's page, search "choco", then "zzz" | Two items, then "Nothing matches that" with **Ask for it** | |
 | 16 | As Kavya, turn off the Wi-Fi with the app open, wait, then turn it on | A black line on top says there is no internet, then leaves | |
-| 17 | Sign in as the admin and press the small chart | The numbers page. Most lines say "Nothing yet" until you have used the app | |
+| 17 | As Glaze Atelier (9000000005), open **More, Rules and hours**, add a second person and give both real names. Then book there as a buyer | The buyer can choose a name or "Anyone free". The order shows who it is with | |
+| 18 | As Glaze Atelier, set **Receiving money** to your own UPI. Book as a buyer, type any 12 digits and press **I have paid**. As Glaze, open the orange line on Home and press **Not received** | The buyer's page says the shop could not find the payment. **Do not really pay** | |
+| 19 | Change something in **Rules and hours**, then press Back without saving | "Leave without saving?" | |
+| 20 | Sign in as the admin and press the small chart | The numbers page. Most lines say "Nothing yet" until you have used the app | |
 
 ## Test the AI in every type
 

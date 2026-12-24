@@ -49,6 +49,8 @@ export const isoDay = (plus = 0) => new Date(Date.now() + 5.5 * 3_600_000 + plus
 const dayOf = at => new Date(new Date(at).getTime() + 5.5 * 3_600_000).toJSON().slice(0, 10)
 export const when = at => dayOf(at) === isoDay() ? clock(at) : dayOf(at) === isoDay(-1) ? 'Yesterday' : day(at)
 export const due = at => { const d = /^\d{4}-\d\d-\d\d$/.test(at) ? at : dayOf(at); return d < isoDay() ? 'Late' : d === isoDay() ? 'Today' : d === isoDay(1) ? 'Tomorrow' : day(at) }
+/** For a time in words: "4:15 PM" from the shop's "16:15". */
+export const clockOf = hhmm => clock(`2000-01-01T${hhmm}:00+05:30`)
 export const leftUntil = at => { const m = Math.round((new Date(at) - Date.now()) / 60_000); return m <= 0 ? 'Ended' : m < 60 ? `${m} min left` : `${Math.floor(m / 60)} h left` }
 export const words = key => { const t = key.replaceAll('_', ' '); return t[0].toUpperCase() + t.slice(1) }
 export const HANDOVER = { pickup: 'Pick it up', buyer_cab: 'Send my own cab', courier: 'Courier to me', at_studio: 'At the studio', online: 'Sent online' }
@@ -83,13 +85,18 @@ export const newId = () => crypto.randomUUID()
 
 // ───────── pages ─────────
 let render = () => {}, turn = 0, quiet = false
-export const start = draw => { render = draw; addEventListener('popstate', () => draw()); return draw() }
+export const start = draw => { render = draw; addEventListener('popstate', () => { if (returning) { returning = false; return } if (unsaved) { returning = true; history.forward(); return leaving(() => history.back()) } draw() }); return draw() }
+/** A page with a Save button (`data-save`) asks before typed changes are lost. */
+let unsaved = false, returning = false
+for (const type of ['input', 'click']) addEventListener(type, e => { if ((type === 'input' || e.target.closest?.('button')) && !e.target.closest?.('[data-save], .top') && e.target.closest?.('main')?.querySelector('[data-save]')) unsaved = true }, true)
+addEventListener('beforeunload', e => { if (unsaved) e.preventDefault() })
+const leaving = then => unsaved ? sheet('Leave without saving?', close => [h('p', { class: 'soft' }, 'What you changed on this page is not saved yet.'), h('button', { class: 'btn', onclick: close }, 'Stay here'), h('button', { class: 'btn quiet', onclick: () => { unsaved = false; close(); then() } }, 'Leave')]) : then()
 /** Draws the same screen again with fresh facts. The person stays where they were reading. */
 export async function again() { const y = scrollY, here = location.href; quiet = true; const done = render(); quiet = false; await done; if (location.href === here) scrollTo(0, y) }
-export const go = (path, replace) => { history[replace ? 'replaceState' : 'pushState']({}, '', path); scrollTo(0, 0); return render() }
+export const go = (path, replace) => { unsaved = false; history[replace ? 'replaceState' : 'pushState']({}, '', path); scrollTo(0, 0); return render() }
 /** Goes back inside our app, or to a sensible page when this one was opened from a link. */
-export const back = to => h('button', { class: 'round', 'aria-label': 'Back', onclick: () => history.state && history.length > 1 ? history.back() : go(to, true) }, icon('back'))
-export const link = (to, props, ...kids) => h('a', { href: to, ...props, onclick: e => { if (e.metaKey || e.ctrlKey || e.shiftKey) return; e.preventDefault(); go(to) } }, ...kids)
+export const back = to => h('button', { class: 'round', 'aria-label': 'Back', onclick: () => leaving(() => history.state && history.length > 1 ? history.back() : go(to, true)) }, icon('back'))
+export const link = (to, props, ...kids) => h('a', { href: to, ...props, onclick: e => { if (e.metaKey || e.ctrlKey || e.shiftKey) return; e.preventDefault(); leaving(() => go(to)) } }, ...kids)
 export const root = () => document.getElementById('app')
 let stops = []
 /** For live lines and timers that must end when the person leaves the screen. */

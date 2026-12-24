@@ -204,7 +204,7 @@ export const setDay = (who: Member, day: string, b: Body) => withStore(who.store
 })
 
 /** Every day from a start, and why it can or cannot be booked. Times are for items that take minutes. */
-export async function freeDates(db: PoolClient, storeId: string, from: string, days: number, need: { places?: number; minutes?: number; cleanup?: number } = {}) {
+export async function freeDates(db: PoolClient, storeId: string, from: string, days: number, need: { places?: number; minutes?: number; cleanup?: number; bookedWith?: string } = {}) {
   const s = (await db.query('select vertical, closed_weekdays, default_cap, lead_time_hours, opens_at::text opens, closes_at::text closes from stores where id = $1', [storeId])).rows[0]
   const rows = (await db.query(`select to_char(d, 'YYYY-MM-DD') "date", (extract(dow from d)::int = any($4) or coalesce(b.blocked, false)) "closed", (d::date + $8::time) at time zone 'Asia/Kolkata' < now() + make_interval(hours => $5) "tooSoon",
       greatest(coalesce(p.cap, $6) - coalesce(p.reserved, 0), 0) "left"
@@ -216,9 +216,9 @@ export async function freeDates(db: PoolClient, storeId: string, from: string, d
   const times = new Map<string, string[]>()
   for (const t of (await db.query(`select to_char(t at time zone 'Asia/Kolkata', 'YYYY-MM-DD') d, to_char(t at time zone 'Asia/Kolkata', 'HH24:MI') h
     from unnest($1::date[]) x, lateral generate_series((x + $2::time) at time zone 'Asia/Kolkata', (x + $3::time) at time zone 'Asia/Kolkata' - make_interval(mins => $4), interval '30 minutes') t
-    where t >= now() + make_interval(hours => $6) and exists (select from resources r where r.is_active and not exists (select from reservations v where v.resource_id = r.id and v.slot && tstzrange(t, t + make_interval(mins => $5))
+    where t >= now() + make_interval(hours => $6) and exists (select from resources r where r.is_active and ($7::uuid is null or r.id = $7) and not exists (select from reservations v where v.resource_id = r.id and v.slot && tstzrange(t, t + make_interval(mins => $5))
       and (v.state = 'confirmed' or (v.state = 'held' and (v.expires_at is null or v.expires_at > now()))))) order by t`,
-    [rows.filter(r => !r.closed).map(r => r.date), s.opens, s.closes, need.minutes, need.minutes + (need.cleanup ?? 0), s.lead_time_hours])).rows) times.set(t.d, [...times.get(t.d) ?? [], t.h])
+    [rows.filter(r => !r.closed).map(r => r.date), s.opens, s.closes, need.minutes, need.minutes + (need.cleanup ?? 0), s.lead_time_hours, need.bookedWith ?? null])).rows) times.set(t.d, [...times.get(t.d) ?? [], t.h])
   return rows.map(({ date, closed }) => ({ date, closed, times: times.get(date) ?? [], free: times.has(date) }))
 }
 export const studioDates = (who: Member, url: URL) => withStore(who.storeId, db => freeDates(db, who.storeId, date(url.searchParams.get('from'), 'from'), 62))
@@ -241,6 +241,7 @@ export async function shopPage(handle: string) {
   const { id, limit, ...shop } = await publicShop(handle)
   return withStore(id, async db => ({
     ...shop, takingOrders: shop.status === 'live', refundRule: refundRule(Boolean(SHOP_TYPES[shop.type]!.tailored), shop.cancelCutoffHours), handover: SHOP_TYPES[shop.type]!.handover, orderQuestions: SHOP_TYPES[shop.type]!.order, kind: SHOP_TYPES[shop.type]!.kind, tailored: Boolean(SHOP_TYPES[shop.type]!.tailored),
+    people: SHOP_TYPES[shop.type]!.kind === 'service' ? (await db.query('select id, name from resources where is_active order by name')).rows : [],
     items: (await itemRows(db, false)).map(({ live, ...i }) => i),
     answers: Object.fromEntries((await db.query(`select topic, body from store_answers where topic !~ '_(hi|te)$'`)).rows.map(a => [a.topic, a.body])),
     reviews: (await db.query(`select count(*)::int "count", round(avg(rating), 1)::float8 "average" from reviews where hidden_reason is null`)).rows[0],
@@ -250,7 +251,7 @@ export async function shopPage(handle: string) {
 export async function shopDates(handle: string, url: URL) {
   const shop = await publicShop(handle), q = url.searchParams, from = date(q.get('from') ?? new Date(Date.now() + 5.5 * 3_600_000).toJSON().slice(0, 10), 'from')
   const number = (k: string, most: number) => q.has(k) ? int(Number(q.get(k)), k, 1, most) : undefined
-  return withStore(shop.id, db => freeDates(db, shop.id, from, number('days', 62) ?? 31, { places: number('places', 100), minutes: number('minutes', 720), cleanup: number('cleanup', 240) }), true)
+  return withStore(shop.id, db => freeDates(db, shop.id, from, number('days', 62) ?? 31, { places: number('places', 100), minutes: number('minutes', 720), cleanup: number('cleanup', 240), bookedWith: q.has('with') ? uuid(q.get('with'), 'with') : undefined }), true)
 }
 
 // ───────── people and customers ─────────

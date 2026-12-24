@@ -7,7 +7,7 @@ import { pickupCode } from '../../secret.ts'
 import { SHOP_TYPES, stage } from '../../shop-types.ts'
 import { cancelAndRefund } from '../payments/index.ts'
 import { usePhotos } from '../shop/index.ts'
-import { readSizes } from './place.ts'
+import { readSizes, WITH } from './place.ts'
 
 const LEFT = '(o.total_paise - o.paid_paise - o.cash_paise)::float8'
 const note = (db: PoolClient, storeId: string, id: string, kind: string, data: object = {}, photo: string | null = null) =>
@@ -31,12 +31,12 @@ export const orderList = (who: Member, url: URL) => withStore(who.storeId, async
 
 /** Everything about one order, except the pickup code. The seller has to hear that from the buyer. */
 export const orderDetail = (who: Member, id: string) => withStore(who.storeId, async db => {
-  const o = (await db.query(`select o.*, ${LEFT} left_paise, s.vertical, c.name buyer, c.phone, chat_of(o.id, null) chat_id, (select coalesce(brief->'photos', '[]') from quotes where id = o.quote_id) brief_photos,
+  const o = (await db.query(`select o.*, ${LEFT} left_paise, ${WITH} booked_with, s.vertical, c.name buyer, c.phone, chat_of(o.id, null) chat_id, (select coalesce(brief->'photos', '[]') from quotes where id = o.quote_id) brief_photos,
       (select jsonb_build_object('source', source, 'sizes', sizes, 'confirmed', confirmed_at is not null) from measurements where order_id = o.id) sizes from orders o join stores s on s.id = o.store_id join customers c on c.id = o.customer_id where o.id = $1`, [id])).rows[0]
   if (!o) throw new AppError('ORDER_NOT_FOUND', 404)
   const rows = async (sql: string) => (await db.query(sql, [id])).rows, owner = may(who, 'see_money')
   return {
-    id, ref: o.public_ref, state: o.state, stage: stage(o.vertical, o.state).order_status, buyer: { name: o.buyer, phone: o.phone }, chatId: o.chat_id, due: o.due_at, handover: o.fulfilment, shipTo: o.ship_to, notes: o.notes, photos: o.brief_photos ?? [], tracking: o.tracking_number,
+    id, ref: o.public_ref, state: o.state, stage: stage(o.vertical, o.state).order_status, buyer: { name: o.buyer, phone: o.phone }, chatId: o.chat_id, due: o.due_at, bookedWith: o.booked_with, handover: o.fulfilment, shipTo: o.ship_to, notes: o.notes, photos: o.brief_photos ?? [], tracking: o.tracking_number,
     items: (await rows(`select title, quantity, personalisation "choices"${owner ? ', unit_price_paise::float8 "pricePaise"' : ''} from order_items where order_id = $1 order by title`)),
     leftPaise: o.left_paise, money: owner ? { totalPaise: Number(o.total_paise), advancePaise: Number(o.advance_paise), paidPaise: Number(o.paid_paise), cashPaise: Number(o.cash_paise) } : null,
     payments: owner ? await rows(`select p.id, p.purpose, p.amount_paise::float8 "amountPaise", p.status, p.mode "how", p.buyer_utr "reference", p.captured_at "at", (select jsonb_build_object('id', r.id, 'status', r.status) from refunds r where r.payment_id = p.id) "refund" from payments p where p.order_id = $1 order by p.created_at`) : null,

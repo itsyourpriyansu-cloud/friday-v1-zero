@@ -29,6 +29,12 @@ test('words can be read: every colour pair passes 4.5 to 1', () => {
     assert.ok(contrast(token(words), token(behind)) >= 4.5, `${words} on ${behind}: ${contrast(token(words), token(behind)).toFixed(2)}`)
 })
 
+test('every state of returned money has its own words, and only finished ones are green', () => {
+  const states = /status text not null default 'queued'\s+check \(status in \(([^)]+)\)/.exec(read('db/schema.sql'))![1]!.match(/[a-z_]+/g)!, words = /const REFUND = \{([\s\S]*?)\n\}/.exec(read('web/buyer.js'))![1]!
+  assert.equal(states.length, 6)
+  for (const s of states) assert.match(words, new RegExp(`\\b${s}: \\S* ?=> \\['${s === 'processed' ? 'good' : '(info|warn|bad)'}'`), s)
+})
+
 test('corners and title sizes come from the design system, never typed by hand', () => {
   assert.deepEqual([...css.matchAll(/border-radius: ([^;}]+)/g)].map(m => m[1]!.trim()).filter(v => !v.split(' ').every(p => /^(0|50%|var\(--r-(xs|sm|md|lg|xl|pill)\))$/.test(p))), [])
   for (const f of readdirSync('web').filter(f => f.endsWith('.js'))) assert.doesNotMatch(read(`web/${f}`), /borderRadius: '\d|fontWeight:|#[0-9a-f]{6}\b/i, f)

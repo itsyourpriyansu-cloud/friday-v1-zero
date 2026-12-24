@@ -81,6 +81,7 @@ Checked against the code on 24 December 2026. **Yes, ready for you to test on th
 | 24 Dec | Linktree, its customers, Indian rivals and our free plan | [23](23-linktree-and-free-plan.md) |
 | 24 Dec | Voice assistant: needed or not, Amazon or open source, and the cost | [24](24-voice-assistant.md) |
 | 24 Dec | Your screen plan checked, real bugs fixed, and private numbers on how the screens feel | [25](25-screen-check-and-numbers.md) |
+| 24 Dec | Second screen plan checked: honest refund words, no double orders after a crash, choosing a person at a salon | [25](25-screen-check-and-numbers.md#the-second-plan-v20) |
 | 24 Dec | Honest check of rivals, moat and business risks | [02](02-market-moat-money.md#moat-the-honest-version) |
 | 23 Dec | AI version 2: understands chatty messages | [15, section 6](15-how-the-ai-learns.md#what-we-did-about-it-version-2) |
 
@@ -114,6 +115,7 @@ Checked against the code on 24 December 2026. **Yes, ready for you to test on th
 | The design system's font, Manrope, is not in the app yet, so screens show Segoe UI or the phone's own font. Body text is 15, and the design says 17. Do both together, because Manrope is wider | Before real buyers. The font is free: one 165 KB file from Google Fonts |
 | Pages for the assistant, change history and team | With the chat screen |
 | Terms, privacy, refund and complaint pages, with your real business name | Before Cashfree |
+| Dark mode, and one live line for the whole studio | After 20 sellers |
 | An outside security check | Before real buyers |
 | Pages for the on and off switches, per shop and for everyone, and alerts | Before real sellers get AI |
 | Admin page for the replies sellers reported. Results by type are done | Before real sellers get AI |

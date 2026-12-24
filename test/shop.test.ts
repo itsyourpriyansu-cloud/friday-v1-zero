@@ -273,7 +273,14 @@ test('salon: only free times are shown, one chair takes one person, and a second
   let sunday = 1; while (new Date(day(sunday) + 'T00:00:00Z').getUTCDay()) sunday++
   await no('CLOSED_THAT_DAY', 'POST', `/api/shops/${s.handle}/checkout`, basket(size, day(sunday + 7), { time: '12:00' }))
   await ok('PUT', s.at('shop'), { bookedWith: [{ name: 'Chair 2' }] }, s.session)
-  await buy(s, size, on, { time: '12:00' })
+  // The buyer picks a person: only their free times, only their chair, and both sides see the name.
+  const people = (await ok('GET', `/api/shops/${s.handle}`)).people as { id: string; name: string }[], [one, two] = people as [typeof people[0], typeof people[0]]
+  assert.deepEqual(people.map(p => p.name), ['Chair 1', 'Chair 2'])
+  const free = async (id: string) => ((await ok('GET', `/api/shops/${s.handle}/dates?from=${on}&days=1&minutes=90&cleanup=15&with=${id}`))[0].times as string[]).includes('12:00')
+  assert.deepEqual([await free(one.id), await free(two.id)], [false, true])
+  await no('CAPACITY_FULL', 'POST', `/api/shops/${s.handle}/checkout`, basket(size, on, { time: '12:00', bookedWith: one.id }))
+  const chosen = await buy(s, size, on, { time: '12:00', bookedWith: two.id })
+  assert.equal((await see(chosen.link)).bookedWith, 'Chair 2'); assert.equal((await ok('GET', s.at(`orders/${await idOf(chosen.link)}`), undefined, s.session)).bookedWith, 'Chair 2')
   await no('CAPACITY_FULL', 'POST', `/api/shops/${s.handle}/checkout`, basket(size, on, { time: '12:00' }))
   const race = await Promise.all(Array.from({ length: 12 }, () => call('POST', `/api/shops/${s.handle}/checkout`, basket(size, on, { time: '16:00' }))))
   assert.equal(race.filter(r => r.status === 200).length, 2, 'twelve people, two chairs'); assert.ok(race.every(r => r.status === 200 || r.data.code === 'CAPACITY_FULL'))
@@ -395,8 +402,12 @@ test('direct UPI: only the seller can say the money came, and refunds are sent b
   await no('PAYMENT_BEING_CHECKED', 'POST', `/api/orders/${o.link}/cancel`, {})
   const [check] = (await ok('GET', s.at('today'), undefined, s.session)).checkYourBank
   assert.equal(check.reference, '412345678901')
+  assert.ok((await ok('GET', s.at('home'), undefined, s.session)).tasks[0].key.startsWith('bank:'), 'a buyer who says they paid comes first')
+  assert.equal((await see(o.link)).paymentNotFound, false)
   await ok('POST', s.at(`payments/${check.paymentId}/answer`), { received: false }, s.session)
+  let told = await see(o.link); assert.deepEqual([told.paymentNotFound, told.paymentBeingChecked, told.can.pay], [true, false, true], 'the buyer is told, and can try again')
   await ok('POST', `/api/orders/${o.link}/claim-upi`, { reference: '412345678902' })
+  told = await see(o.link); assert.deepEqual([told.paymentNotFound, told.paymentBeingChecked, told.can.pay], [false, true, false])
   await ok('POST', s.at(`payments/${check.paymentId}/answer`), { received: true }, s.session)
   assert.equal((await see(o.link)).state, 'confirmed')
   await ok('POST', s.at(`orders/${await idOf(o.link)}/cancel`), { reason: 'Oven broke' }, s.session); await drain()

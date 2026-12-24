@@ -124,4 +124,6 @@ export async function buyerOrder(link: string): Promise<Buyer & { orderId: strin
   if (b.sellerSaw) throw new AppError('PROVE_PHONE', 403, await withStore(b.storeId, async db => (await db.query('select o.public_ref "ref", right(c.phone, 4) "phoneEnds" from orders o join customers c on c.id = o.customer_id where o.id = $1', [b.orderId])).rows[0], true))
   return { ...b, orderId: b.orderId }
 }
+/** Who the visit is with. Only when the shop has more than one chair or person, or it says nothing useful. */
+export const WITH = `(select r.name from reservations v join resources r on r.id = v.resource_id where v.order_id = o.id and v.state in ('held','confirmed') and (select count(*) from resources where is_active) > 1 limit 1)`
 export const quantity = (v: unknown) => int(v ?? 1, 'quantity', 1, 50)

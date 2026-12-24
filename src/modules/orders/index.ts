@@ -7,7 +7,7 @@ import { SHOP_TYPES, stage } from '../../shop-types.ts'
 import { checkCode, sendCode } from '../identity/index.ts'
 import { cancelAndRefund, openBill, settle } from '../payments/index.ts'
 import { publicShop, refundRule } from '../shop/index.ts'
-import { advanceOf, already, type Buyer, buyer, buyerOrder, customer, fromTalk, type Line, newLink, placeOrder, quantity, readHandover, readMeasurements } from './place.ts'
+import { advanceOf, already, type Buyer, buyer, buyerOrder, customer, fromTalk, type Line, newLink, placeOrder, quantity, readHandover, readMeasurements, WITH } from './place.ts'
 
 export * from './seller.ts'
 export { advanceOf, already, type Buyer, buyer, buyerOrder, customer, fromTalk, type Line, linkTyped, newLink, placeOrder, readHandover, readMeasurements } from './place.ts'
@@ -69,7 +69,9 @@ export async function orderPage(link: string) {
         (select jsonb_build_object('id', id, 'newTotalPaise', new_total_paise, 'reason', reason) from price_changes where order_id = o.id and status = 'proposed') asked,
         (select jsonb_build_object('stars', rating, 'words', body, 'reply', creator_reply) from reviews where order_id = o.id) review,
         (select max(expires_at) from reservations where order_id = o.id and state = 'held') held_until,
-        exists (select from payments where order_id = o.id and status = 'claimed') claimed
+        exists (select from payments where order_id = o.id and status = 'claimed') claimed,
+        exists (select from payments where order_id = o.id and mode = 'upi_direct' and buyer_utr is not null and status in ('created','failed') and purpose = case o.state when 'pending_payment' then 'advance' else 'balance' end) not_found,
+        ${WITH} booked_with
       from orders o join stores s on s.id = o.store_id join customers c on c.id = o.customer_id where o.id = $1`, [b.orderId])).rows[0]
     const rows = async (sql: string) => (await db.query(sql, [b.orderId])).rows
     const left = o.total_paise - o.paid_paise - o.cash_paise, inPerson = ['pickup', 'buyer_cab', 'at_studio'].includes(o.fulfilment)
@@ -78,7 +80,7 @@ export async function orderPage(link: string) {
       ref: o.public_ref, state: o.state, stage: stage(o.vertical, o.state).order_status, shop: { name: o.shop, handle: o.handle, type: o.vertical, whatsapp: o.whatsapp_number }, buyer: o.buyer,
       items: await rows(`select title, quantity, unit_price_paise::float8 "pricePaise", personalisation "choices" from order_items where order_id = $1 order by title`), due: o.due_at, handover: o.fulfilment,
       money: { totalPaise: Number(o.total_paise), advancePaise: Number(o.advance_paise), courierPaise: Number(o.courier_paise), paidPaise: Number(o.paid_paise), cashPaise: Number(o.cash_paise), leftPaise: left },
-      heldUntil: o.state === 'pending_payment' ? o.held_until : null, paymentBeingChecked: o.claimed,
+      heldUntil: o.state === 'pending_payment' ? o.held_until : null, paymentBeingChecked: o.claimed, paymentNotFound: o.not_found && !o.claimed, bookedWith: o.booked_with,
       refunds: await rows(`select r.amount_paise::float8 "amountPaise", r.status, r.reason, r.created_at "at" from refunds r join payments p on p.id = r.payment_id where p.order_id = $1 order by r.created_at`),
       measurements: o.sizes, fabric: o.needs_fabric ? (o.fabric_received_at ? 'received' : 'waiting') : null, trial: o.needs_trial ? (o.trial_done_at ? 'done' : 'to come') : null, tracking: o.tracking_number, cancelReason: o.cancel_reason,
       priceChange: o.asked, review: o.review, updatesOnWhatsapp: o.updates, phoneEnds: o.phone.slice(-4),
@@ -89,7 +91,7 @@ export async function orderPage(link: string) {
       changes: { included: o.revisions_included, asked: await rows(`select round, request, is_paid_extra "extra", status from revisions where order_id = $1 order by round`) },
       history: await rows(`select kind, data, media_id "photo", created_at "at" from order_events where order_id = $1 order by id`),
       refundRule: refundRule(o.refund_rule === 'until_cutting', o.cancel_cutoff_hours), cancelBy: o.refund_rule === 'until_cutoff' ? o.cancel_cutoff_at : null,
-      can: { pay: (o.state === 'pending_payment' && !o.claimed) || (o.state === 'ready' && left > 0), cancel: canCancel(o) && !o.claimed, review: ['handed_over', 'completed'].includes(o.state) && !o.review, askChange: SHOP_TYPES[o.vertical]!.kind === 'project' && ['in_progress', 'ready'].includes(o.state) },
+      can: { pay: !o.claimed && (o.state === 'pending_payment' || (o.state === 'ready' && left > 0)), cancel: canCancel(o) && !o.claimed, review: ['handed_over', 'completed'].includes(o.state) && !o.review, askChange: SHOP_TYPES[o.vertical]!.kind === 'project' && ['in_progress', 'ready'].includes(o.state) },
     }
   })
 }
