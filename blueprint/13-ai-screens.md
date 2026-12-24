@@ -105,7 +105,7 @@ Added for your bulk approval idea: **`14 - Inbox and Control`**, 12 boards, 23 s
 
 **One plan now.** I removed the Free and Pro wording and the "20 of 20 used" screens from canvases 12, 13 and 14, because version 1 has one plan. Older canvases (01 to 11) still mention plans.
 
-Pictures are in `docs/preview_15_*.png`. Canvases 12, 14 and 15 opened in Brilliant with all their boards, but I did not look at them closely inside the app. If a canvas looks empty, the view has moved away from the boards: open the project again.
+Pictures are in `docs/archive/previews/preview_15_*.png`. Canvases 12, 14 and 15 opened in Brilliant with all their boards, but I did not look at them closely inside the app. If a canvas looks empty, the view has moved away from the boards: open the project again.
 
 ## Rules these screens follow
 

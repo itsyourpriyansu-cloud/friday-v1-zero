@@ -89,6 +89,7 @@ Checked against the code on 24 December 2026. **Yes, ready for you to test on th
 | 24 Dec | The font of the design system, Manrope, and text size 17 on every screen | [25](25-screen-check-and-numbers.md#the-design-system) |
 | 24 Dec | Second screen plan checked: honest refund words, no double orders after a crash, choosing a person at a salon | [25](25-screen-check-and-numbers.md#the-second-plan-v20) |
 | 24 Dec | Honest check of rivals, moat and business risks | [02](02-market-moat-money.md#moat-the-honest-version) |
+| 24 Dec | Repo management & SOP system: `AGENTS.md`, `CLAUDE.md`, `MODEL_CARD.md`, 7 SOPs (dev, AI, design files, ops, GitHub), 5 ADRs, quarantined `docs/archive/`, and GitHub CI | [sops/](../sops/README.md) |
 | 23 Dec | AI version 2: understands chatty messages | [15, section 6](15-how-the-ai-learns.md#what-we-did-about-it-version-2) |
 
 ## Waiting for you

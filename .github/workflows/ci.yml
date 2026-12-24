@@ -1,0 +1,58 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check-and-test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      PG_BIN: /usr/lib/postgresql/18/bin
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+
+      - name: Set up Node.js 24
+        uses: actions/setup-node@1d0ff469b7ec7b3cb9d8673fde0c81c44821de2a # v4.2.0
+        with:
+          node-version: "24"
+          cache: "npm"
+
+      - name: Install PostgreSQL 18 binaries (for local test cluster)
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends curl ca-certificates gnupg
+          sudo install -d /usr/share/postgresql-common/pgdg
+          sudo curl -fsSL -o /usr/share/postgresql-common/pgdg/apt.postgresql.org.asc https://www.postgresql.org/media/keys/ACCC4CF8.asc
+          echo "deb [signed-by=/usr/share/postgresql-common/pgdg/apt.postgresql.org.asc] https://apt.postgresql.org/pub/repos/apt $(lsb_release -cs)-pgdg main" | sudo tee /etc/apt/sources.list.d/pgdg.list
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends postgresql-18
+          sudo systemctl stop postgresql || true
+          # Our own database runs as this user, and PostgreSQL puts its socket here.
+          sudo install -d -m 1777 /var/run/postgresql
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Verify AGENTS.md stays concise (<120 lines)
+        run: |
+          lines=$(wc -l < AGENTS.md)
+          echo "AGENTS.md lines: $lines"
+          test "$lines" -le 120
+
+      - name: TypeScript type check
+        run: npm run check
+
+      - name: Run full test suite (all 9 suites)
+        run: npm test
