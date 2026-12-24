@@ -17,7 +17,7 @@ for (const [i, line] of lines.entries()) {
   if (!scene || !line.startsWith('|') || !message || !should || message === 'Message' || /^[-:]+$/.test(message)) continue
   const wanted = should.split('/').map(w => w.split('+').map(t => t.trim().replaceAll(' ', '_')))
   for (const t of wanted.flat()) if (!TOPICS.includes(t)) throw new Error(`Line ${i + 1}: "${t}" is not one of: ${TOPICS.join(', ')}`)
-  const r = await think({ lastSeq: 1, factsRev: 0, facts: SCENES[scene]!, listings: LISTINGS[scene] ?? [], unanswered: message, history: [{ sender: 'buyer', text: hidePrivate(message) }] }, { id: 'topics-v3', kind: 'topics' })
+  const r = await think({ lastSeq: 1, factsRev: 0, facts: SCENES[scene]!, listings: LISTINGS[scene] ?? [], unanswered: message, history: [{ sender: 'buyer', text: hidePrivate(message) }] }, { id: 'topics-v4', kind: 'topics' })
   const got = r.status === 'ready' ? r.note!.split(', ') : [r.status === 'no_reply' ? 'nothing' : 'seller']
   const ok = wanted.some(w => w.length === got.length && w.every(t => got.includes(t)))
   if (ok) right++; else if (got[0] === 'seller') left++; else wrong++

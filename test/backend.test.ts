@@ -204,7 +204,7 @@ test('a draft uses real facts, appears live to the seller only, and is sent only
 })
 
 test('our own model answers in Telugu with this order\'s facts, and says which detail is missing', async () => {
-  await useModel('topics-v3')
+  await useModel('topics-v4')
   const w = await worker(), c = orderChat('in progress', 0, 2)
   await sellerSays(c, 'Cheppandi')
   await buyerSays(c, 'Inka entha kattali andi?')
@@ -221,7 +221,7 @@ test('our own model answers in Telugu with this order\'s facts, and says which d
 })
 
 test('a bakery, a salon and a freelancer each get drafts from their own order', async () => {
-  await useModel('topics-v3')
+  await useModel('topics-v4')
   const w = await worker()
   for (const [shop, state, want] of [[3, 'confirmed', /baking not started yet.*ready by/], [4, 'confirmed', /appointment is on .*3:30 pm/], [5, 'confirmed', /work not started yet.*ready by/]] as const) {
     const d = await draftFor(orderChat(state, shop))
@@ -409,7 +409,7 @@ test('a chat is deleted 14 days after its order ends', async () => {
 const inboxOf = async (shop: number) => (await call('GET', `/api/studio/${demo.sellers[shop]!.storeId}/chats`, undefined, seller(shop))).data as any[]
 
 test('replies prepare themselves, and many are approved together', async t => {
-  await useModel('topics-v3')
+  await useModel('topics-v4')
   const w = await worker({ AUTO_DRAFTS: '1' }), shops = [3, 4, 5], began = performance.now()
   for (const shop of shops) for (let i = 0; (await inboxOf(shop)).some(c => c.group === 'preparing'); i++) { assert.ok(i < 100, 'still preparing'); await sleep(100) }
   t.diagnostic(`all waiting chats prepared in ${((performance.now() - began) / 1000).toFixed(1)} s`)
@@ -453,10 +453,15 @@ test('a missing detail is listed once, and filling it lets the AI answer', async
   assert.equal((await draftFor(c)).status, 'needs_seller')
   const path = `/api/studio/${store}/items/${item.id}`
   assert.equal((await call('PUT', `${path}/lasts_for`, { value: '4 weeks' }, seller(3))).status, 403)
-  assert.equal((await call('PUT', `${path}/secret`, { value: 'x' }, seller(4))).status, 400)
+  for (const bad of ['skin_note', '__proto__', 'x', '%3Cb%3E']) assert.equal((await call('PUT', `${path}/${bad}`, { value: 'x' }, seller(4))).status, 400, bad)
+  // A detail no shop type asks for. The seller names it, and the AI answers from it with no training.
+  assert.equal((await call('PUT', `${path}/glue_brand`, { value: 'Sensitive glue from Korea' }, seller(4))).status, 200)
   assert.equal((await call('PUT', `/api/studio/${store}/items/${randomUUID()}/lasts_for`, { value: 'x' }, seller(4))).status, 404)
   assert.equal((await call('PUT', `${path}/lasts_for`, { value: '4 weeks' }, seller(4))).status, 200)
-  assert.match((await draftFor(c)).body, /Lash extensions stays good for 4 weeks/)
+  assert.match((await draftFor(c)).body, /4 weeks/)
+  const other = orderChat('in progress', 4)
+  await buyerSays(other, 'Which glue do you use for the lash extensions?')
+  assert.match((await draftFor(other)).body, /glue brand: Sensitive glue from Korea/)
   await w.kill()
 })
 

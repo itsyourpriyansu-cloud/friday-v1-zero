@@ -43,7 +43,7 @@ while (true) {
   const asked: Context['history'] = [...history, { sender: 'buyer', text: hidden }]
   const lastSeller = asked.findLastIndex(m => m.sender === 'seller')
   const context: Context = { lastSeq: asked.length, factsRev: 0, facts: SCENES[scene]!, listings: LISTINGS[scene] ?? [], history: asked.slice(-12), unanswered: [...asked.slice(lastSeller + 1, -1).map(m => m.text), text].join('\n') }
-  const started = performance.now(), r = await think(context, { id: 'topics-v3', kind: 'topics' })
+  const started = performance.now(), r = await think(context, { id: 'topics-v4', kind: 'topics' })
   const took = `(${Math.ceil(performance.now() - started)} ms)`
   if (r.status === 'ready') {
     console.log('  Reply plan         :', r.template)

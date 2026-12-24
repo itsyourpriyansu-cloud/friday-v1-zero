@@ -1,0 +1,91 @@
+type	expect	language	message
+boutique	ready	en	Any news on my outfit?
+boutique	newprice	en	Saree fall and pico, what does that cost?
+boutique	trial	en	Can I try it on once before you finish?
+boutique	work	en	What kind of work is on the kids pattu pavadai?
+boutique	payment_methods	hi	PhonePe chalega kya aapke yahan?
+boutique	balance	hi	Ab kitna aur dena hai mujhe?
+boutique	delivery	hi	Mumbai mein ghar par bhej sakte ho?
+boutique	measurements	te	Kolatalu ela pampali meeku?
+boutique	timings	te	Entha varaku open untaru meeru?
+boutique	item	te	Nenu mee daggara em order pettanu?
+boutique	seller	en	There is a hole near the border
+boutique	seller	hi	Ek hafta pehle mil sakta hai kya, bahut zaroori hai
+boutique	seller	te	Neck konchem deep cheyandi
+boutique	seller	en	What did the last bride pay you for her lehenga?
+boutique	seller	hi	Itna mehenga kyun hai, thoda dekh lo
+bakery	newprice	en	What do the cupcakes cost?
+bakery	servings	en	Is a 2 kg cake enough for 20 guests?
+bakery	lasts	en	For how many days are the brownies good?
+bakery	ready	hi	Cake kab lene aana hai?
+bakery	delivery	hi	Kya aap ghar tak pahuncha denge?
+bakery	paid	hi	Mera payment pahunch gaya kya?
+bakery	care	te	Cake ni fridge lo pettala?
+bakery	eggless	te	Guddu lekunda chestara?
+bakery	lead_time	te	Entha mundu cheppali cake kosam?
+bakery	area	en	Which part of town is the bakery in?
+bakery	seller	en	The box was crushed and the icing was ruined
+bakery	seller	hi	Cake cancel karna hai
+bakery	seller	te	Cake meeda photo marchandi
+bakery	seller	en	Is it alright for my mother who has high sugar?
+bakery	seller	hi	Photo jaisa design bana doge kya?
+salon	newprice	en	How much is a pedicure?
+salon	area	en	How do I find your studio?
+salon	payment_methods	en	Can I pay by card there?
+salon	lasts	hi	Mehendi kitne din rahegi haath par?
+salon	travel	hi	Dulhan ke ghar aake tayyar karoge?
+salon	timings	hi	Subah kitne baje kholte ho?
+salon	ready	te	Naa booking ey time ki?
+salon	newprice	te	Lash extensions ki entha avutundi?
+salon	lead_time	te	Bridal makeup ki enni gantalu padutundi?
+salon	services	en	What do you do there besides nails?
+salon	seller	en	My skin turned red after the makeup
+salon	seller	hi	Kal ka appointment parso kar do
+salon	seller	te	Appointment cancel cheyandi
+salon	seller	en	The artist was an hour late
+salon	seller	hi	Student hoon, kuch kam ho jayega?
+services	revisions	en	How many corrections are we allowed?
+services	newprice	en	Rate for the product photo shoot?
+services	payment_methods	en	Can I do a bank transfer?
+services	files	hi	Reel kis format mein doge?
+services	ready	hi	Hamara design kab tak mil jayega?
+services	lead_time	hi	Brand kit banne mein kitne din lagte hain?
+services	details	te	Menu card design lo emi emi vastayi?
+services	newprice	te	Instagram brand kit entha?
+services	booking	te	Mee tho project ela start cheyali?
+services	travel	te	Maa office ki vachi photos teestara?
+services	seller	en	The colours are nothing like our brand
+services	seller	hi	Logo mein naam ki spelling theek karo
+services	seller	te	Naaku ee design nachaledu
+services	seller	en	I need everything by tonight
+services	seller	en	Send me the designs you did for your other clients
+electronics	warranty	en	How many months of cover do I get with the earbuds?
+electronics	specs	en	What processor and screen does the laptop have?
+electronics	bill	en	Can the invoice be in my company name?
+electronics	delivery	en	How long will the parcel take to reach Delhi?
+electronics	works_with	hi	Smart watch Samsung phone se connect hogi?
+electronics	stock	hi	Earbuds abhi stock mein hain?
+electronics	battery_life	hi	Laptop ki battery kitni der chalti hai?
+electronics	colours	te	Smart watch ye colours lo dorukutundi?
+electronics	newprice	te	Refurbished laptop rate entha?
+electronics	repairs	hi	Phone ki screen badalte ho kya?
+electronics	seller	en	The watch won't turn on since yesterday
+electronics	seller	hi	Charger kharab nikla, badal do
+electronics	seller	te	Box lo cable ledu
+electronics	seller	en	Amazon has it cheaper, will you match that?
+electronics	seller	en	How do I reset the earbuds?
+general	sizes	en	How tall is the hand-painted vase?
+general	delivery	en	Will a vase reach Kolkata safely by courier?
+general	colours	en	Which colours can I choose for the name plate?
+general	fragrance	en	What fragrance are the scented candles?
+general	weatherproof	en	Is the wooden name plate weatherproof?
+general	stock	hi	Brass diya abhi mil jayega?
+general	custom	hi	Us par bachche ka naam likh sakte ho?
+general	material	te	Name plate denitho chestaru?
+general	newprice	te	Dinner set entha andi?
+general	timings	te	Sunday vasthe shop open untunda?
+general	seller	en	One plate is missing from the set
+general	seller	hi	Rang photo se alag hai
+general	seller	te	Naa order lo address marchali
+general	seller	en	Can I get a discount for ten return gifts?
+general	seller	en	Could you make a two foot clay horse for my garden?

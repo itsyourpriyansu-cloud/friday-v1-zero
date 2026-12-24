@@ -11,6 +11,8 @@ export type Context = {
   /** What the buyer wrote since the seller last answered. Empty when no answer is due. */
   unanswered: string
   facts: Record<string, string>
+  /** The type of shop. The AI then only considers what this type can be asked. */
+  shop?: string
   /** Everything the shop sells that is live on its page. */
   listings?: Listing[]
 }
@@ -67,8 +69,8 @@ export async function readContext(db: PoolClient, chatId: string): Promise<Conte
       if (balance === 0) facts.settled = facts.order_total
       // A date that has already passed is not a promise the AI may repeat.
       if (['confirmed', 'in_progress'].includes(chat.state) && chat.due_at > new Date()) {
-        // A salon booking is a visit, so its time matters too.
-        if (chat.vertical === 'salon') facts.appointment = `${day(chat.due_at)}, ${chat.due_at.toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit', timeZone: 'Asia/Kolkata' })}`
+        // For a visit the time matters too.
+        if (SHOP_TYPES[chat.vertical]!.kind === 'service') facts.appointment = `${day(chat.due_at)}, ${chat.due_at.toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit', timeZone: 'Asia/Kolkata' })}`
         else facts.ready_date = day(chat.due_at)
       }
     }
@@ -93,5 +95,5 @@ export async function readContext(db: PoolClient, chatId: string): Promise<Conte
   const rows = (await db.query('select sender, body from messages where chat_id = $1 order by seq desc limit 12', [chatId])).rows
   const answered = rows.findIndex(m => m.sender === 'seller')
   const unanswered = rows.slice(0, answered < 0 ? rows.length : answered).reverse().map(m => m.body).join('\n')
-  return { lastSeq: chat.last_seq, factsRev: chat.facts_rev, facts, listings, unanswered, history: rows.reverse().map(m => ({ sender: m.sender, text: hidePrivate(m.body) })) }
+  return { lastSeq: chat.last_seq, factsRev: chat.facts_rev, shop: chat.vertical, facts, listings, unanswered, history: rows.reverse().map(m => ({ sender: m.sender, text: hidePrivate(m.body) })) }
 }

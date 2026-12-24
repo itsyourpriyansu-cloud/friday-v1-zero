@@ -1,6 +1,7 @@
 // Made-up shops of every type, with buyers, orders and chats. Same result every time, except that dates follow today.
 import { createHash } from 'node:crypto'
 import type { Client } from 'pg'
+import { SHOP_TYPES } from '../src/shop-types.ts'
 
 export type Demo = {
   sellers: { storeId: string; handle: string; session: string; name: string; type: string }[]
@@ -40,7 +41,7 @@ export const ITEMS = [
 // Only the first four appear in demo orders.
 const SOLD = ITEMS.slice(0, 4)
 // One shop of every other type, with everything a seller of that type must give us. The AI is practised and tested on these too.
-type Item = { title: string; about: string; price: number; from?: boolean; sizes?: [label: string, price: number][]; minutes?: number; details: Record<string, unknown>; order?: Record<string, string> }
+type Item = { title: string; about: string; price: number; from?: boolean; sizes?: [label: string, price: number][]; minutes?: number; stock?: number; details: Record<string, unknown>; order?: Record<string, string> }
 export const OTHER_SHOPS: { type: string; handle: string; name: string; area: string; seller: string; advance: number; kind: string; fulfilment: string; answers: Record<string, string>; items: Item[]; orderChats: string[]; quoteChats: string[] }[] = [
   {
     type: 'bakery', handle: 'crumb_studio', name: 'Crumb Studio', area: 'Kondapur', seller: 'Riya', advance: 50, kind: 'product', fulfilment: 'pickup',
@@ -97,6 +98,42 @@ export const OTHER_SHOPS: { type: string; handle: string; name: string; area: st
     orderChats: ['When will I get my logo?', 'Project ka kitna payment baaki hai?', 'How many changes can I ask for?', 'How will you send me the final files?', "I don't like the first logo", 'Logo eppudu istaru?', 'Please change the font', 'Did my advance come through?', 'Please send me a GST invoice'],
     quoteChats: ['How long does a logo take?', 'Kitna advance dena hai?', 'Do you travel for shoots?'],
   },
+  {
+    // Details such as battery_life are the seller's own. Nobody taught the AI those words.
+    type: 'electronics', handle: 'volt_corner', name: 'Volt Corner', area: 'Ameerpet', seller: 'Imran', advance: 100, kind: 'product', fulfilment: 'pickup',
+    answers: {
+      timings: 'Open 11 AM to 9 PM, every day.', payment_methods: 'UPI and cards on the order page. No EMI for now.', lead_time: 'Items in stock leave the same day. Repairs take 2 to 3 days.', services: 'Earbuds, watches, chargers and refurbished laptops. We also repair phones.',
+      booking: 'Pick the item on our page and pay. It is kept for you.', delivery: 'We courier across India in 3 to 5 days. Hyderabad is ₹80, other cities ₹150.', warranty: 'New items carry the brand warranty. Refurbished laptops have 6 months from us.',
+      repairs: 'Bring the phone to the shop. We check it first and tell you the price.', setup: 'We set up laptops and watches at the shop when you pick them up.', bill: 'Yes, every order comes with a GST bill.', trade_in: 'We take old phones and laptops. Bring yours to the shop and we will name a price.',
+    },
+    items: [
+      { title: 'Wireless earbuds', about: 'Small earbuds with a charging case', price: 2499, stock: 25, details: { includes: 'earbuds, charging case, cable and 3 sizes of ear tips', specs: 'Bluetooth 5.3, noise cancelling', warranty: '1 year from the brand', works_with: 'Android, iPhone and laptops', condition: 'new', colours: 'black and white', battery_life: '30 hours with the case', water_resistance: 'IPX5, fine in light rain' }, order: { colour: 'Black', use_with: 'iPhone 14' } },
+      { title: 'Refurbished laptop, 14 inch', about: 'Checked, cleaned and fitted with a new battery', price: 32000, sizes: [['8 GB, 256 GB', 32000], ['16 GB, 512 GB', 41000]], stock: 6, details: { includes: 'laptop, charger and bag', specs: 'Core i5, 11th generation, Full HD screen', warranty: '6 months from us', works_with: 'Windows 11', condition: 'refurbished, grade A', colours: 'grey', battery_life: '6 hours', weight: '1.4 kg' }, order: { colour: 'Grey', use_with: 'Office work' } },
+      { title: 'Smart watch', about: 'Calls, steps, heart rate and sleep', price: 3999, stock: 12, details: { includes: 'watch, charger and one extra strap', specs: '1.8 inch screen, Bluetooth calling, GPS', warranty: '1 year from the brand', works_with: 'Android 9 and later, iPhone 11 and later', condition: 'new', colours: 'black, blue and rose gold', battery_life: '7 days', water_resistance: 'IP68, fine for swimming' }, order: { colour: 'Rose gold', use_with: 'Android phone' } },
+      { title: 'Fast charger, 65 W', about: 'One charger for phone and laptop', price: 1499, stock: 40, details: { includes: 'charger and a 1 metre cable', specs: '65 W, two USB-C ports', warranty: '1 year from the brand', works_with: 'USB-C phones and laptops', condition: 'new', colours: 'white' } },
+      { title: 'Power bank', about: 'Slim power bank for travel', price: 1899, stock: 0, details: { includes: 'power bank and a cable', specs: '20000 mAh, 22 W', warranty: '6 months from the brand', works_with: 'All phones', condition: 'new', colours: 'black', flight_safe: 'yes, in hand baggage' } },
+      { title: 'Phone screen repair', about: 'New screen fitted at our shop', from: true, price: 1800, details: { includes: 'screen, fitting and testing', specs: 'Same size and brightness as before', warranty: '3 months from us', works_with: 'Most Android phones and iPhones', condition: 'new part', colours: 'as your phone' } },
+    ],
+    orderChats: ['Is my order packed?', 'Kitna payment baaki hai?', 'Does it have a warranty?', 'Can I pick it up today evening?', 'The left earbud is not working', 'Naa order eppudu ready avutundi?', 'Will I get a GST bill?', 'Can you change the colour to blue?', 'What did I order?'],
+    quoteChats: ['How long does the battery last?', 'iPhone ke saath chalega kya?', 'Do you take old phones?'],
+  },
+  {
+    type: 'general', handle: 'mitti_house', name: 'Mitti House', area: 'Begumpet', seller: 'Tara', advance: 50, kind: 'product', fulfilment: 'pickup',
+    answers: {
+      timings: 'Open 10 AM to 6 PM, closed on Sunday.', payment_methods: 'UPI and cards on the order page.', lead_time: 'Ready pieces leave in 2 days. Painted name plates take 10 days.', services: 'Clay, wood and brass pieces for the home, and gift sets.',
+      booking: 'Pick the piece on our page and pay the advance.', delivery: 'We courier across India with strong packing. Hyderabad is ₹120, other cities ₹200.', custom: 'Yes, we paint names and choose colours with you.', care: 'Wipe with a dry cloth. Keep clay pieces away from water.', gift_wrapping: 'Gift wrapping with a hand-written card is ₹60.',
+    },
+    items: [
+      { title: 'Hand-painted vase', about: 'Clay vase painted by hand', price: 1250, stock: 8, details: { includes: 'one vase', material: 'terracotta clay', sizes: '9 inch tall', colours: 'blue, green and mustard', days_needed: 2, holds_water: 'no, it is for dry flowers' }, order: { custom: 'Blue flowers', occasion: 'House warming' } },
+      { title: 'Wooden name plate', about: 'Name painted for your door', price: 1800, sizes: [['10 inch', 1800], ['14 inch', 2400]], details: { includes: 'name plate and hooks', material: 'mango wood', sizes: '10 inch or 14 inch', colours: 'any two you choose', days_needed: 10, weatherproof: 'yes, with a clear coat' }, order: { custom: 'The Raos', occasion: 'New home' } },
+      { title: 'Scented candles, set of 4', about: 'Soy wax candles in clay cups', price: 699, stock: 30, details: { includes: '4 candles in a box', material: 'soy wax', sizes: '100 g each', colours: 'cream', days_needed: 2, burn_time: '25 hours each', fragrance: 'jasmine, rose, sandal and lemon grass' }, order: { custom: 'None', occasion: 'Return gifts' } },
+      { title: 'Terracotta dinner set', about: 'Plates and bowls for four', price: 3400, stock: 5, details: { includes: '4 plates, 4 bowls and 1 serving bowl', material: 'glazed clay', sizes: '10 inch plates', colours: 'brown', days_needed: 3, microwave_safe: 'no' } },
+      { title: 'Macrame wall hanging', about: 'Knotted by hand from cotton rope', price: 950, stock: 0, details: { includes: 'wall hanging on a wooden stick', material: 'cotton rope', sizes: '24 inch long', colours: 'off-white', days_needed: 4 } },
+      { title: 'Brass diya, pair', about: 'Two small brass lamps', price: 540, stock: 50, details: { includes: 'two lamps in a cloth bag', material: 'brass', sizes: '3 inch', colours: 'gold', days_needed: 2 } },
+    ],
+    orderChats: ['Is my order ready?', 'Balance kitna hai?', 'What is it made of?', 'Can I collect it from you?', 'The vase came broken', 'Naa order eppudu istaru?', 'Can you wrap it as a gift?', 'Please change the name on the plate', 'What did I order?'],
+    quoteChats: ['Do you courier to Pune?', 'Kitna advance dena hai?', 'Can you paint my name on it?'],
+  },
 ]
 const BUYERS = ['Ananya', 'Divya', 'Sravani', 'Fatima', 'Pooja', 'Lakshmi', 'Neha', 'Harika', 'Zoya', 'Meghana']
 
@@ -123,16 +160,18 @@ const STATES = Object.entries({
 export async function seed(db: Client): Promise<Demo> {
   const demo: Demo = { sellers: [], chats: [] }
   await db.query('begin')
+  await db.query(`insert into users (phone, name, is_admin) values ('+919999999999', 'You', true)`)
 
   for (const [i, s] of STORES.entries()) {
     const storeId = uuid(s.handle), userId = uuid(`user ${s.handle}`), session = `demo-seller-${i + 1}`
-    await db.query('insert into users (id, email, name) values ($1, $2, $3)', [userId, `${s.handle}@example.test`, s.seller])
+    await db.query('insert into users (id, email, name, phone) values ($1, $2, $3, $4)', [userId, `${s.handle}@example.test`, s.seller, `+91900000000${i + 1}`])
     await db.query(`insert into sessions values ($1, $2, now() + interval '30 days')`, [sha256(session), userId])
-    await db.query(`insert into stores (id, handle, name, vertical, status, plan, city, area_label, advance_percent, whatsapp_number, approved_at)
-      values ($1, $2, $3, 'boutique', 'live', $4, 'Hyderabad', $5, 50, $6, now())`,
+    await db.query(`insert into stores (id, handle, name, vertical, status, plan, city, area_label, advance_percent, whatsapp_number, instagram, lead_time_hours, approved_at)
+      values ($1, $2, $3, 'boutique', 'live', $4, 'Hyderabad', $5, 50, $6, $2, 168, now())`,
       [storeId, s.handle, s.name, s.plan, s.area, `+91900000000${i + 1}`])
     await db.query(`insert into store_members values ($1, $2, 'owner')`, [storeId, userId])
     await db.query(`insert into payment_connections (store_id, mode, status) values ($1, 'demo', 'active')`, [storeId])
+    await db.query(`insert into resources (store_id, name) values ($1, 'Calendar')`, [storeId])
     await db.query('insert into store_private_locations (store_id, address) values ($1, $2)', [storeId, `Plot ${i + 1}, Demo Street`])
     await db.query('insert into store_answers (store_id, topic, body) select $1, key, value from jsonb_each_text($2)', [storeId, ANSWERS])
     for (const [n, item] of ITEMS.entries()) {
@@ -146,7 +185,7 @@ export async function seed(db: Client): Promise<Demo> {
   }
   for (let i = 0; i < 40; i++) {
     const s = pick(STORES, i)
-    await db.query('insert into customers (id, store_id, phone, name, whatsapp_allowed_at) values ($1, $2, $3, $4, now())',
+    await db.query('insert into customers (id, store_id, phone, name, whatsapp_allowed_at, phone_proven_at) values ($1, $2, $3, $4, now(), now())',
       [uuid(`buyer ${i}`), uuid(s.handle), `+9198${String(76500000 + i)}`, pick(BUYERS, i)])
   }
 
@@ -200,7 +239,7 @@ async function order(db: Client, demo: Demo, i: number, state: string) {
   await db.query(`select hold_bucket($1, $2, $3, 1, interval '5 minutes')`, [storeId, id, bucket.rows[0].id])
   const go = (to: string) => db.query('update orders set state = $2 where id = $1', [id, to])
   const pay = async (purpose: string) => {
-    const p = await db.query('insert into payments (store_id, order_id, purpose, amount_paise) values ($1, $2, $3, $4) returning id', [storeId, id, purpose, total / 2])
+    const p = await db.query('insert into payments (store_id, order_id, purpose, amount_paise, mode, provider_order_id) values ($1, $2, $3, $4, \'demo\', gen_random_uuid()) returning id', [storeId, id, purpose, total / 2])
     const { rows } = await db.query('select record_capture($1, $2) result', [p.rows[0].id, `demo_${token}_${purpose}`])
     if (rows[0].result !== 'applied') throw new Error(`Demo payment was ${rows[0].result}`)
   }
@@ -227,23 +266,24 @@ async function order(db: Client, demo: Demo, i: number, state: string) {
 // Nine orders, one in each important state, and three open quotes. Three buyers.
 const SHOWN = ['confirmed', 'in_progress', 'in_progress', 'ready', 'confirmed', 'confirmed', 'pending_payment', 'completed', 'in_progress']
 export async function otherShop(db: Client, demo: Demo, s: typeof OTHER_SHOPS[number], n: number) {
-  const storeId = uuid(s.handle), userId = uuid(`user ${s.handle}`), session = `demo-seller-${n + 1}`, resource = uuid(`${s.handle} chair`)
-  await db.query('insert into users (id, email, name) values ($1, $2, $3)', [userId, `${s.handle}@example.test`, s.seller])
+  const rules = SHOP_TYPES[s.type]!, storeId = uuid(s.handle), userId = uuid(`user ${s.handle}`), session = `demo-seller-${n + 1}`, resource = uuid(`${s.handle} chair`)
+  await db.query('insert into users (id, email, name, phone) values ($1, $2, $3, $4)', [userId, `${s.handle}@example.test`, s.seller, `+91900000000${n + 1}`])
   await db.query(`insert into sessions values ($1, $2, now() + interval '30 days')`, [sha256(session), userId])
-  await db.query(`insert into stores (id, handle, name, vertical, status, plan, city, area_label, advance_percent, whatsapp_number, fssai_number, approved_at)
-    values ($1, $2, $3, $4, 'live', 'pro', 'Hyderabad', $5, $6, $7, $8, now())`, [storeId, s.handle, s.name, s.type, s.area, s.advance, `+91900000000${n + 1}`, s.type === 'bakery' ? '10000000000000' : null])
+  await db.query(`insert into stores (id, handle, name, vertical, status, plan, city, area_label, advance_percent, whatsapp_number, needs_fssai, fssai_number, instagram, lead_time_hours, approved_at)
+    values ($1, $2, $3, $4, 'live', 'pro', 'Hyderabad', $5, $6, $7, $8, $9, $2, $10, now())`, [storeId, s.handle, s.name, s.type, s.area, s.advance, `+91900000000${n + 1}`, Boolean(rules.food), rules.food ? '10000000000000' : null, rules.start.noticeHours])
   await db.query(`insert into store_members values ($1, $2, 'owner')`, [storeId, userId])
   await db.query(`insert into payment_connections (store_id, mode, status) values ($1, 'demo', 'active')`, [storeId])
   await db.query('insert into store_private_locations (store_id, address) values ($1, $2)', [storeId, `Plot ${n + 1}, Demo Street`])
   await db.query('insert into store_answers (store_id, topic, body) select $1, key, value from jsonb_each_text($2)', [storeId, s.answers])
   demo.sellers.push({ storeId, handle: s.handle, session, name: s.name, type: s.type })
+  await db.query(`insert into resources (id, store_id, name) values ($1, $2, $3)`, [resource, storeId, rules.kind === 'service' ? 'Chair 1' : 'Calendar'])
   for (const [k, item] of s.items.entries()) {
     await db.query(`insert into offerings (id, store_id, title, kind, is_live, starts_from_paise, attributes, description, sort_order) values ($1, $2, $3, $4, true, $5, $6, $7, $8)`,
       [uuid(`${s.handle} item ${k}`), storeId, item.title, s.kind, item.from ? item.price * 100 : null, item.details, item.about, k])
-    for (const [z, [label, price]] of (item.sizes ?? [['Standard', item.price] as [string, number]]).entries()) await db.query(`insert into offering_variants (id, store_id, offering_id, label, price_paise, duration_minutes, buffer_minutes) values ($1, $2, $3, $4, $5, $6, $7)`,
-      [uuid(`${s.handle} variant ${k}${z ? ` ${z}` : ''}`), storeId, uuid(`${s.handle} item ${k}`), label, price * 100, item.minutes ?? null, item.minutes ? 15 : 0])
+    for (const [z, [label, price]] of (item.sizes ?? [['Standard', item.price] as [string, number]]).entries()) await db.query(`insert into offering_variants (id, store_id, offering_id, label, price_paise, duration_minutes, buffer_minutes, stock) values ($1, $2, $3, $4, $5, $6, $7, $8)`,
+      [uuid(`${s.handle} variant ${k}${z ? ` ${z}` : ''}`), storeId, uuid(`${s.handle} item ${k}`), label, price * 100, item.minutes ?? null, item.minutes ? 15 : 0, item.stock ?? null])
   }
-  for (let k = 0; k < 3; k++) await db.query('insert into customers (id, store_id, phone, name, whatsapp_allowed_at) values ($1, $2, $3, $4, now())', [uuid(`${s.handle} buyer ${k}`), storeId, `+9197${String(76500000 + n * 10 + k)}`, BUYERS[k + n]])
+  for (let k = 0; k < 3; k++) await db.query('insert into customers (id, store_id, phone, name, whatsapp_allowed_at, phone_proven_at) values ($1, $2, $3, $4, now(), now())', [uuid(`${s.handle} buyer ${k}`), storeId, `+9197${String(76500000 + n * 10 + k)}`, BUYERS[k + n]])
 
   const chat = async (token: string, label: string, first: string) => {
     const chatId = (await db.query(`select c.id from chats c left join quotes q on q.id = c.quote_id left join orders o on o.id = c.order_id where $1 in (q.token_hash, o.access_token_hash)`, [sha256(token)])).rows[0].id
@@ -262,17 +302,18 @@ export async function otherShop(db: Client, demo: Demo, s: typeof OTHER_SHOPS[nu
       values ($1::uuid, $2, $3, $4, $1::uuid::text, $5, $6, (current_date + $7::int + time '15:30') at time zone 'Asia/Kolkata', $8, $9, now() + interval '1 day') returning due_at`,
       [id, `TZ-${s.type.slice(0, 3).toUpperCase()}${k + 1}`, storeId, uuid(`${s.handle} buyer ${k % 3}`), sha256(token), s.fulfilment, day, total, advance])).rows[0].due_at
     await db.query('insert into order_items (store_id, order_id, variant_id, title, unit_price_paise, quantity, personalisation) values ($1, $2, $3, $4, $5, 1, $6)', [storeId, id, uuid(`${s.handle} variant ${k % 3}`), item.title, total, item.order ?? {}])
-    // A salon sells a time on a chair. The others sell a place in the day or month.
+    // A visit takes a time on a chair. The others sell a place in the day or month.
     if (item.minutes) await db.query(`select hold_slot($1, $2, $3, tstzrange($4::timestamptz, $4::timestamptz + make_interval(mins => $5)), interval '5 minutes')`, [storeId, id, resource, due, item.minutes + 15])
     else {
       const bucket = await db.query(`insert into capacity_buckets (store_id, kind, starts_on, cap) values ($1, $2, case when $2 = 'month' then date_trunc('month', current_date + $3::int)::date else current_date + $3::int end, 20)
-        on conflict (store_id, kind, starts_on) where drop_id is null do update set cap = 20 returning id`, [storeId, s.type === 'services' ? 'month' : 'day', day])
+        on conflict (store_id, kind, starts_on) where drop_id is null do update set cap = 20 returning id`, [storeId, rules.books, day])
       await db.query(`select hold_bucket($1, $2, $3, 1, interval '5 minutes')`, [storeId, id, bucket.rows[0].id])
     }
     for (const step of ['advance', 'in_progress', 'ready', 'balance', 'handed_over', 'completed']) {
       if (state === 'pending_payment') break
+      if (step === 'balance' && total === advance) continue
       if (step === 'advance' || step === 'balance') {
-        const p = await db.query('insert into payments (store_id, order_id, purpose, amount_paise) values ($1, $2, $3, $4) returning id', [storeId, id, step, step === 'advance' ? advance : total - advance])
+        const p = await db.query('insert into payments (store_id, order_id, purpose, amount_paise, mode, provider_order_id) values ($1, $2, $3, $4, \'demo\', gen_random_uuid()) returning id', [storeId, id, step, step === 'advance' ? advance : total - advance])
         await db.query('select record_capture($1, $2)', [p.rows[0].id, `demo_${token}_${step}`])
       } else await db.query('update orders set state = $2 where id = $1', [id, step])
       if (step === state || (step === 'advance' && state === 'confirmed')) break

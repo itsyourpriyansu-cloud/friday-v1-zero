@@ -79,13 +79,15 @@ test('hello beside a question it cannot read is not answered with only hello', a
   assert.equal((await ask("Is Divya's lehenga ready?")).action, 'seller', 'a named person\'s order is private')
 })
 
-test('demo shops give every detail their shop type asks for, and nothing else', () => {
+test('demo shops give every detail their shop type asks for', () => {
   const same = (given: object, wanted: object, what: string) => assert.deepEqual(Object.keys(given).filter(k => !/_(hi|te)$/.test(k)).sort(), Object.keys(wanted).sort(), what)
   same(ANSWERS, SHOP_TYPES.boutique!.answers, 'boutique answers')
   for (const i of ITEMS) same(i.details, SHOP_TYPES.boutique!.item, i.title)
   for (const s of OTHER_SHOPS) {
-    same(s.answers, SHOP_TYPES[s.type]!.answers, s.name)
-    for (const i of s.items) { same(i.details, SHOP_TYPES[s.type]!.item, i.title); if (i.order) same(i.order, SHOP_TYPES[s.type]!.order, i.title) }
+    // A seller may add their own beside these, such as gift_wrapping or battery_life.
+    const asked = (given: object, wanted: object) => Object.fromEntries(Object.entries(given).filter(([k]) => k in wanted))
+    same(asked(s.answers, SHOP_TYPES[s.type]!.answers), SHOP_TYPES[s.type]!.answers, s.name)
+    for (const i of s.items) { same(asked(i.details, SHOP_TYPES[s.type]!.item), SHOP_TYPES[s.type]!.item, i.title); if (i.order) same(i.order, SHOP_TYPES[s.type]!.order, i.title) }
   }
 })
 

@@ -15,9 +15,9 @@ end $$;
 
 insert into users (id, email) values ('00000000-0000-0000-0000-0000000000a1','a@example.test'),
                                      ('00000000-0000-0000-0000-0000000000a2','b@example.test');
-insert into stores (id, handle, name, vertical, city, area_label) values
-  ('00000000-0000-0000-0000-000000000001','cakes','Cakes','bakery','Hyderabad','Jubilee Hills'),
-  ('00000000-0000-0000-0000-000000000002','glow','Glow','salon','Bengaluru','Indiranagar');
+insert into stores (id, handle, name, vertical, city, area_label, needs_fssai) values
+  ('00000000-0000-0000-0000-000000000001','cakes','Cakes','bakery','Hyderabad','Jubilee Hills', true),
+  ('00000000-0000-0000-0000-000000000002','glow','Glow','salon','Bengaluru','Indiranagar', false);
 insert into store_members values ('00000000-0000-0000-0000-000000000001','00000000-0000-0000-0000-0000000000a1','owner');
 insert into store_private_locations values ('00000000-0000-0000-0000-000000000001','Flat 402, Test Towers');
 insert into customers (id, store_id, phone) values
@@ -97,21 +97,25 @@ begin
 
   -- 7. Time slots cannot overlap, buffer included. Back to back is fine.
   o1 := pg_temp.new_order(4, 2, 50000, 50000); o4 := pg_temp.new_order(5, 2, 50000, 50000);
+  insert into resources (id, store_id, name) values (chair, g, 'Chair 1');
   perform hold_slot(g, o1, chair, tstzrange(t, t + interval '75 min'), interval '5 min');
   perform pg_temp.must_fail(format('select hold_slot(%L,%L,%L,tstzrange(%L,%L),interval ''5 min'')',
           g, o4, chair, t + interval '60 min', t + interval '120 min'), 'CAPACITY_FULL');
   perform hold_slot(g, o4, chair, tstzrange(t + interval '75 min', t + interval '120 min'), interval '5 min');
 
-  -- 8. A bakery cannot go live without an FSSAI number, and only a bakery may have one. Every live store needs a contact.
+  -- 8. A food shop cannot go live without an FSSAI number, and only a food shop may have one. Every live store needs a contact.
   perform pg_temp.must_fail(format('update stores set status = ''live'' where id = %L', g), 'live_needs_approval');
   update stores set approved_at = now();
   update stores set whatsapp_number = '+919000000009' where id = s;
-  perform pg_temp.must_fail(format('update stores set status = ''live'' where id = %L', s), 'stores_check');
+  perform pg_temp.must_fail(format('update stores set status = ''live'' where id = %L', s), 'live_food_needs_fssai');
   perform pg_temp.must_fail(format('update stores set fssai_number = ''12345678901234'' where id = %L', g), 'stores_check');
 
   perform pg_temp.must_fail(format('update stores set status = ''live'' where id = %L', g), 'live_needs_contact');
   insert into payment_connections (store_id, mode, merchant_id) values (g, 'cashfree', 'm_glow');
   assert find_store('merchant','m_glow') = g, 'payment message must find its store';
+
+  -- A wrongly typed number never gets an order link.
+  perform pg_temp.must_fail('update customers set whatsapp_allowed_at = now()', 'whatsapp_needs_proven_phone');
 
   -- 9. A sent quote cannot change. History cannot be rewritten.
   insert into quotes (id, store_id, customer_id, status, brief, wanted_on, terms, total_paise, advance_paise, token_hash, expires_at)

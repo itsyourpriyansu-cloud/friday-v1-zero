@@ -10,6 +10,7 @@ const store = {
 const money = { item: 'Bridal blouse with maggam work', order_total: '₹14,500', amount_paid: '₹7,250', balance: '₹7,250' }
 const MONEY: Record<string, Record<string, string>> = {
   bakery: { order_total: '₹3,200', amount_paid: '₹1,600', balance: '₹1,600' }, salon: { order_total: '₹1,800', amount_paid: '₹540', balance: '₹1,260' }, services: { order_total: '₹12,000', amount_paid: '₹6,000', balance: '₹6,000' },
+  electronics: { order_total: '₹2,499', amount_paid: '₹2,499', balance: '₹0', settled: '₹2,499' }, general: { order_total: '₹1,250', amount_paid: '₹625', balance: '₹625' },
 }
 export const SCENES: Record<string, Record<string, string>> = {
   order: { ...store, ...money, order_status: 'being stitched', order_status_hi: 'silai mein hai', order_status_te: 'stitching lo undi', ready_date: '24 January' },
@@ -30,8 +31,8 @@ for (const s of OTHER_SHOPS) SCENES[s.type] = {
   ...Object.fromEntries(Object.entries(s.answers).map(([topic, body]) => [`answer_${topic}`, body])),
 }
 /** The same listings the demo shops have. */
-type Item = { title: string; about: string; price: number; from?: boolean; sizes?: [string, number][]; details: Record<string, unknown> }
-const listing = (i: Item): Listing => ({ title: i.title, about: i.about, fromPaise: i.from ? i.price * 100 : null, prices: (i.sizes ?? [['Standard', i.price] as [string, number]]).map(([label, price]) => ({ label, paise: price * 100 })), details: i.details })
+type Item = { title: string; about: string; price: number; from?: boolean; stock?: number; sizes?: [string, number][]; details: Record<string, unknown> }
+const listing = (i: Item): Listing => ({ title: i.title, about: i.about, fromPaise: i.from ? i.price * 100 : null, prices: (i.sizes ?? [['Standard', i.price] as [string, number]]).map(([label, price]) => ({ label, paise: price * 100, stock: i.stock ?? null })), details: i.details })
 export const LISTINGS: Record<string, Listing[]> = { full: ITEMS.map(listing), ...Object.fromEntries(OTHER_SHOPS.map(s => [s.type, s.items.map(listing)])) }
 // What the buyer may ask about their own order.
 const OWN: Record<string, Record<string, string>> = {
@@ -39,6 +40,8 @@ const OWN: Record<string, Record<string, string>> = {
   bakery: { order_ref: 'TZ-BAK2', handover: 'pickup from our shop', choices: 'flavour: Chocolate truffle, message on cake: Happy Birthday Aarav' },
   salon: { order_ref: 'TZ-SAL1', handover: 'a visit to our studio', choices: 'place: Studio, look: Chrome french tips' },
   services: { order_ref: 'TZ-SER2', handover: 'online delivery', choices: 'brand: Aara Candles, brief: Soft and minimal look, use: Instagram and boxes' },
+  electronics: { order_ref: 'TZ-ELE1', handover: 'pickup from our shop', choices: 'colour: Black, use with: iPhone 14' },
+  general: { order_ref: 'TZ-GEN2', handover: 'pickup from our shop', choices: 'custom: Blue flowers, occasion: House warming' },
 }
 for (const [scene, own] of Object.entries(OWN)) {
   const f = SCENES[scene]!

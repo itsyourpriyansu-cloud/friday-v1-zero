@@ -8,7 +8,9 @@ pool.on('error', err => log('db_connection_lost', { code: (err as { code?: strin
 /** An error we expect, with a code the screen can act on. */
 export class AppError extends Error {
   readonly status: number
-  constructor(code: string, status: number) { super(code); this.status = status }
+  /** Extra details for the screen, such as the new price. */
+  readonly data: object
+  constructor(code: string, status: number, data: object = {}) { super(code); this.status = status; this.data = data }
 }
 
 export const sha256 = (text: string) => createHash('sha256').update(text).digest('hex')
@@ -38,6 +40,12 @@ export async function withStore<T>(storeId: string, work: (db: pg.PoolClient) =>
     throw err
   } finally { db.release(broken) }
 }
+
+/** Says who is acting, so the order's history is right. Lasts until the transaction ends. */
+export const actAs = (db: pg.PoolClient, who: 'buyer' | 'creator' | 'admin') => db.query(`select set_config('app.actor', $1, true)`, [who])
+/** Asks the worker to send one message. The same key is never sent twice. */
+export const tell = (db: pg.PoolClient, storeId: string, topic: string, key: string, about: { order?: string; quote?: string } = {}) =>
+  db.query('select tell($1, $2, $3, $4, $5)', [storeId, topic, key, about.order ?? null, about.quote ?? null])
 
 /** Calls back whenever PostgreSQL announces something. Reconnects by itself, then calls onReconnect to catch up. */
 export async function listen(channel: 'chat' | 'draft', onNotice: (payload: string) => void, onReconnect: () => void) {

@@ -1,15 +1,15 @@
-// topics-v3: a small model of our own. It works out WHAT the buyer asks and in which language. Our code then writes the reply.
+// topics-v4: a small model of our own. It works out WHAT the buyer asks and in which language. Our code then writes the reply.
 // Train it with: node training/train.ts
 import { existsSync, readFileSync } from 'node:fs'
 import { hidePrivate } from './checks.ts'
 import type { Answer } from './models.ts'
 import type { Context } from './facts.ts'
-import { close, FIELDS, fromListings, type Listing, named, tokens } from './listings.ts'
+import { close, FIELDS, fits, fromListings, type Listing, named, ofItem, ownTopic, tokens } from './listings.ts'
 import { fold } from './text.ts'
 
 export type Language = 'en' | 'hi' | 'te'
 export const LANGUAGES: Language[] = ['en', 'hi', 'te']
-export const SIZE = 1 << 14
+export const SIZE = 1 << 15
 
 /** Words, word pairs and pieces of words, as numbered slots. */
 export function features(text: string): Map<number, number> {
@@ -32,16 +32,20 @@ export function features(text: string): Map<number, number> {
 
 export type Trained = { topics: string[]; scale: number; bias: number[]; weights: Int8Array }
 const softmax = (scores: number[]) => { const top = Math.max(...scores), e = scores.map(s => Math.exp(s - top)), sum = e.reduce((a, b) => a + b); return e.map(x => x / sum) }
-/** Chances for every topic, and the most likely language. */
-export function classify(text: string, model: Trained) {
+/** Chances for every topic this shop can be asked about, and the most likely language. */
+export function classify(text: string, model: Trained, can: (topic: string) => boolean = () => true) {
   const outputs = model.topics.length + LANGUAGES.length, scores = [...model.bias]
   for (const [slot, value] of features(text)) for (let k = 0; k < outputs; k++) scores[k]! += model.weights[slot * outputs + k]! * model.scale * value
-  const chances = softmax(scores.slice(0, model.topics.length)), spoken = scores.slice(model.topics.length)
+  let chances = softmax(scores.slice(0, model.topics.length))
+  const spoken = scores.slice(model.topics.length), off = model.topics.map(t => !can(t)), lost = chances.reduce((sum, c, k) => sum + (off[k] ? c : 0), 0)
+  // Clearly a question for another kind of shop, such as "is it eggless?" to a phone shop. Only the seller can answer that.
+  const elsewhere = chances.some((c, k) => off[k] && c > 0.5)
+  chances = chances.map((c, k) => off[k] ? 0 : c / (1 - lost || 1))
   const best = chances.indexOf(Math.max(...chances))
   return {
-    topic: model.topics[best]!, chance: chances[best]!, language: LANGUAGES[spoken.indexOf(Math.max(...spoken))]!,
+    elsewhere, topic: model.topics[best]!, chance: chances[best]!, language: LANGUAGES[spoken.indexOf(Math.max(...spoken))]!,
     // The price of something new is not the price of this buyer's order, so mixing them up counts as unsure.
-    seller: chances.reduce((sum, c, k) => sum + (model.topics[k]!.startsWith('s_') || (model.topics[k] === 'newprice' && k !== best && model.topics[best] === 'price') ? c : 0), 0),
+    seller: elsewhere ? 1 : chances.reduce((sum, c, k) => sum + (model.topics[k]!.startsWith('s_') || (model.topics[k] === 'newprice' && k !== best && model.topics[best] === 'price') ? c : 0), 0),
   }
 }
 
@@ -95,7 +99,7 @@ const ABOUT_ORDER = ['balance', 'paid', 'price', 'ready', 'item', 'summary', 'or
 const seller = (note = ''): Answer => ({ action: 'seller', reply: '', note })
 const best = (r: ReturnType<typeof classify>) => r.chance / (r.chance + r.seller)
 
-type Asked = Pick<Context, 'unanswered' | 'facts'> & Partial<Pick<Context, 'history' | 'lastSeq' | 'listings'>>
+type Asked = Pick<Context, 'unanswered' | 'facts'> & Partial<Pick<Context, 'history' | 'lastSeq' | 'listings' | 'shop'>>
 
 /** One way of saying it that this chat has not seen yet. */
 function word(topic: string, language: Language, { facts, history = [], lastSeq = 1 }: Asked, given?: string[], said: string[] = []): string {
@@ -130,21 +134,27 @@ export function answer(asking: Asked, model: Trained, limits = LIMITS): Answer {
   // "Sorry, I meant pineapple" is one thought, so its comma does not split it.
   const parts = unanswered.replace(/\b(sorry|oops|actually|matlab)\s*[,.]+\s*/gi, '$1 ').split(/[\n?!.,।]+|\b(?:and|also|aur|mariyu)\b/iu).map(p => p.trim()).filter(p => fold(p))
   if (!parts.length) return seller()
-  const listings = asking.listings ?? [], read = parts.map(p => classify(p, model))
-  let whole = classify(unanswered, model)
+  const listings = asking.listings ?? [], can = fits(asking.shop, facts, listings), read = parts.map(p => classify(p, model, can))
+  let whole = classify(unanswered, model, can)
   const answered = history.findLastIndex(m => m.sender === 'seller'), before = history.slice(0, answered + 1)
-  const asksItem = (r: typeof whole) => Boolean(FIELDS[r.topic] || r.topic === 'price') && best(r) >= limits.sure && r.chance > limits.least
+  const asksItem = (r: typeof whole) => Boolean(ofItem(r.topic) || r.topic === 'price') && best(r) >= limits.sure && r.chance > limits.least
   for (let i = 0; i < parts.length; i++) {
     const it = onlyItem(parts[i]!, [...parts.slice(0, i).reverse(), ...before.map(m => m.text).reverse()], listings)
     if (!it) continue
     // The question is in the sentence before, or in the buyer's last message that asked about an item.
-    const last = i ? read[i - 1] : before.filter(m => m.sender === 'buyer').reverse().flatMap(m => m.text.split(/[\n?!.]+/).filter(t => named(t, listings)).map(t => classify(t, model))).find(asksItem)
+    const last = i ? read[i - 1] : before.filter(m => m.sender === 'buyer').reverse().flatMap(m => m.text.split(/[\n?!.]+/).filter(t => named(t, listings)).map(t => classify(t, model, can))).find(asksItem)
     if (!last || !asksItem(last)) continue
     const same = { ...last, topic: last.topic === 'price' ? 'newprice' : last.topic, chance: 1, seller: 0 }
     // "Sorry, I meant the pineapple one" replaces the earlier question. "And the pineapple one?" adds to it.
     const drop = i && NOT_THAT.test(parts[i]!) ? 1 : 0
     parts.splice(i - drop, 1 + drop, it.title); read.splice(i - drop, 1 + drop, same); i -= drop
     if (parts.length === 1) whole = same
+  }
+  // The seller's own details, such as battery_life. Used only when nothing we know fits better, and never over a complaint.
+  const talkedOf = before.map(m => m.text).reverse().concat(facts.item ?? facts.asked_item ?? [])
+  for (const [i, r] of read.entries()) {
+    const free = r.elsewhere || ['s_other', 's_new'].includes(r.topic), own = (free || r.seller <= limits.seller) && ownTopic(parts[i]!, [...parts.slice(0, i).reverse(), ...talkedOf], listings, facts, best(r) < 0.8 || r.chance < 0.7 || free || SMALL_TALK.includes(r.topic) ? '' : r.topic)
+    if (own) { read[i] = { ...r, topic: own, seller: free ? 0 : r.seller, chance: free ? 1 : 1 - r.seller }; if (parts.length === 1) whole = read[i]! }
   }
   const { language } = whole
   // The seller sees what kind of message it is, such as s_complaint.
@@ -155,14 +165,16 @@ export function answer(asking: Asked, model: Trained, limits = LIMITS): Answer {
   for (const [i, r] of (parts.length === 1 ? [whole] : [...read, whole]).entries()) {
     if (r.topic.startsWith('s_') || best(r) < limits.sure || r.chance <= limits.least) continue
     // The same question about two items is two questions.
-    const about = parts[i] ?? unanswered, key = `${r.topic} ${FIELDS[r.topic] || r.topic === 'price' ? named(about, listings)?.title ?? '' : ''}`
+    const about = parts[i] ?? unanswered, key = `${r.topic} ${ofItem(r.topic) || r.topic === 'price' ? named(about, listings)?.title ?? '' : ''}`
     if (seen.has(key) || (i === parts.length && sure.includes(r.topic))) continue
     seen.add(key); sure.push(r.topic); abouts.push(about)
   }
   // An extra sentence nobody understood may be a complaint, so the seller must read it.
   if (parts.length > 1 && read.some((r, i) => fold(parts[i]!).includes(' ') && (SMALL_TALK.includes(r.topic) ? r.chance : best(r)) < limits.understood)) return seller(kind)
   // "Do you also make brownies?" is one question. The half that names the item is the one to answer.
-  const names = abouts.map(a => named(a, listings)), asks = sure.map((topic, i) => ({ topic, about: abouts[i]!, i })).filter(({ topic, i }) => !SMALL_TALK.includes(topic) && (names[i] || !(FIELDS[topic] && sure.some((t, k) => t === topic && names[k])))), asked = asks.map(a => a.topic)
+  // "Do you send it to Vizag, how much?" asks what sending costs. The shop's own answer says that, so no item's price is added.
+  const names = abouts.map(a => named(a, listings)), wide = (topic: string, i: number) => !names[i] && ['newprice', 'services'].includes(topic) && sure.some(t => t !== topic && !SMALL_TALK.includes(t) && facts[`answer_${t}`])
+  const asks = sure.map((topic, i) => ({ topic, about: abouts[i]!, i })).filter(({ topic, i }) => !SMALL_TALK.includes(topic) && !wide(topic, i) && (names[i] || !(ofItem(topic) && sure.some((t, k) => t === topic && names[k])))), asked = asks.map(a => a.topic)
   // A greeting or thanks beside a question nobody understood is not just a greeting.
   if (!asked.length && read.some(r => !SMALL_TALK.includes(r.topic))) return seller(kind)
   if (!asked.length) {

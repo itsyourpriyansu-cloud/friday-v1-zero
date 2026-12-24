@@ -14,27 +14,24 @@ create table users (
   phone text unique check (phone ~ '^\+[1-9][0-9]{7,14}$'),
   name text,
   is_admin boolean not null default false,
+  alerts_off boolean not null default false,                 -- they sent STOP
   created_at timestamptz not null default now()
 );
 
--- shortcut: only the demo data creates sessions. Login screens will create them, by Google or email code.
+-- A six-digit code sent to a phone. Works once, for ten minutes, with five tries.
+create table phone_codes (
+  phone text not null check (phone ~ '^\+[1-9][0-9]{7,14}$'),
+  purpose text not null check (purpose in ('login','updates')),   -- a seller signs in, or a buyer allows WhatsApp updates
+  code_hash text not null,
+  tries int not null default 0,
+  expires_at timestamptz not null default now() + interval '10 minutes',
+  primary key (phone, purpose)
+);
+
 create table sessions (
   token_hash text primary key,
   user_id uuid not null references users(id),
   expires_at timestamptz not null
-);
-
-create table creator_applications (
-  id uuid primary key default gen_random_uuid(),
-  user_id uuid not null references users(id),
-  vertical text not null check (vertical in ('bakery','boutique','salon','services')),
-  social_url text not null,
-  city text not null,
-  orders_per_month int,
-  status text not null default 'pending' check (status in ('pending','approved','rejected')),
-  decided_by uuid references users(id),
-  decided_at timestamptz,
-  created_at timestamptz not null default now()
 );
 
 -- ───────── studio ─────────
@@ -42,7 +39,7 @@ create table stores (
   id uuid primary key default gen_random_uuid(),
   handle text not null unique check (handle ~ '^[a-z0-9_]{3,30}$'),
   name text not null,
-  vertical text not null check (vertical in ('bakery','boutique','salon','services')),
+  vertical text not null check (vertical ~ '^[a-z]{3,20}$'),  -- the types and their rules are in src/shop-types.ts
   status text not null default 'draft' check (status in ('draft','live','paused','suspended')),
   plan text not null default 'free' check (plan in ('free','pro','ultra')),
   city text not null,
@@ -51,18 +48,47 @@ create table stores (
   cancel_cutoff_hours int not null default 24 check (cancel_cutoff_hours >= 0),
   advance_percent int not null default 100 check (advance_percent between 20 and 100),
   whatsapp_number text check (whatsapp_number ~ '^\+[1-9][0-9]{7,14}$'),
+  needs_fssai boolean not null default false,                -- a food shop
   fssai_number text check (fssai_number ~ '^[0-9]{14}$'),
   theme jsonb not null default '{}',
   facts_rev int not null default 0,                          -- goes up when a fact the AI uses changes
   auto_drafts boolean not null default true,                 -- replies are prepared before the seller asks
+  instagram text check (instagram ~ '^[A-Za-z0-9._]{1,30}$'),
+  -- When they work. A day or month with no row of its own in capacity_buckets uses default_cap.
+  opens_at time not null default '10:00',
+  closes_at time not null default '19:00',
+  closed_weekdays int[] not null default '{}' check (closed_weekdays <@ '{0,1,2,3,4,5,6}'),   -- 0 is Sunday
+  default_cap int not null default 5 check (default_cap between 0 and 1000),
   approved_at timestamptz,                                   -- you checked their Instagram and phone
   approved_by uuid references users(id),
   release_group text not null default 'all' check (release_group in ('test','first','five','all')),
   created_at timestamptz not null default now(),
-  check (vertical <> 'bakery' or status <> 'live' or fssai_number is not null),
-  check (vertical = 'bakery' or fssai_number is null),
+  check (closes_at > opens_at),
+  constraint live_food_needs_fssai check (not needs_fssai or status <> 'live' or fssai_number is not null),
+  check (needs_fssai or fssai_number is null),
   constraint live_needs_contact check (status <> 'live' or whatsapp_number is not null),
   constraint live_needs_approval check (status <> 'live' or approved_at is not null)
+);
+
+-- A seller asks to go live. You check them and decide.
+create table creator_applications (
+  id uuid primary key default gen_random_uuid(),
+  asked_store_id uuid not null references stores(id),
+  user_id uuid not null references users(id),
+  status text not null default 'pending' check (status in ('pending','approved','rejected')),
+  reason text,
+  decided_by uuid references users(id),
+  decided_at timestamptz,
+  created_at timestamptz not null default now()
+);
+create unique index one_open_application on creator_applications (asked_store_id) where status = 'pending';
+
+-- Who or what a time is booked with: a chair, an artist, your own calendar for calls.
+create table resources (
+  id uuid primary key default gen_random_uuid(),
+  store_id uuid not null references stores(id),
+  name text not null,
+  is_active boolean not null default true
 );
 
 create table store_members (
@@ -96,8 +122,7 @@ create table media (
   purpose text not null check (purpose in ('offering','brief','proof','deliverable','logo')),
   s3_key text not null unique,
   is_private boolean not null default true,
-  sha256 text,
-  status text not null default 'uploading' check (status in ('uploading','ready','rejected')),
+  content_type text not null check (content_type in ('image/jpeg','image/png')),
   delete_after timestamptz,
   created_at timestamptz not null default now()
 );
@@ -114,6 +139,8 @@ create table offerings (
   fabric text check (fabric in ('included','buyer_brings')),
   needs_trial boolean not null default false,
   courier_fee_paise bigint check (courier_fee_paise >= 0),   -- empty means pickup only
+  advance_percent int check (advance_percent between 20 and 100),   -- empty means the shop's own
+  photos uuid[] not null default '{}',
   attributes jsonb not null default '{}',                    -- eggless, fabric, skin type, revisions...
   sort_order int not null default 0,
   created_at timestamptz not null default now(),
@@ -145,7 +172,7 @@ create table drops (
 );
 
 -- ───────── capacity ─────────
--- One row per thing that can run out: a day (bakery, boutique), a month (services), or a drop.
+-- One row per thing that can run out: a day, a month (project work), or a drop.
 create table capacity_buckets (
   id uuid primary key default gen_random_uuid(),
   store_id uuid not null references stores(id),
@@ -155,6 +182,7 @@ create table capacity_buckets (
   cap int not null check (cap >= 0),
   reserved int not null default 0 check (reserved >= 0),
   blocked boolean not null default false,
+  is_custom boolean not null default false,                  -- the seller set this day by hand
   check ((kind = 'drop') = (drop_id is not null))
 );
 create unique index capacity_period_uq on capacity_buckets (store_id, kind, starts_on) where drop_id is null;
@@ -174,8 +202,12 @@ create table customers (
   whatsapp_stopped_at timestamptz,                           -- they sent STOP
   created_at timestamptz not null default now(),
   unique (store_id, phone),
-  unique (store_id, id)
+  unique (store_id, id),
+  -- Order links go to this number, so a wrongly typed number must never get one.
+  constraint whatsapp_needs_proven_phone check (whatsapp_allowed_at is null or phone_proven_at is not null)
 );
+
+
 
 -- ───────── quotes ─────────
 create table quotes (
@@ -227,9 +259,12 @@ create table orders (
   paid_paise bigint not null default 0 check (paid_paise >= 0),
   cash_paise bigint not null default 0 check (cash_paise >= 0),
   ship_to jsonb,                                             -- courier only. Emptied after delivery
+  courier_paise bigint not null default 0 check (courier_paise >= 0),   -- part of the total
+  revisions_included int check (revisions_included >= 0),    -- services: rounds of changes in the price
+  state_at timestamptz not null default now(),               -- when it reached this state
   cancel_reason text,
   cancel_cutoff_at timestamptz not null,                     -- frozen at purchase
-  refund_rule text not null default 'until_cutoff'           -- frozen at purchase. Boutiques: until_cutting
+  refund_rule text not null default 'until_cutoff'           -- frozen at purchase. Tailored: until_cutting
     check (refund_rule in ('until_cutoff','until_cutting')),
   needs_measurements boolean not null default false,
   needs_fabric boolean not null default false,               -- the buyer brings the fabric
@@ -254,7 +289,7 @@ create table order_items (
   id uuid primary key default gen_random_uuid(),
   store_id uuid not null,
   order_id uuid not null,
-  variant_id uuid references offering_variants(id),
+  variant_id uuid references offering_variants(id) on delete set null,
   title text not null,                                       -- copied, so later menu edits change nothing
   unit_price_paise bigint not null check (unit_price_paise > 0),
   quantity int not null check (quantity > 0),
@@ -295,7 +330,7 @@ create table reservations (
   order_id uuid not null,
   bucket_id uuid references capacity_buckets(id),
   quantity int not null default 1 check (quantity > 0),
-  resource_id uuid,                                          -- chair or person, salon and calls
+  resource_id uuid references resources(id),                 -- chair or person, salon and calls
   slot tstzrange,                                            -- includes the clean-up buffer
   state text not null default 'held' check (state in ('held','confirmed','released')),
   expires_at timestamptz,
@@ -329,7 +364,8 @@ create table payments (
   purpose text not null check (purpose in ('advance','balance')),
   amount_paise bigint not null check (amount_paise > 0),
   status text not null default 'created' check (status in ('created','claimed','captured','failed')),
-  provider_order_id text unique,
+  mode text check (mode in ('cashfree','upi_direct','demo')),   -- who took it, even if the shop changes bank later
+  provider_order_id text,                                    -- not unique: a buyer can pay the same bill twice
   provider_payment_id text unique,
   buyer_utr text,                                            -- direct UPI only
   captured_at timestamptz,
@@ -341,13 +377,21 @@ create index payments_order_idx on payments (order_id);
 create table refunds (
   id uuid primary key default gen_random_uuid(),
   store_id uuid not null references stores(id),
-  payment_id uuid not null references payments(id),
+  payment_id uuid not null unique references payments(id),   -- one payment can never be refunded twice
   amount_paise bigint not null check (amount_paise > 0),
   reason text not null,
   status text not null default 'queued'
     check (status in ('queued','sent','on_hold','processed','failed','manual')),
   provider_refund_id text unique,
   created_at timestamptz not null default now()
+);
+
+-- The pretend bank, for demo shops only. The real one is Cashfree.
+create table demo_bank (
+  order_id text primary key,
+  amount_paise bigint not null,
+  payments jsonb not null default '[]',                      -- [{"id": "...", "status": "SUCCESS"}]
+  refunds jsonb not null default '[]'
 );
 
 create table webhook_events (
@@ -377,8 +421,11 @@ create table deliverables (
   id uuid primary key default gen_random_uuid(),
   store_id uuid not null,
   order_id uuid not null,
-  media_id uuid not null references media(id),
+  media_id uuid references media(id),
+  link text check (link ~ '^https://'),                      -- big files stay in the seller's own drive
   is_preview boolean not null,                               -- previews before payment, originals after
+  created_at timestamptz not null default now(),
+  check (num_nonnulls(media_id, link) = 1),
   foreign key (store_id, order_id) references orders(store_id, id)
 );
 
@@ -480,7 +527,7 @@ create table store_answers (
 );
 
 create table ai_models (
-  id text primary key,                                       -- 'templates-v1', 'topics-v3'
+  id text primary key,                                       -- 'templates-v1', 'topics-v4'
   kind text not null check (kind in ('templates','llama','topics')),
   file_sha256 text,
   test_score jsonb,
@@ -489,7 +536,7 @@ create table ai_models (
   check (kind <> 'llama' or file_sha256 is not null)
 );
 create unique index one_model_in_use on ai_models (in_use) where in_use;
-insert into ai_models (id, kind, in_use) values ('templates-v1', 'templates', false), ('topics-v3', 'topics', true);   -- our own trained model
+insert into ai_models (id, kind, in_use) values ('templates-v1', 'templates', false), ('topics-v4', 'topics', true);   -- our own trained model
 -- The big untrained model. To go back to any row: set in_use false on the old one, then true on the other.
 insert into ai_models (id, kind, file_sha256) values ('qwen3.5-2b-prompt-3', 'llama', 'aaf42c8b7c3cab2bf3d69c355048d4a0ee9973d48f16c731c0520ee914699223');
 
@@ -567,7 +614,7 @@ create trigger assistant_actions_guard before update on assistant_actions for ea
 create table whatsapp_messages (
   id uuid primary key default gen_random_uuid(),
   store_id uuid not null,
-  customer_id uuid not null,
+  customer_id uuid,                                          -- empty when it went to the seller
   order_id uuid references orders(id),
   chat_id uuid references chats(id) on delete set null,
   outbox_id bigint,
@@ -625,6 +672,9 @@ begin
     end if;
     if new.needs_fabric and new.fabric_received_at is null then raise exception 'FABRIC_NOT_RECEIVED'; end if;
   end if;
+  new.state_at := now();
+  insert into order_events (store_id, order_id, kind, actor, data) values (new.store_id, new.id, 'state.changed',
+    coalesce(nullif(current_setting('app.actor', true), ''), 'system'), jsonb_build_object('from', old.state, 'to', new.state));
   return new;
 end $$;
 create trigger orders_state_guard before update of state on orders
@@ -751,6 +801,15 @@ begin
 exception when exclusion_violation then raise exception 'CAPACITY_FULL';
 end $$;
 
+-- Asks the worker to send one message. Buyer messages carry the chat, seller messages start with "seller.".
+create function tell(p_store uuid, p_topic text, p_key text, p_order uuid default null, p_quote uuid default null, p_after interval default '0')
+returns void language plpgsql as $$
+begin
+  insert into outbox (store_id, topic, payload, dedupe_key, run_at)
+  select p_store, p_topic, jsonb_strip_nulls(jsonb_build_object('chat_id', (select id from chats where order_id = p_order or quote_id = p_quote limit 1), 'order_id', p_order, 'quote_id', p_quote)), p_key, now() + p_after
+  on conflict (dedupe_key) do nothing;
+end $$;
+
 -- Counted items go down when ordered and come back if the order ends unpaid or cancelled. Never below zero.
 create function item_takes_stock() returns trigger language plpgsql as $$
 begin
@@ -810,6 +869,7 @@ begin
 
   if o.state in ('handed_over','completed','cancelled')
      or o.paid_paise + o.cash_paise + p.amount_paise > o.total_paise
+     or (p.purpose = 'advance' and o.paid_paise > 0)              -- the advance paid twice is a mistake, not a balance payment
      or (o.state in ('pending_payment','expired') and not confirm_reservations(o.id)) then
     insert into refunds (store_id, payment_id, amount_paise, reason)
     values (o.store_id, p.id, p.amount_paise,
@@ -817,6 +877,7 @@ begin
     if o.state in ('pending_payment','expired') then
       update orders set state = 'cancelled', cancel_reason = 'paid_after_full' where id = o.id;
     end if;
+    perform tell(o.store_id, 'payment.returned', 'returned:' || p.id, p_order => o.id);
     insert into outbox (store_id, topic, payload, dedupe_key)
     values (o.store_id, 'refund.requested', jsonb_build_object('payment_id', p.id), 'refund:' || p.id);
     return 'refund_queued';
@@ -828,8 +889,8 @@ begin
   insert into order_events (store_id, order_id, kind, actor, data)
   values (o.store_id, o.id, 'payment.captured', 'system',
           jsonb_build_object('purpose', p.purpose, 'amount_paise', p.amount_paise));
-  insert into outbox (store_id, topic, payload, dedupe_key)
-  values (o.store_id, 'payment.captured', jsonb_build_object('order_id', o.id, 'purpose', p.purpose), 'paid:' || p.id);
+  perform tell(o.store_id, case p.purpose when 'advance' then 'order.confirmed' else 'balance.paid' end, 'paid:' || p.id, p_order => o.id);
+  perform tell(o.store_id, case p.purpose when 'advance' then 'seller.order' else 'seller.balance' end, 'seller.paid:' || p.id, p_order => o.id);
   return 'applied';
 end $$;
 
@@ -873,7 +934,10 @@ begin
   values (p_chat, c.last_seq + 1, c.store_id, p_sender, p_client_id, p_body) returning * into m;
   perform pg_notify('chat', p_chat::text);                   -- the ID only, never the words
   -- One WhatsApp alert for each turn and day, however many messages the seller types. The worker first checks that the buyer has not seen it.
-  if p_sender = 'seller' then
+  if p_sender = 'buyer' then
+    -- One alert for all waiting buyers, at most every half hour. It is not sent if the seller has answered by then.
+    perform tell(c.store_id, 'seller.waiting', format('waiting:%s:%s', c.store_id, floor(extract(epoch from now()) / 1800)), p_after => interval '2 minutes');
+  else
     insert into outbox (store_id, topic, payload, dedupe_key, run_at)
     values (c.store_id, 'chat.message', jsonb_build_object('chat_id', p_chat, 'seq', m.seq),
             format('chat:%s:%s:%s', p_chat, (select coalesce(max(seq), 0) from messages where chat_id = p_chat and sender = 'buyer'), (now() at time zone 'Asia/Kolkata')::date), now() + interval '20 seconds')
@@ -896,9 +960,7 @@ create trigger orders_facts after update on orders for each row
 
 create function order_ready_tells_buyer() returns trigger language plpgsql as $$
 begin
-  insert into outbox (store_id, topic, payload, dedupe_key)
-  select new.store_id, 'order.ready', jsonb_build_object('chat_id', c.id), 'ready:' || new.id from chats c where c.order_id = new.id
-  on conflict (dedupe_key) do nothing;
+  perform tell(new.store_id, 'order.ready', 'ready:' || new.id, p_order => new.id);
   return new;
 end $$;
 create trigger orders_ready_alert after update of state on orders for each row
@@ -1007,7 +1069,7 @@ begin
   update ai_drafts d set template = null, body = null, note = null, status = case when d.status = 'ready' then 'stale' else d.status end
     from chats c where c.id = d.chat_id and c.delete_after < now();
   delete from assistant_messages where created_at < now() - interval '30 days';
-  delete from outbox where done_at < now() - interval '60 days' and topic in ('chat.message','order.ready');
+  delete from outbox where done_at < now() - interval '60 days';
   delete from chats where delete_after < now();
   get diagnostics n = row_count;
   return n;
@@ -1022,6 +1084,9 @@ language sql stable security definer set search_path = public, pg_temp as $$
     when 'order_ref'     then (select store_id from orders where public_ref = p_key)
     when 'quote_token'   then (select store_id from quotes where token_hash = p_key)
     when 'chat_link'     then (select store_id from chat_links where token_hash = p_key and expires_at > now())
+    when 'quote_ref'     then (select store_id from quotes where id::text = p_key)
+    when 'payment'       then (select store_id from payments where id::text = p_key)
+    when 'public_photo'  then (select store_id from media where id::text = p_key and purpose in ('offering','logo'))
     when 'merchant'      then (select store_id from payment_connections where merchant_id = p_key)
   end
 $$;
@@ -1032,7 +1097,10 @@ returns table (address text, map_url text, gate_note text)
 language sql security definer set search_path = public, pg_temp as $$
   select l.address, l.map_url, l.gate_note
   from orders o join store_private_locations l on l.store_id = o.store_id
-  where o.access_token_hash = p_token_hash and o.paid_paise > 0
+  where (o.access_token_hash = p_token_hash
+      or o.quote_id = (select id from quotes where token_hash = p_token_hash)
+      or o.id = (select c.order_id from chat_links k join chats c on c.id = k.chat_id where k.token_hash = p_token_hash and k.expires_at > now()))
+    and o.paid_paise > 0
     and o.fulfilment in ('pickup','buyer_cab','at_studio')
     and o.state in ('confirmed','in_progress','ready')
 $$;
@@ -1044,24 +1112,100 @@ language sql security definer set search_path = public, pg_temp as $$
   from store_private_locations l join store_members m on m.store_id = l.store_id
   where l.store_id = p_store and m.user_id = p_user
 $$;
+-- ───────── timers: the worker calls these. Each is safe to run twice ─────────
+create function release_all_holds() returns int
+language sql security definer set search_path = public, pg_temp as $$
+  select coalesce(sum(release_expired_holds(s.store_id)), 0)::int from (select distinct store_id from reservations where state = 'held' and expires_at < now()) s
+$$;
+
+-- An order whose date was given back is over, unless the buyer says they paid by direct UPI.
+create function expire_unpaid_orders() returns int
+language plpgsql security definer set search_path = public, pg_temp as $$
+declare n int;
+begin
+  update orders o set state = 'expired' where state = 'pending_payment' and created_at < now() - interval '1 minute'
+     and not exists (select from reservations r where r.order_id = o.id and r.state <> 'released')
+     and not exists (select from payments p where p.order_id = o.id and p.status = 'claimed');
+  get diagnostics n = row_count;
+  return n;
+end $$;
+
+create function run_timers() returns jsonb
+language plpgsql security definer set search_path = public, pg_temp as $$
+declare ended int; reminded int; collect int; done int;
+begin
+  update quotes set status = 'expired' where status = 'sent' and expires_at < now();
+  get diagnostics ended = row_count;
+  with due as (update quotes set reminded_at = now() where status = 'sent' and reminded_at is null and expires_at < now() + interval '24 hours' returning id, store_id)
+  select count(*) into reminded from (select tell(store_id, 'quote.ending', 'ending:' || id, p_quote => id) from due) x;
+  -- Ready but not collected: a reminder on days 1, 3 and 7.
+  select count(*) into collect from (select tell(o.store_id, 'order.waiting', format('collect:%s:%s', o.id, d), p_order => o.id)
+    from orders o, unnest(array[1, 3, 7]) d where o.state = 'ready' and now() - o.state_at between make_interval(days => d) and make_interval(days => d + 1)
+      and not exists (select from outbox where dedupe_key = format('collect:%s:%s', o.id, d))) x;
+  -- Direct UPI: the buyer says paid, and the seller has not checked their bank.
+  perform tell(p.store_id, 'seller.claim', format('claim:%s:%s', p.id, h), p_order => p.order_id)
+    from payments p, unnest(array[1, 4, 24]) h where p.status = 'claimed' and p.created_at < now() - make_interval(mins => h * 30);
+  update orders set state = 'completed' where state = 'handed_over' and state_at < now() - interval '24 hours';
+  get diagnostics done = row_count;
+  return jsonb_strip_nulls(jsonb_build_object('quotes_ended', nullif(ended, 0), 'quotes_reminded', nullif(reminded, 0), 'collect_reminders', nullif(collect, 0), 'orders_completed', nullif(done, 0)));
+end $$;
+
+-- Payments the bank should be asked about, in case its message never arrived: every minute at first, then hourly for a day.
+-- Paid ones too, because someone may pay the same bill twice.
+create function payments_to_ask() returns table (store_id uuid, payment_id uuid)
+language sql stable security definer set search_path = public, pg_temp as $$
+  select p.store_id, p.id from payments p where p.status in ('created','failed','captured') and p.provider_order_id = p.id::text
+    and (p.created_at between now() - interval '30 minutes' and now() - interval '1 minute'
+      or (p.created_at > now() - interval '25 hours' and extract(minute from now()) = 0))
+$$;
+
+-- Returns the files the worker must delete from storage.
+create function delete_old_data() returns setof text
+language plpgsql security definer set search_path = public, pg_temp as $$
+begin
+  delete from sessions where expires_at < now();
+  delete from phone_codes where expires_at < now();
+  update orders set ship_to = '{}' where ship_to <> '{}' and state in ('handed_over','completed','cancelled') and state_at < now() - interval '90 days';
+  update customers c set name = null, email = null where (c.name is not null or c.email is not null) and c.created_at < now() - interval '30 days'
+     and not exists (select from orders o where o.customer_id = c.id and (o.state not in ('expired','cancelled') or o.paid_paise > 0))
+     and not exists (select from quotes q where q.customer_id = c.id and q.created_at > now() - interval '30 days');
+  return query delete from media m where m.delete_after < now()
+     and not exists (select from order_events e where e.media_id = m.id) and not exists (select from deliverables d where d.media_id = m.id) returning m.s3_key;
+end $$;
+
+-- What you, the founder, must look at. References only, no names or phones.
+create function needs_admin() returns table (kind text, store text, ref text, since timestamptz)
+language sql stable security definer set search_path = public, pg_temp as $$
+  select 'wants to go live', s.handle, s.id::text, a.created_at from creator_applications a join stores s on s.id = a.asked_store_id where a.status = 'pending'
+  union all select 'refund ' || r.status, s.handle, o.public_ref, r.created_at from refunds r join payments p on p.id = r.payment_id join orders o on o.id = p.order_id join stores s on s.id = r.store_id
+    where r.status in ('failed','on_hold','manual') and r.created_at < now() - case r.status when 'failed' then interval '0' else interval '5 days' end
+  union all select 'pickup code locked', s.handle, o.public_ref, o.state_at from orders o join stores s on s.id = o.store_id where o.pin_attempts >= 5 and o.state = 'ready'
+  union all select 'buyer says paid, seller silent', s.handle, o.public_ref, p.created_at from payments p join orders o on o.id = p.order_id join stores s on s.id = p.store_id where p.status = 'claimed' and p.created_at < now() - interval '24 hours'
+  union all select 'message failed', s.handle, b.topic, b.done_at from outbox b left join stores s on s.id = b.store_id where b.outcome in ('FAILED','UNKNOWN') and b.done_at > now() - interval '7 days'
+  union all select 'payment does not match', s.handle, l.data->>'ref', l.created_at from audit_log l left join stores s on s.id = l.store_id where l.action = 'payment.mismatch' and l.created_at > now() - interval '30 days'
+  order by 4 limit 200
+$$;
+
 -- One WhatsApp number serves every shop, so STOP counts for all of them.
 create function whatsapp_stop(p_phone text) returns void language sql security definer set search_path = public, pg_temp as $$
   update customers set whatsapp_stopped_at = now() where phone = p_phone and whatsapp_stopped_at is null;
+  update users set alerts_off = true where phone = p_phone;
 $$;
 create function whatsapp_status(p_id text, p_status text) returns void language sql security definer set search_path = public, pg_temp as $$
   update whatsapp_messages set status = p_status where provider_id = p_id and p_status in ('delivered','read','failed')
     and array_position(array['queued','sent','failed','delivered','read'], status) < array_position(array['queued','sent','failed','delivered','read'], p_status);
 $$;
 revoke execute on function whatsapp_stop(text), whatsapp_status(text, text), find_store(text, text), pickup_address_for_buyer(text), address_for_member(uuid, uuid),
-  claim_draft(interval), queue_auto_drafts(), delete_old_chats() from public;
+  claim_draft(interval), queue_auto_drafts(), delete_old_chats(), release_all_holds(), expire_unpaid_orders(), run_timers(), payments_to_ask(), delete_old_data(), needs_admin() from public;
 
 -- ═════════ Store isolation: a request can touch only the store set in app.store_id ═════════
 grant usage on schema public to app_user;
 grant select, insert, update on all tables in schema public to app_user;
-grant delete on offerings, offering_variants, drops, store_members, store_answers to app_user;
+grant delete on offerings, offering_variants, drops, store_members, store_answers, sessions, phone_codes to app_user;
 grant usage on all sequences in schema public to app_user;
 grant execute on all functions in schema public to app_user;
 revoke select on store_private_locations from app_user;
+grant select (store_id) on store_private_locations to app_user;
 revoke update, delete on audit_log, order_events, messages from app_user;
 revoke insert, update on ai_models from app_user;            -- only you change which model is in use
 

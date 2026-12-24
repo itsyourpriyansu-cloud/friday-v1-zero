@@ -2,7 +2,7 @@ import type { PoolClient } from 'pg'
 import { AppError, log, pool, withStore } from '../../db.ts'
 import type { Access } from '../chat/index.ts'
 import { isUuid } from '../chat/index.ts'
-import { SHOP_TYPES } from '../../shop-types.ts'
+import { detailKey, SHOP_TYPES } from '../../shop-types.ts'
 import { checkAndFill, sellerOnly } from './checks.ts'
 import { type Context, readContext } from './facts.ts'
 import { MODELS } from './models.ts'
@@ -90,11 +90,10 @@ export const missingDetails = (storeId: string) => withStore(storeId, async db =
 })
 
 /** Fills one detail of one listing. */
-export async function saveItemDetail(storeId: string, itemId: string, key: string, value: unknown) {
-  if (typeof value !== 'string' || !value.trim() || value.length > 200 || /[\0{}]/.test(value)) throw new AppError('BAD_ANSWER', 400)
+export async function saveItemDetail(storeId: string, itemId: string, label: string, value: unknown) {
+  const key = detailKey(label)
+  if (!key || typeof value !== 'string' || !value.trim() || value.length > 200 || /[\0{}]/.test(value)) throw new AppError('BAD_ANSWER', 400)
   await withStore(storeId, async db => {
-    const { vertical } = (await db.query('select vertical from stores where id = $1', [storeId])).rows[0]
-    if (!Object.hasOwn(SHOP_TYPES[vertical]!.item, key)) throw new AppError('BAD_ANSWER', 400)
     const { rowCount } = await db.query('update offerings set attributes = attributes || jsonb_build_object($2::text, $3::text) where id = $1', [isUuid(itemId) ? itemId : null, key, value.trim()])
     if (!rowCount) throw new AppError('ITEM_NOT_FOUND', 404)
   })

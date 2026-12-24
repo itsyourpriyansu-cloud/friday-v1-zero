@@ -108,10 +108,9 @@ const moving = (to: 'in_progress' | 'ready'): Write => ({ kind: 'write', may: 'm
     return { summary: `${o.ref}: ${next}`, input: { orderId: o.id }, before: o.state, after: to, show: [now, next], slots,
       note: `${o.item} for ${o.buyer}. ${to === 'ready' ? 'The buyer gets an alert with a link to the chat. ' : ''}This cannot be undone.` }
   },
-  async set(db, { orderId }, from, next, storeId) {
-    if (!changed(await db.query('update orders set state = $3 where id = $1 and state = $2', [orderId, from, next]))) return false
-    await event(db, storeId, orderId, 'state.changed', { from, to: next })
-    return true
+  async set(db, { orderId }, from, next) {
+    await db.query(`select set_config('app.actor', 'creator', true)`)   // the database writes the history line
+    return changed(await db.query('update orders set state = $3 where id = $1 and state = $2', [orderId, from, next]))
   },
 })
 
@@ -127,18 +126,18 @@ export const TOOLS: Record<string, Read | Write> = {
       low: (await db.query(`select o.title, v.label, v.stock from offering_variants v join offerings o on o.id = v.offering_id where o.is_live and v.stock <= 2 order by v.stock, o.title`)).rows,
     }))
     const chats = await inbox(ask.who.storeId), group = (g: string) => chats.filter(c => c.group === g)
-    const work = open.filter(o => o.state !== 'ready'), late = work.filter(o => o.due < (shop === 'salon' ? new Date() : today.from)), due = work.filter(o => !late.includes(o) && o.due < today.to)
+    const visits = SHOP_TYPES[shop]!.kind === 'service', work = open.filter(o => o.state !== 'ready'), late = work.filter(o => o.due < (visits ? new Date() : today.from)), due = work.filter(o => !late.includes(o) && o.due < today.to)
     const next = work.filter(o => o.due >= today.to && o.due < soon), stuck = work.filter(o => o.state === 'confirmed' && (o.sizesMissing || o.fabricMissing) && !late.includes(o)), waiting = open.filter(o => o.state === 'ready')
     const sections = [
       { title: 'Late', lines: late.map(o => line(shop, o)) },
-      { title: shop === 'salon' ? 'Appointments today' : 'Due today', lines: due.map(o => shop === 'salon' ? `${o.due.toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit', timeZone: 'Asia/Kolkata' })}, ${o.buyer}: ${o.item}` : line(shop, o)) },
+      { title: visits ? 'Appointments today' : 'Due today', lines: due.map(o => visits ? `${o.due.toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit', timeZone: 'Asia/Kolkata' })}, ${o.buyer}: ${o.item}` : line(shop, o)) },
       { title: 'Buyers waiting', lines: [group('needs_you').length && `${plural(group('needs_you').length, 'buyer needs', 'buyers need')} your own reply`, group('ready').length && `${plural(group('ready').length, 'reply is', 'replies are')} ready to approve`, quotes && `${plural(quotes, 'quote request needs', 'quote requests need')} a price`].filter(x => typeof x === 'string') },
       { title: 'Cannot start yet', lines: stuck.map(o => `${o.ref}, ${o.buyer}: ${[o.sizesMissing && 'measurements not confirmed', o.fabricMissing && 'fabric not received'].filter(Boolean).join(', ')}`) },
       { title: 'Next two days', lines: next.map(o => line(shop, o)) },
       { title: capital(stage(shop, 'ready').order_status), lines: waiting.map(o => `${o.ref}, ${o.buyer}: ${o.item}${o.balance ? `, collect ${rupees(o.balance)}` : ', fully paid'}`) },
       { title: 'Low stock', lines: low.map(l => `${l.title}${l.label === 'Standard' ? '' : `, ${l.label}`}: ${l.stock ? `${l.stock} left` : 'sold out'}`) },
     ].filter(s => s.lines.length).map(s => ({ ...s, lines: short(s.lines, 5) }))
-    const first = late.length ? `${plural(late.length, 'order is', 'orders are')} late. Start there.` : due.length ? `${plural(due.length, shop === 'salon' ? 'appointment' : 'order')} due today.` : 'Nothing is late or due today.', buyers = sections.find(s => s.title === 'Buyers waiting')?.lines[0], quick = [...late, ...due].slice(0, 2).map(o => ({ label: `Mark ${o.ref} ready`, say: `mark ${o.ref} ready` }))
+    const first = late.length ? `${plural(late.length, 'order is', 'orders are')} late. Start there.` : due.length ? `${plural(due.length, visits ? 'appointment' : 'order')} due today.` : 'Nothing is late or due today.', buyers = sections.find(s => s.title === 'Buyers waiting')?.lines[0], quick = [...late, ...due].slice(0, 2).map(o => ({ label: `Mark ${o.ref} ready`, say: `mark ${o.ref} ready` }))
     return { text: !sections.length ? 'All clear. Nothing needs you right now.' : late.length || due.length || !buyers ? first : `${first} But ${buyers}.`, sections, choices: quick.length ? quick : undefined }
   } },
   orders: { kind: 'read', may: 'see_orders', async run(ask) {
@@ -247,7 +246,7 @@ export const TOOLS: Record<string, Read | Write> = {
       if (!price) return need(`What is the price of ${title}?`)
       if (price < 1 || price > 1_000_000) return { text: 'A price must be between ₹1 and ₹10,00,000.' }
       const id = randomUUID()
-      return { summary: `New item: ${title}`, input: { itemId: id, variantId: randomUUID(), kind: { salon: 'service', services: 'project' }[ask.shop] ?? 'product' }, before: null, after: { title, price: Math.round(price * 100) }, show: ['Not in your shop', `${title}, ${rupees(price * 100)}`], slots: { itemId: id },
+      return { summary: `New item: ${title}`, input: { itemId: id, variantId: randomUUID(), kind: SHOP_TYPES[ask.shop]!.kind }, before: null, after: { title, price: Math.round(price * 100) }, show: ['Not in your shop', `${title}, ${rupees(price * 100)}`], slots: { itemId: id },
         note: `It stays hidden until you say "show ${title}". First fill in: ${Object.values(SHOP_TYPES[ask.shop]!.item).slice(0, 3).join(', ')}.` }
     },
     async set(db, { itemId, variantId, kind }, from, to, storeId) {

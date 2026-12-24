@@ -1,0 +1,202 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Try everything: TheZeroApp test page</title>
+<style>
+  * { box-sizing: border-box } body { font: 16px/1.5 Manrope, system-ui, sans-serif; margin: 0; padding: 16px; color: #2a2338; min-height: 100vh; background: linear-gradient(135deg, #ffe9f2, #eee7ff 55%, #f7f4ff) fixed }
+  h1 { font-size: 22px; margin: 0 } h2 { font-size: 18px; margin: 0 0 8px } h3 { font-size: 16px; margin: 16px 0 4px } p { margin: 4px 0 } small { color: #5d5470 }
+  main { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 16px; margin-top: 16px; align-items: start }
+  section, .card { background: rgba(255,255,255,.78); border: 1px solid rgba(255,255,255,.9); border-radius: 18px; padding: 16px; box-shadow: 0 6px 24px rgba(90,60,140,.08); min-width: 0; overflow-wrap: anywhere }
+  .card { padding: 12px; margin: 8px 0; box-shadow: none; border-color: #e6def5 } .phone .card { background: #dcf8c6; border-color: #c5e8ab }
+  label { display: block; font-size: 14px; margin: 8px 0 } input, select, textarea { font: inherit; width: 100%; padding: 8px 12px; border: 1px solid #8d83a3; border-radius: 10px; background: #fff; color: inherit } input[type=checkbox] { width: auto }
+  button { font: inherit; font-weight: 600; min-height: 40px; padding: 8px 16px; border-radius: 12px; border: 0; background: #6b3fd4; color: #fff; cursor: pointer; margin: 4px 6px 4px 0 } button.plain { background: #fff; color: #5a30bf; border: 1px solid #b9a4e8 } button:disabled { opacity: .5 }
+  :focus-visible { outline: 3px solid #d63384; outline-offset: 2px } summary { cursor: pointer; font-weight: 600; padding: 6px 0; color: #5a30bf } a { color: #5a30bf }
+  .bad { color: #a3103f; font-weight: 600 } .good { color: #17653a; font-weight: 600 } .code { font-size: 28px; font-weight: 700; letter-spacing: .1em } .top { display: flex; flex-wrap: wrap; gap: 12px; align-items: end } .top label { margin: 0; min-width: 240px }
+</style>
+<div class="top"><div style="flex:1;min-width:260px"><h1>Try everything</h1><p>Made-up people and pretend money. This page is for testing. It is not the app's design.</p></div>
+  <label>Shop to buy from <select id="shop"></select></label></div>
+<main>
+  <section aria-labelledby="hb"><h2 id="hb">1. Buyer</h2><div id="buyer"></div></section>
+  <section aria-labelledby="hs"><h2 id="hs">2. Seller, or you</h2><div id="seller"></div></section>
+  <section class="phone" aria-labelledby="hp"><h2 id="hp">3. Phone messages, pretend WhatsApp</h2><p><small>Codes come at once. Other messages take up to a minute. The same messages appear in the terminal.</small></p><div id="phone" aria-live="polite"></div></section>
+</main>
+<script type="module">
+const { types: TYPES, demo: DEMO } = /*DATA*/{}
+const $ = id => document.getElementById(id), rupees = p => p == null ? '' : '₹' + (p / 100).toLocaleString('en-IN'), when = d => new Date(d).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit', timeZone: 'Asia/Kolkata' })
+const later = n => new Date(Date.now() + (n * 24 + 5.5) * 3600000).toJSON().slice(0, 10)
+const el = (tag, text = '', ...inside) => { const e = document.createElement(tag); e.textContent = text; e.append(...inside.filter(Boolean)); return e }
+const line = (label, text) => text == null || text === '' ? null : el('p', '', el('strong', label + ' '), String(text))
+const card = (...inside) => { const c = el('div', '', ...inside); c.className = 'card'; return c }
+const button = (label, run, plain) => { const b = el('button', label); b.type = 'button'; b.className = plain ? 'plain' : ''; b.onclick = () => guard(b, run); return b }
+const WHY = { CAPACITY_FULL: 'That day or time is full.', OUT_OF_STOCK: 'Sold out.', WRONG_CODE: 'Wrong code.', CODE_ENDED: 'This code has ended. Ask for a new one.', CODE_LOCKED: 'Five wrong codes. Only you (admin) can unlock this order.', BALANCE_DUE: 'The balance is not paid yet.', TOO_LATE_TO_CANCEL: 'Too late to cancel.', MEASUREMENTS_NOT_CONFIRMED: 'Confirm the sizes first.', FABRIC_NOT_RECEIVED: 'Mark the cloth as received first.', FILES_NEEDED: 'Add the files first.', TOO_SOON: 'The seller needs more time than that.', CLOSED_THAT_DAY: 'The shop is closed that day.', OUTSIDE_HOURS: 'Outside opening hours.', NOT_READY: 'Still missing', OWNER_ONLY: 'Only the owner can do this.', LOGIN_NEEDED: 'Please sign in first.', NOT_YOUR_STORE: 'This is not your shop.', TOO_MANY_UNPAID: 'This phone already holds two unpaid orders.', TOO_MANY_TRIES: 'Too many tries. Wait a little.', HANDLE_TAKEN: 'That link name is taken.', HOLD_ENDED: 'The five minutes to pay are over.', SHOP_NOT_FOUND: 'This shop is not live.', BAD_INPUT: 'Please check' }
+async function api(method, url, body) {
+  const photo = body instanceof File, res = await fetch(url, { method, headers: body === undefined ? {} : { 'content-type': photo ? body.type : 'application/json' }, body: body === undefined ? undefined : photo ? body : JSON.stringify(body) })
+  const data = await res.json()
+  if (!res.ok) throw new Error(`${WHY[data.code] ?? data.code}${data.field ? `: ${data.field}` : ''}${data.missing ? `: ${data.missing.join(', ')}` : ''}${data.triesLeft != null ? ` ${data.triesLeft} tries left.` : ''} (${data.code})`)
+  return data
+}
+const post = (url, body = {}) => api('POST', url, body), get = url => api('GET', url)
+/** Runs one tap. Whatever goes wrong is written beside the button in plain words. */
+async function guard(where, run) {
+  const old = where.parentNode.querySelector(':scope > .bad'); old?.remove()
+  const buttons = where.matches('button') ? [where] : [...where.querySelectorAll('button')]
+  buttons.forEach(b => b.disabled = true)
+  try { await run() } catch (err) { const p = el('p', err.message); p.className = 'bad'; p.setAttribute('role', 'alert'); where.after(p) } finally { buttons.forEach(b => b.disabled = false) }
+}
+/** fields: [name, label, first value or list of choices, type]. */
+function form(title, fields, run, open) {
+  const f = el('form')
+  for (const [name, label, value = '', type = 'text'] of fields) {
+    const box = el(Array.isArray(value) ? 'select' : type === 'area' ? 'textarea' : 'input'); box.name = name
+    if (Array.isArray(value)) for (const v of value) box.add(Array.isArray(v) ? new Option(v[1], v[0]) : new Option(v))
+    else { if (type !== 'area') box.type = type; if (type !== 'file') box.value = value }
+    f.append(el('label', label, box))
+  }
+  f.append(el('button', title))
+  f.onsubmit = e => { e.preventDefault(); const v = Object.fromEntries(new FormData(f)); guard(f, () => run(v)) }
+  if (open) return f
+  const d = el('details'); d.append(el('summary', title), f); return d
+}
+const paise = v => v === '' || v == null ? undefined : Math.round(Number(v) * 100), filled = o => Object.fromEntries(Object.entries(o).filter(([, v]) => v !== '' && v != null))
+const upload = async (url, file) => file?.size ? (await api('POST', url, file)).id : null
+
+// ───────── buyer ─────────
+const mine = { get all() { try { return JSON.parse(localStorage.links ?? '[]') } catch { return [] } }, add(kind, link, name) { try { localStorage.links = JSON.stringify([{ kind, link, name }, ...this.all.filter(l => l.link !== link)].slice(0, 30)) } catch { /* private window */ } } }
+let shop
+async function showShop() {
+  shop = await get(`/api/shops/${$('shop').value}`)
+  const type = TYPES[shop.type], box = [line(shop.name, `${type.name}, ${shop.area}, ${shop.city}`), el('p', shop.refundRule), shop.reviews.count ? line('Rating', `${shop.reviews.average} from ${shop.reviews.count}`) : null]
+  if (mine.all.length) box.push(form('Open one of my orders', [['i', 'Order or request', mine.all.map((l, i) => [i, l.name])]], v => showLink(mine.all[v.i].kind, mine.all[v.i].link)))
+  box.push(form('I lost my order link', [['ref', 'Order number, such as TZ-ABC234'], ['phone', 'Phone number']], async v => { await post('/api/orders/recover', v); throw new Error('If this order exists and the number is proven, a message is on its way.') }))
+  for (const i of shop.items) box.push(card(el('h3', i.title), el('p', i.description), el('p', i.startsFromPaise ? `From ${rupees(i.startsFromPaise)}, ask for a price` : i.sizes.map(s => `${s.label === 'Standard' ? '' : s.label + ' '}${rupees(s.pricePaise)}${s.stock === 0 ? ' (sold out)' : s.stock ? ` (${s.stock} left)` : ''}`).join(', ')),
+    Object.keys(i.details).length ? (() => { const d = el('details'); d.append(el('summary', 'Details'), ...Object.entries(i.details).map(([k, v]) => line((type.item[k] ?? k.replaceAll('_', ' ')) + ':', v))); return d })() : null,
+    i.startsFromPaise ? askForm(i, type) : buyForm(i, type)))
+  $('buyer').replaceChildren(...box.filter(Boolean))
+}
+const shipping = [['address', 'Address, only for courier'], ['town', 'City, only for courier'], ['pincode', 'PIN code, only for courier']]
+const shipTo = v => v.handover === 'courier' ? { address: v.address, city: v.town, pincode: v.pincode } : undefined
+const choicesOf = (v, type) => filled(Object.fromEntries(Object.keys(type.order).map(k => [k, v['c_' + k]])))
+const questions = type => Object.entries(type.order).map(([k, label]) => ['c_' + k, label])
+const SIZES = [['source', 'Sizes', [['at_boutique', 'Measure me at the shop'], ['typed', 'I will type them']]], ['bust', 'Bust, inches'], ['waist', 'Waist, inches']]
+const sizesOf = v => v.source ? { source: v.source, ...(v.source === 'typed' ? { sizes: filled({ bust: v.bust, waist: v.waist }) } : {}) } : undefined
+function buyForm(i, type) {
+  const d = el('details'); d.append(el('summary', 'Buy or book'))
+  d.ontoggle = () => { if (d.open && !d.querySelector('form')) guard(d.firstChild, async () => {
+    const visit = i.sizes[0].minutes, days = await get(`/api/shops/${shop.handle}/dates?days=31${visit ? `&minutes=${visit}&cleanup=${i.sizes[0].cleanupMinutes}` : ''}`)
+    const free = visit ? days.flatMap(x => x.times.map(t => [`${x.date} ${t}`, `${x.date}, ${t}`])) : days.filter(x => x.free).map(x => [x.date, `${x.date} (${x.left} left)`]); let key = crypto.randomUUID()
+    if (!free.length) throw new Error('No free date in the next 31 days.')
+    d.append(form('Pay the advance', [['size', 'Choice', i.sizes.map(s => [s.id, `${s.label} ${rupees(s.pricePaise)}`])], ['date', visit ? 'Free times' : 'Free dates', free], ['name', 'Your name', 'Ananya'], ['phone', 'Your phone', '9812345678', 'tel'], ...questions(type), ...(type.tailored ? SIZES : []), ['handover', 'How you get it', shop.handover], ...(shop.handover.includes('courier') ? shipping : [])], async v => {
+      const [date, time] = v.date.split(' ')
+      const r = await post(`/api/shops/${shop.handle}/checkout`, filled({ screenKey: key, name: v.name, phone: v.phone, date, time, handover: v.handover, shipTo: shipTo(v), measurements: sizesOf(v), items: [{ sizeId: v.size, choices: choicesOf(v, type) }] }))
+      key = crypto.randomUUID(); mine.add('orders', r.link, `${shop.name}: ${i.title}, ${v.name}`); await showLink('orders', r.link)
+    }, true))
+  }) }
+  return d
+}
+function askForm(i, type) {
+  let key = crypto.randomUUID()
+  return form('Ask for a price', [['name', 'Your name', 'Divya'], ['phone', 'Your phone', '9812345679', 'tel'], ['wantedOn', 'Needed by', later(20), 'date'], ['budget', 'Budget in rupees, if any', '', 'number'], ...questions(type), ...(type.tailored ? SIZES : []), ['notes', 'What you want', '', 'area'], ['photo', 'A photo you like (JPEG or PNG)', '', 'file']], async v => {
+    const photo = await upload(`/api/shops/${shop.handle}/photos`, v.photo)
+    const r = await post(`/api/shops/${shop.handle}/quotes`, filled({ screenKey: key, name: v.name, phone: v.phone, itemId: i.id, wantedOn: v.wantedOn, budgetPaise: paise(v.budget), choices: choicesOf(v, type), measurements: sizesOf(v), notes: v.notes, photos: photo ? [photo] : [] }))
+    key = crypto.randomUUID(); mine.add('quotes', r.link, `${shop.name}: price for ${i.title}, ${v.name}`); await showLink('quotes', r.link)
+  })
+}
+/** The pretend bank. The real one opens its own page here. */
+const bank = (bill, link) => bill.upiLink ? card(el('h3', `Pay ${rupees(bill.amountPaise)} by UPI`), el('p', bill.upiLink), form('I have paid', [['reference', 'UPI reference, 12 digits', '412345678901']], async v => { await post(`/api/orders/${link}/claim-upi`, v); await showLink('orders', link) }, true))
+  : card(el('h3', `Pretend bank: pay ${rupees(bill.amountPaise)}`), ...[['pay', 'Pay'], ['fail', 'Payment fails'], ['silent', 'Pay, but the bank\'s message is lost']].map(([result, label]) => button(label, async () => { await post('/demo/bank', { paymentId: bill.paymentId, result }); await showLink('orders', link) }, result !== 'pay')))
+async function showLink(kind, link) {
+  const again = () => showLink(kind, link), at = `/api/${kind}/${link}`, page = await get(at), back = button('Back to the shop', showShop, true)
+  const updates = () => page.updatesOnWhatsapp ? line('WhatsApp updates:', 'on') : card(el('p', `Get updates on WhatsApp at the number ending ${page.phoneEnds}`), button('Send me a code', async () => { await post(`${at}/updates/code`) }, true), form('Turn on updates', [['code', 'Code from the phone']], async v => { await post(`${at}/updates`, v); await again() }, true))
+  const chat = el('a', 'Chat with the shop'); chat.href = `/c/${link}`; chat.target = '_blank'
+  if (kind === 'quotes') {
+    if (page.orderState && page.orderState !== 'pending_payment' && page.orderState !== 'expired') return showLink('orders', link)
+    const yes = version => form(version === 'simple' ? `Yes to the simpler one, ${rupees(page.simpleTotalPaise)}` : `Yes, ${rupees(page.totalPaise)}`, [['handover', 'How you get it', page.handover], ...(page.handover.includes('courier') ? shipping : [])], async v => {
+      const r = await post(`${at}/accept`, filled({ screenKey: crypto.randomUUID(), version, handover: v.handover, shipTo: shipTo(v) })); mine.add('orders', r.link, `${page.shop}: ${page.brief.item}, ${page.buyer}`); await showLink('orders', r.link) })
+    return $('buyer').replaceChildren(...[back, button('Refresh', again, true), el('h3', `Price request: ${page.brief.item}`), line('Status:', page.status), line('Needed by:', page.wantedOn), page.terms && line('Included:', page.terms.included), page.totalPaise && line('Price:', `${rupees(page.totalPaise)}, advance ${rupees(page.advancePaise)}, ready ${page.terms.readyOn}`), page.openUntil && line('Open until:', when(page.openUntil)),
+      ['sent', 'accepted'].includes(page.status) && yes('main'), ['sent', 'accepted'].includes(page.status) && page.simpleTerms && yes('simple'), page.status === 'sent' && button('No thanks', async () => { await post(`${at}/decline`); await again() }, true), updates(), chat].filter(Boolean))
+  }
+  const o = page, m = o.money
+  $('buyer').replaceChildren(...[back, button('Refresh', again, true), el('h3', `${o.ref}: ${o.stage}`), ...o.items.map(i => line(`${i.quantity} ×`, `${i.title}${Object.values(i.choices).length ? ` (${Object.values(i.choices).join(', ')})` : ''}`)), line('Date:', when(o.due)), line('Total:', `${rupees(m.totalPaise)}, paid ${rupees(m.paidPaise + m.cashPaise)}, left ${rupees(m.leftPaise)}`),
+    o.paymentBeingChecked && el('p', 'The seller is checking this payment.'), o.can.pay && button(`Pay ${rupees(o.state === 'pending_payment' ? m.advancePaise : m.leftPaise)}`, async () => { $('buyer').prepend(bank(await post(`${at}/pay`), link)) }), o.state === 'pending_payment' && button('I paid, check again', async () => { await post(`${at}/check`); await again() }, true),
+    o.code && card(el('p', 'Tell this code to the seller when you collect:'), (() => { const c = el('p', o.code); c.className = 'code'; return c })()), o.address && line('Address:', o.address.text), o.tracking && line('Tracking:', o.tracking), ...o.refunds.map(r => line('Money returned:', `${rupees(r.amountPaise)} (${r.status})`)),
+    o.priceChange && card(el('p', `The seller asks for a new total of ${rupees(o.priceChange.newTotalPaise)}: ${o.priceChange.reason}`), ...[true, false].map(accept => button(accept ? 'Agree' : 'No', async () => { await post(`${at}/price`, { changeId: o.priceChange.id, accept }); await again() }, !accept))),
+    ...o.files.map(f => line('File:', f.locked ? 'locked until the balance is paid' : f.link ?? 'photo ready')), o.can.askChange && form('Ask for a change', [['request', 'What should change']], async v => { await post(`${at}/change`, v); await again() }),
+    o.can.cancel && form('Cancel this order', [['reason', 'Reason']], async v => { await post(`${at}/cancel`, v); await again() }), o.can.review && form('Write a review', [['stars', 'Stars', [5, 4, 3, 2, 1]], ['words', 'A few words']], async v => { await post(`${at}/review`, { stars: Number(v.stars), words: v.words }); await again() }),
+    updates(), chat, (() => { const d = el('details'); d.append(el('summary', 'What happened so far'), ...o.history.map(h => line(when(h.at), h.kind + (h.data.to ? `: ${h.data.to}` : '')))); return d })()].filter(Boolean))
+}
+
+// ───────── seller and admin ─────────
+let store, openOrder = null
+const at = rest => `/api/studio/${store.id}/${rest}`
+async function showSeller() {
+  let me; try { me = await get('/api/me') } catch { return signIn() }
+  const top = [el('p', `Signed in as ${me.name ?? me.phone ?? 'a new person'}${me.isAdmin ? ' (admin)' : ''}`), button('Sign out', async () => { await post('/api/logout'); store = openOrder = null; await showSeller() }, true)]
+  if (me.isAdmin) top.push(await adminDesk())
+  store = me.shops.find(s => s.id === store?.id) ?? me.shops[0]
+  if (me.shops.length > 1) top.push(form('Switch shop', [['id', 'Shop', me.shops.map(s => [s.id, s.name])]], async v => { store = me.shops.find(s => s.id === v.id); openOrder = null; await showSeller() }))
+  top.push(form('Open a new shop', [['type', 'What do you sell?', Object.entries(TYPES).map(([k, t]) => [k, t.name])], ['handle', 'Link name, small letters'], ['name', 'Shop name'], ['yourName', 'Your name'], ['city', 'City', 'Hyderabad'], ['area', 'Area', 'Madhapur'], ['instagram', 'Instagram name']], async v => { store = await post('/api/shops', filled(v)); openOrder = null; await showSeller() }))
+  if (store) top.push(el('h3', `${store.name} (${store.type}, ${store.status}, you are the ${store.role})`), ...(openOrder ? await orderDesk() : await shopDesk()))
+  $('seller').replaceChildren(...top.filter(Boolean))
+}
+function signIn() {
+  let phone = ''
+  const list = card(el('p', 'Demo numbers. Any new number also works and can open a shop.'), ...DEMO.map(d => line(d.phone, d.name)))
+  $('seller').replaceChildren(form('Send me a code', [['phone', 'Phone number', DEMO.find(d => d.handle === $('shop').value)?.phone ?? DEMO[0].phone, 'tel']], async v => { phone = v.phone; await post('/api/login/code', v); await showPhone() }, true),
+    form('Sign in', [['code', 'The 6-digit code from the phone messages or the terminal']], async v => { phone ||= $('seller').querySelector('[name=phone]').value; await post('/api/login', { phone, code: v.code }); await showSeller() }, true), list)
+}
+async function adminDesk() {
+  const [shops, stuck] = await Promise.all([get('/api/admin/shops'), get('/api/admin/needs-you')]), box = card(el('h3', 'Your desk')), asked = shops.filter(s => s.application?.status === 'pending')
+  box.append(el('p', asked.length ? 'Shops asking to go live:' : 'No shop is waiting.'))
+  for (const s of asked) box.append(form(`Decide: ${s.name} (${s.type}, @${s.instagram})`, [['decision', 'Decision', ['approve', 'reject']], ['reason', 'Reason, kept for good', 'Checked their Instagram']], async v => { await post(`/api/admin/shops/${s.id}/decide`, v); await showSeller() }))
+  box.append(el('p', stuck.length ? 'Needs you:' : 'Nothing is stuck.'), ...stuck.map(s => line(s.kind, Object.values(s).filter(v => v && v !== s.kind).join(', '))))
+  box.append(form('Unlock a pickup code', [['ref', 'Order number'], ['reason', 'Reason']], async v => { await post(`/api/admin/orders/${v.ref}/unlock`, { reason: v.reason }); await showSeller() }))
+  return box
+}
+const mini = o => card(el('p', `${o.ref}, ${o.buyer}: ${o.items}`), el('small', `${o.state}, ${when(o.due)}${o.leftPaise ? `, ${rupees(o.leftPaise)} left` : ''} `), button('Open', async () => { openOrder = o.id; await showSeller() }, true))
+async function shopDesk() {
+  const owner = store.role === 'owner', [today, orders, chats, requests, setup, details] = await Promise.all([get(at('today')), get(at('orders')), get(at('chats')), owner ? get(at('quotes')) : [], owner ? get(at('shop')) : null, get(at('missing'))]), out = [button('Refresh', showSeller, true)]
+  if (setup && store.status === 'draft') out.push(card(el('h3', 'Before going live'), ...(setup.missing.length ? setup.missing.map(m => el('p', `• ${m}`)) : [el('p', 'Everything is filled in.')]), setup.application && line('Request:', `${setup.application.status} ${setup.application.reason ?? ''}`), button('Ask to go live', async () => { await post(at('go-live')); await showSeller() })))
+  for (const p of today.checkYourBank ?? []) out.push(card(el('p', `${p.buyer} says they paid ${rupees(p.amountPaise)}. Reference ${p.reference}. Is it in your bank?`), ...[true, false].map(received => button(received ? 'Yes, received' : 'Not received', async () => { await post(at(`payments/${p.paymentId}/answer`), { received }); await showSeller() }, !received))))
+  for (const r of today.returnByHand ?? []) out.push(card(el('p', `Return ${rupees(r.amountPaise)} to ${r.buyer}, ${r.phone}`), button('I sent it', async () => { await post(at(`refunds/${r.refundId}/sent`)); await showSeller() })))
+  for (const q of requests.filter(q => q.status === 'requested')) out.push(card(el('p', `${q.buyer} asks a price: ${q.brief.item}, needed by ${q.wantedOn}. ${q.brief.notes ?? ''} ${q.brief.budgetPaise ? `Budget ${rupees(q.brief.budgetPaise)}` : ''}`), form('Send a price', [['total', 'Price in rupees', '', 'number'], ['included', 'What is included'], ['readyOn', 'Ready on', q.wantedOn, 'date'], ['time', 'Time, only for a visit', TYPES[store.type].kind === 'service' ? '10:00' : '', 'time'], ['minutes', 'Minutes, only for a visit', TYPES[store.type].kind === 'service' ? '120' : '', 'number'], ['simple', 'A simpler version, price in rupees (if any)', '', 'number'], ['simpleIncluded', 'What the simpler one includes']], async v => {
+    await post(at(`quotes/${q.id}/send`), filled({ totalPaise: paise(v.total), included: v.included, readyOn: v.readyOn, time: v.time, minutes: v.minutes && Number(v.minutes), simple: v.simple && { totalPaise: paise(v.simple), included: v.simpleIncluded } })); await showSeller() }), button('Say no', async () => { await post(at(`quotes/${q.id}/decline`)); await showSeller() }, true)))
+  out.push(el('h3', `Messages (${chats.length})`))
+  for (const c of chats.slice(0, 12)) { const url = at(`chats/${c.chatId}/messages`); out.push(card(el('p', `${c.buyer}: ${c.lastMessage}`), c.draft ? el('p', `AI wrote: ${c.draft.body}`) : el('small', c.group === 'needs_you' ? 'The AI left this for you.' : 'Being prepared.'), c.draft && button('Send this reply', async () => { await post(at('drafts/send'), { draftIds: [c.draft.id] }); await showSeller() }), form('Write my own reply', [['body', 'Reply', c.draft?.body ?? '', 'area']], async v => { await post(url, { clientId: crypto.randomUUID(), body: v.body, draftId: c.draft?.id }); await showSeller() }))) }
+  out.push(el('h3', `Open orders (${orders.length})`), ...orders.map(mini))
+  if (!owner) return out
+  out.push(el('h3', 'My shop'), form('Add an item', [['title', 'Name'], ['price', 'Price in rupees', '', 'number'], ['from', 'Is the price fixed?', [['', 'Fixed price'], ['1', 'Starts from, I send the price']]], ['about', 'Short description'], ['label', 'Size or kind', 'Standard'], ['stock', 'How many you have (empty: made to order)', '', 'number'], ['minutes', 'Minutes, only for a visit', TYPES[store.type].kind === 'service' ? '60' : '', 'number'], ...(TYPES[store.type].handover.includes('courier') ? [['courier', 'Courier charge in rupees (empty: no courier)', '', 'number']] : []), ...Object.entries(TYPES[store.type].item).map(([k, label]) => ['d_' + k, label]), ['own', 'Your own details, one on each line, such as "Battery life: 10 hours"', '', 'area'], ['photo', 'Photo (JPEG or PNG)', '', 'file']], async v => {
+    const photo = await upload(at('photos/offering'), v.photo), details = Object.fromEntries([...Object.keys(TYPES[store.type].item).map(k => [k, v['d_' + k]]), ...v.own.split('\n').filter(l => l.includes(':')).map(l => [l.slice(0, l.indexOf(':')).trim(), l.slice(l.indexOf(':') + 1).trim()])].filter(([, x]) => x))
+    await post(at('items'), filled({ title: v.title, description: v.about, live: true, startsFromPaise: v.from && paise(v.price), courierFeePaise: paise(v.courier), photos: photo ? [photo] : [], details, sizes: v.from ? [] : [filled({ label: v.label, pricePaise: paise(v.price), stock: v.stock && Number(v.stock), minutes: v.minutes && Number(v.minutes) })] })); await showSeller(); await showShop().catch(() => 0) }),
+    form('Shop settings', [['whatsapp', 'WhatsApp number', setup.whatsapp ?? '', 'tel'], ['address', 'Pickup address (buyers see it only after paying)', setup.address?.text ?? ''], ...(TYPES[store.type].food ? [['fssai', 'FSSAI number, 14 digits', setup.fssai ?? '']] : []), ['leadTimeHours', 'Hours of notice you need', setup.leadTimeHours, 'number'], ['limit', 'Most orders a day (or month, for project work)', setup.limit, 'number'], ['opens', 'Opens', setup.opens, 'time'], ['closes', 'Closes', setup.closes, 'time'], ['advancePercent', 'Advance percent', setup.advancePercent, 'number']], async v => {
+      const numbers = Object.fromEntries(['leadTimeHours', 'limit', 'advancePercent'].map(k => [k, Number(v[k])])); await api('PUT', at('shop'), filled({ ...v, ...numbers, address: v.address && { text: v.address } })); await showSeller() }),
+    form(`How I receive money (now: ${setup.payments?.mode ?? 'not set'})`, [['mode', 'Way', [['demo', 'Pretend bank'], ['upi_direct', 'My own UPI']]], ['upi', 'UPI ID, for my own UPI']], async v => { await api('PUT', at('money'), filled(v)); await showSeller() }),
+    form('Close or limit a day', [['day', 'Date', later(1), 'date'], ['limit', 'Most orders that day', '5', 'number'], ['closed', 'Closed?', [['', 'Open'], ['1', 'Closed']]]], async v => { await api('PUT', at(`dates/${v.day}`), { limit: Number(v.limit), closed: Boolean(v.closed) }); await showSeller() }),
+    form('Add a helper', [['phone', 'Their phone', '', 'tel'], ['name', 'Their name']], async v => { await post(at('helpers'), v); await showSeller() }))
+  if (details.answers.length) { const d = el('details'); d.append(el('summary', `Answers the AI still needs (${details.answers.length})`), ...details.answers.map(a => form('Save', [['body', a.question]], async v => { await api('PUT', at(`answers/${a.topic}`), v); await showSeller() }, true))); out.push(d) }
+  return out
+}
+async function orderDesk() {
+  const o = await get(at(`orders/${openOrder}`)), on = `orders/${o.id}`, act = (label, path, body = {}, plain = true) => button(label, async () => { await post(at(`${on}/${path}`), body); await showSeller() }, plain), ask = (label, path, fields, body = v => v) => form(label, fields, async v => { await post(at(`${on}/${path}`), await body(v)); await showSeller() })
+  const inPerson = ['pickup', 'buyer_cab', 'at_studio'].includes(o.handover), kind = TYPES[store.type].kind, working = ['confirmed', 'in_progress', 'ready'].includes(o.state)
+  return [button('Back to my shop', async () => { openOrder = null; await showSeller() }, true), button('Refresh', showSeller, true), el('h3', `${o.ref}: ${o.stage}`), line('Buyer:', `${o.buyer.name}, ${o.buyer.phone}`), ...o.items.map(i => line(`${i.quantity} ×`, `${i.title}${Object.values(i.choices).length ? ` (${Object.values(i.choices).join(', ')})` : ''}`)), line('Date:', when(o.due)), o.money && line('Total:', `${rupees(o.money.totalPaise)}, left ${rupees(o.leftPaise)}`), o.shipTo && line('Send to:', Object.values(o.shipTo).join(', ')), o.notes && line('Notes:', o.notes),
+    working && o.needs.measurements && ask('Confirm the sizes', 'sizes', [['bust', 'Bust', o.measurements?.sizes.bust ?? ''], ['waist', 'Waist', o.measurements?.sizes.waist ?? '']], v => ({ sizes: filled(v) })), working && o.needs.fabric && act('The cloth has arrived', 'fabric'), working && o.needs.trial && act('The trial is done', 'trial'),
+    kind === 'project' && ['in_progress', 'ready'].includes(o.state) && ask('Add a file link', 'files', [['link', 'Link starting with https://'], ['preview', 'Kind', [['1', 'Preview, seen at once'], ['', 'Final, locked until paid']]]], v => ({ link: v.link, preview: Boolean(v.preview) })), ...o.changes.asked.filter(c => c.status === 'open').map(c => card(el('p', `Change ${c.round}${c.extra ? ' (beyond the price)' : ''}: ${c.request}`), act('Change is done', `changes/${c.round}/done`))),
+    o.state === 'confirmed' && act('Start the work', 'step', { to: 'in_progress' }, false), ['confirmed', 'in_progress'].includes(o.state) && act('It is ready', 'step', { to: 'ready' }, false),
+    working && o.leftPaise > 0 && ask('Record cash or direct UPI', 'cash', [['amount', 'Rupees', o.leftPaise / 100, 'number']], v => ({ amountPaise: paise(v.amount) })), o.state === 'ready' && (o.codeLocked ? el('p', 'Locked after five wrong codes. The admin can unlock it.') : ask('Hand it over', 'handover', inPerson ? [['code', 'The 4-digit code from the buyer']] : o.handover === 'courier' ? [['tracking', 'Courier name and tracking number']] : [])),
+    working && ask('Ask for a new price', 'price', [['total', 'New total in rupees', '', 'number'], ['reason', 'Reason']], v => ({ newTotalPaise: paise(v.total), reason: v.reason })), working && ask('Cancel and return the money', 'cancel', [['reason', 'Reason']]), o.review && line('Review:', `${o.review.stars} stars. ${o.review.words ?? ''}`), o.review && !o.review.reply && ask('Reply to the review', 'review', [['reply', 'Reply']])].filter(Boolean)
+}
+
+// ───────── phone ─────────
+let seen = ''
+async function showPhone() {
+  const list = await get('/demo/whatsapp'), now = JSON.stringify(list)
+  if (now === seen) return
+  seen = now
+  $('phone').replaceChildren(...list.map(m => { const link = m.link && el('a', m.button ?? 'Open'); if (link) link.href = m.link; return card(el('small', `To ${m.to}`), el('p', m.text), link) }))
+}
+for (const s of DEMO.filter(d => d.handle)) $('shop').add(new Option(s.name, s.handle))
+const path = location.pathname.split('/'), wanted = new URLSearchParams(location.search).get('shop')
+if (wanted) { if (![...$('shop').options].some(o => o.value === wanted)) $('shop').add(new Option(wanted, wanted)); $('shop').value = wanted }
+$('shop').onchange = () => guard($('shop'), showShop)
+if (path[1] === 'studio') store = { id: path[2] }
+guard($('buyer'), path[1] === 'o' ? () => showLink('orders', path[2]) : path[1] === 'q' ? () => showLink('quotes', path[2]) : showShop)
+guard($('seller'), showSeller); showPhone(); setInterval(() => showPhone().catch(() => 0), 2000)
+</script></html>

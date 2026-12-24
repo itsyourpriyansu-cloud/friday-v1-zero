@@ -8,6 +8,8 @@ const parts: Record<string, string[]> = {
   types: ['node_modules/typescript/bin/tsc'],
   'rules and wording': ['--test', 'test/checks.test.ts', 'test/topics.test.ts'],
   'seller assistant': ['--test', 'test/assistant.test.ts'],
+  'buying and selling': ['--test', 'test/shop.test.ts'],
+  'database rules': ['test/rules.ts'],
   'live chat under load': ['--test', `--test-name-pattern=${LOAD}`, 'test/backend.test.ts'],
   'server and worker': ['--test', `--test-skip-pattern=${LOAD}`, 'test/backend.test.ts'],
 }

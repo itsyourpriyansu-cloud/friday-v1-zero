@@ -67,7 +67,7 @@ export function period(text: string, past = false, now = new Date()): Period | u
 }
 
 const ANSWER_WORDS: [string, RegExp][] = [['timings', /timing|hours|open|clos|khul/i], ['delivery', /deliver|courier|shipping/i], ['payment_methods', /payment|\bupi\b|how to pay/i], ['lead_time', /lead time|how long|notice/i], ['alterations', /alter/i], ['trial', /trial|tasting/i],
-  ['fabric', /fabric|cloth/i], ['care', /\bcare\b|wash|storage|storing/i], ['measurements', /measure/i], ['eggless', /eggless/i], ['servings', /serving/i], ['travel', /travel|home visit/i], ['products', /brands?\b|products?\b/i], ['revisions', /revision|rounds/i], ['booking', /booking|how to (?:book|order)/i], ['services', /what we (?:do|make)|services/i]]
+  ['fabric', /fabric|cloth/i], ['care', /\bcare\b|wash|storage|storing/i], ['measurements', /measure/i], ['eggless', /eggless/i], ['servings', /serving/i], ['travel', /travel|home visit/i], ['warranty', /warranty|guarantee/i], ['repairs', /repair|service cent/i], ['setup', /install|set ?up/i], ['bill', /\bbill|gst|invoice/i], ['custom', /custom/i], ['products', /brands?\b|products?\b/i], ['revisions', /revision|rounds/i], ['booking', /booking|how to (?:book|order)/i], ['services', /what we (?:do|make)|services/i]]
 /** Which saved answer a sentence is about. */
 export const answerTopic = (text: string, shop: string) => ANSWER_WORDS.find(([t, words]) => t in SHOP_TYPES[shop]!.answers && words.test(text))?.[0]
 /** "Change our timings to 10 AM to 7 PM" gives timings, and the words to save. */

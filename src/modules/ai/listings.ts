@@ -1,5 +1,6 @@
 // Answers questions about what the shop sells, from the listing the seller filled in. Nothing here is guessed:
 // a detail that is not in the listing is not answered, and the seller is asked for it once.
+import { COMMON, SHOP_TYPES } from '../../shop-types.ts'
 import { fold } from './text.ts'
 import type { Language } from './topics.ts'
 
@@ -19,6 +20,11 @@ function price(l: Listing): Words | undefined {
   if (l.prices.length === 1) return same(rupees(l.prices[0]!.paise))
   return l.prices.length ? same(l.prices.map(p => `${rupees(p.paise)} for ${p.label}${p.stock === 0 ? ' (sold out)' : ''}`).join(', ')) : undefined
 }
+function stock(l: Listing): Words | undefined {
+  if (!l.prices.length || l.prices.some(p => p.stock == null)) return undefined          // made to order, so only the seller knows
+  const left = l.prices.filter(p => p.stock! > 0), labels = left.length < l.prices.length ? ` (${left.map(p => p.label).join(', ')})` : ''
+  return left.length ? [`in stock${labels}`, `stock mein hai${labels}`, `stock lo undi${labels}`] : ['sold out right now', 'abhi sold out hai', 'ippudu sold out']
+}
 const EGG: Record<string, Words> = { yes: ['eggless', 'eggless', 'eggless'], no: ['made with egg', 'egg ke saath bana', 'egg tho chesindi'], 'on request': ['made eggless if you ask', 'bolne par eggless banta hai', 'adigithe eggless ga chestam'] }
 
 /** Which detail of a listing answers which topic, and how it is said. */
@@ -37,14 +43,51 @@ export const FIELDS: Record<string, { value: (l: Listing) => Words | undefined; 
   revisions: { value: l => text(l, 'revisions'), lines: { en: ['{{listing}} includes this many rounds of changes: {{detail}}.'], hi: ['{{listing}} mein itne round changes shaamil hain: {{detail}}.'], te: ['{{listing}} lo inni rounds changes unnayi: {{detail}}.'] } },
   files: { value: l => text(l, 'file_types'), lines: { en: ['For {{listing}} you get these files: {{detail}}.', 'The files that come with {{listing}}: {{detail}}.'], hi: ['{{listing}} mein yeh files milengi: {{detail}}.', '{{listing}} ke saath aati hain: {{detail}}.'], te: ['{{listing}} ki ee files vastayi: {{detail}}.', '{{listing}} tho vache files: {{detail}}.'] } },
   travel: { value: l => text(l, 'place'), lines: { en: ['For {{listing}}, the place is: {{detail}}.', 'We do {{listing}} at: {{detail}}.'], hi: ['{{listing}} yahan hota hai: {{detail}}.', '{{listing}} ke liye jagah: {{detail}}.'], te: ['{{listing}} ikkada chestam: {{detail}}.', '{{listing}} place: {{detail}} andi.'] } },
+  stock: { value: stock, lines: { en: ['{{listing}}: {{detail}}.', 'I checked, {{listing}}: {{detail}}.'], hi: ['{{listing}}: {{detail}}.', 'Check kiya, {{listing}}: {{detail}}.'], te: ['{{listing}}: {{detail}} andi.', 'Check chesanu, {{listing}}: {{detail}} andi.'] } },
+  warranty: { value: l => text(l, 'warranty'), lines: { en: ['Warranty on {{listing}}: {{detail}}.', '{{listing}} comes with this warranty: {{detail}}.'], hi: ['{{listing}} ki warranty: {{detail}}.', '{{listing}} par yeh warranty hai: {{detail}}.'], te: ['{{listing}} warranty: {{detail}} andi.', '{{listing}} ki ee warranty undi: {{detail}}.'] } },
+  works_with: { value: l => text(l, 'works_with'), lines: { en: ['{{listing}} works with: {{detail}}.', 'You can use {{listing}} with: {{detail}}.'], hi: ['{{listing}} inke saath chalta hai: {{detail}}.', '{{listing}} ko inke saath use kar sakte hain: {{detail}}.'], te: ['{{listing}} veetitho pani chestundi: {{detail}}.', '{{listing}} ni veetitho vadachu andi: {{detail}}.'] } },
+  condition: { value: l => text(l, 'condition'), lines: { en: ['{{listing}}, condition: {{detail}}.', 'The condition of {{listing}} is: {{detail}}.'], hi: ['{{listing}} ki condition: {{detail}}.'], te: ['{{listing}} condition: {{detail}} andi.'] } },
+  colours: { value: l => text(l, 'colours'), lines: { en: ['{{listing}} comes in these colours: {{detail}}.', 'Colours for {{listing}}: {{detail}}.'], hi: ['{{listing}} in rangon mein hai: {{detail}}.', '{{listing}} ke colours: {{detail}}.'], te: ['{{listing}} ee colours lo undi: {{detail}}.', '{{listing}} colours: {{detail}} andi.'] } },
+  specs: { value: l => text(l, 'specs'), lines: { en: ['{{listing}} specifications: {{detail}}.', 'The main points of {{listing}}: {{detail}}.'], hi: ['{{listing}} ke specifications: {{detail}}.'], te: ['{{listing}} specifications: {{detail}} andi.'] } },
 }
-export const LISTING_TOPICS = Object.keys(FIELDS)
+/** Which detail each topic is read from. Topics that are not here can be asked in every shop. */
+const FROM: Record<string, string[]> = { servings: ['serves'], eggless: ['eggless'], contains: ['allergens'], lasts: ['keeps_for', 'lasts_for'], material: ['material'], work: ['work'], revisions: ['revisions'], files: ['file_types'], travel: ['place'],
+  warranty: ['warranty'], works_with: ['works_with'], condition: ['condition'], colours: ['colours'], specs: ['specs'] }
+const READ_ALREADY = [...Object.values(FROM).flat(), 'includes', 'minutes', 'days_needed', 'sizes', 'weight', 'not_for']
+/** What only some shops can be asked. */
+const SOME_SHOPS = new Set([...Object.keys(FROM), ...Object.values(SHOP_TYPES).flatMap(t => Object.keys(t.answers)).filter(t => !(t in COMMON)), 'fabric_got', 'sizes_saved'])
+/** True when a shop of this type can be asked this. A phone shop is never asked about cutting cloth, so that is never its best guess. */
+export function fits(shop: string | undefined, facts: Record<string, string>, listings: Listing[]): (topic: string) => boolean {
+  const type = SHOP_TYPES[shop ?? '']
+  if (!type) return () => true
+  const own = new Set([...Object.keys(type.item), ...listings.flatMap(l => Object.keys(l.details))])
+  return topic => !SOME_SHOPS.has(topic) || topic in type.answers || Boolean(facts[`answer_${topic}`]) || Boolean(FROM[topic]?.some(k => own.has(k))) || (Boolean(type.tailored) && ['fabric_got', 'sizes_saved'].includes(topic))
+}
+
+// ───────── what the seller added themselves ─────────
+const VAGUE = new Set('time life safe type number resistance resistant level range hold holds in of for proof'.split(' '))
+const wordsOf = (key: string) => key.split('_').filter(w => w.length > 2 && !VAGUE.has(w)).map(fold)
+const alike = (a: string, b: string) => close(a, b) || (Math.min(a.length, b.length) >= 4 && (a.startsWith(b) || b.startsWith(a)))
+const heard = (key: string, said: string[]) => wordsOf(key).filter(w => said.some(s => alike(s, w))).length
+/** "How long does the battery go?" finds the seller's own "battery_life", with no training. Gives "own battery_life", or the name of the shop's own answer. */
+export function ownTopic(message: string, earlier: string[], listings: Listing[], facts: Record<string, string>, instead = ''): string | undefined {
+  // These sound like many things, so a detail the seller named beats them. "Is the battery in the warranty?" stays about the warranty.
+  if (instead && !['lead_time', 'services', 'details', 'lasts', 'specs', 'care', 'item', 'timings', 'products', 'material'].includes(instead)) return undefined
+  const said = fold(message).split(' '), it = named(message, listings) ?? earlier.map(line => named(line, listings)).find(l => l)
+  const found = Object.keys(it?.details ?? {}).filter(k => !READ_ALREADY.includes(k)).map(k => ({ k, n: heard(k, said) })).filter(f => f.n).sort((a, b) => b.n - a.n)
+  if (found[0] && found[0].n !== found[1]?.n) return `own ${found[0].k}`
+  return Object.keys(facts).filter(f => /^answer_/.test(f) && !/_(hi|te)$/.test(f)).map(f => f.slice(7)).find(k => !ASKED.has(k) && wordsOf(k).length && heard(k, said) === wordsOf(k).length)
+}
+const ASKED = new Set(Object.values(SHOP_TYPES).flatMap(t => Object.keys(t.answers)))
+/** Can this topic be answered from an item? */
+export const ofItem = (topic: string) => topic in FIELDS || topic.startsWith('own ')
 
 // Words that say nothing about WHICH item is meant.
 const PLAIN = new Set(`a an the of for with and or in on at to is are was do does did you your we our i my me it this that these those there one any all what which how much many when where who can could would will please pls tell know
   want need like get have has take give send share show make made cost costs price prices pricing rate rates charge charges fee fees card list package packages total amount full about each per only just new also here now
   hi hello hey mam madam sir akka anna didi bhaiya andi ji garu na kya hai hain ka ki ke ko ko se mein me par aur ek kitna kitne kitni kaise batao bataiye batado bhejo rate daam paisa lete lagega padega padenge hoga karte karna liye chahiye
-  entha enta enti emi ela oka oka unda undi untundi avutundi avuthundi padutundi ki ku lo tho kosam cheppandi pampandi kavali teesukuntaru teesukuntara chestaru chestara cheyinchali set box piece pieces`.split(/\s+/).map(w => fold(w)))
+  entha enta enti emi ela oka oka unda undi untundi avutundi avuthundi padutundi ki ku lo tho kosam cheppandi pampandi kavali teesukuntaru teesukuntara chestaru chestara cheyinchali set box piece pieces
+  banwana banwane banane banate karwana karwane lagwane lete leti lenge jodi pair cheyinchadaniki cheyadaniki teesukovadaniki konte kontey padthundi rupaye rupees`.split(/\s+/).map(w => fold(w)))
 export const tokens = (s: string) => fold(s).split(' ').filter(w => w && !PLAIN.has(w)).map(w => w.length > 3 ? w.replace(/s$/, '') : w)
 /** One wrong, missing or extra letter is forgiven in longer words. */
 export function close(a: string, b: string): boolean {
@@ -79,13 +122,17 @@ function special(message: string, l: Listing): boolean {
 
 export type Found = { reply: string[]; facts: Record<string, string> }
 const say = (topic: string, language: Language, l: Listing): Found | undefined => {
+  if (topic.startsWith('own ')) {
+    const key = topic.slice(4), value = text(l, key)?.[0]
+    return value === undefined ? undefined : { reply: ['{{listing}}, {{label}}: {{detail}}.', 'For {{listing}}, {{label}}: {{detail}}.'], facts: { listing: l.title, label: key.replaceAll('_', ' '), detail: value } }
+  }
   const value = FIELDS[topic]!.value(l)
   return value && { reply: FIELDS[topic]!.lines[language], facts: { listing: l.title, detail: value[language === 'en' ? 0 : language === 'hi' ? 1 : 2] } }
 }
 
 /** message: this sentence. earlier: what "it" may mean, newest first, ending with the item in this order. */
 export function fromListings(topic: string, language: Language, message: string, earlier: string[], listings: Listing[], hasShopAnswer: boolean): Found | undefined {
-  if (!FIELDS[topic] || !listings.length) return undefined
+  if (!ofItem(topic) || !listings.length) return undefined
   const it = named(message, listings)
   if (it) return topic === 'newprice' && special(message, it) ? undefined : say(topic, language, it)
   if (hasShopAnswer) return undefined

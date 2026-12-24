@@ -21,7 +21,7 @@ const SELLER_ONLY = new RegExp([
   'chiri(?:gi|ni)', 'kharab', 'galat', 'tappu', 'loose', 'tight', '(?:not|nahi|sahi nahi) .{0,12}fit', 'fitting sahi', 'fitting .{0,12}(?:ledu|nahi|not|bad)',
   'urgent', 'jaldi', 'earl(?:y|ier)', 'tondara', 'tvaraga', 'mundu(?:ga)? kavali', 'pehle chahiye', 'postpone', 'change .{0,15}date',
   // Food and skin safety: a wrong answer could hurt someone.
-  'allerg', 'diabet', 'sugar ?free', 'pregnan', 'itch', 'rash(?:es)?\\b', 'infection', 'swell', 'burn(?:t|s|ing)?\\b',
+  'allerg', 'diabet', 'sugar ?free', 'pregnan', 'itch', 'rash(?:es)?\\b', 'infection', 'swell', 'burn(?:t|s|ing)\\b', '(?<!(?:candle|diya|lamp|wick|incense).{0,15})burn\\b',
   'real person', 'human', 'robot', 'bot\\b', 'chat ?gpt', 'insaan',
 ].map(w => `\\b${w}`).join('|'), 'i')
 export const sellerOnly = (text: string) => SELLER_ONLY.test(text)

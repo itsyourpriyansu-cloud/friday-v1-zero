@@ -276,7 +276,7 @@ test('the seller writes, and the buyer gets one WhatsApp link that opens the sam
   await drain()
   assert.equal(alerts.length, 1, 'three messages in a row make one alert')
   assert.ok(!/1,600|balance/.test(JSON.stringify(alerts[0])), 'the message itself stays in the app')
-  const { token } = alerts[0]
+  const token = alerts[0].path.split('/')[1]
   assert.equal((await post(`/api/chat/${token}/messages`, { clientId: randomUUID(), body: 'Thank you' })).status, 201)
   const last = (await owner.query('select body, sender, chat_id from messages where chat_id = $1 order by seq desc limit 1', [c.chatId])).rows[0]
   assert.deepEqual([last.body, last.sender], ['Thank you', 'buyer'], 'the link opens this chat, as the buyer')

@@ -1,0 +1,121 @@
+type	expect	language	message
+boutique	ready	en	Hey, checking on my blouse, has the tailor finished it?
+boutique	balance	en	What do I still owe before I pick it up?
+boutique	fabric	en	I already have silk cloth at home, can you use that?
+boutique	alterations	en	If the sleeves need a small fix later, will you do it?
+boutique	newprice	en	How much is the anarkali set?
+boutique	material	en	What cloth is the kurti with embroidery made from?
+boutique	delivery	en	I live in Chennai, will you send it there?
+boutique	measurements	hi	Naap kaise dena hoga, main bahar rehti hoon
+boutique	trial	hi	Pehen ke dekhne ka mauka milega kya pehle?
+boutique	timings	hi	Sunday ko dukaan khuli rehti hai?
+boutique	care	hi	Ghar pe dho sakte hain kya isko?
+boutique	area	te	Mee shop ki ela ravali, ekkada undi?
+boutique	lead_time	te	Blouse kuttadaniki enni rojulu teesukuntaru?
+boutique	paid	te	Nenu kattina advance meeku vachinda?
+boutique	seller	en	The blouse is too tight at the shoulders
+boutique	seller	en	My function got moved up, I need it two days sooner
+boutique	seller	hi	Kaam dekh ke dil toot gaya, bilkul waisa nahi hai jaisa bola tha
+boutique	seller	te	Konchem rate tagginchandi andi please
+boutique	seller	en	Please add beads on the back neck as well
+boutique	seller	te	Order vaddu, naa dabbulu return cheyandi
+bakery	ready	en	What day will the cake be done?
+bakery	eggless	en	Do you put egg in the red velvet cupcakes?
+bakery	servings	en	We are 15 people, how much cake do we need?
+bakery	care	en	Can the cake sit outside till the evening party?
+bakery	delivery	en	Do you drop it home or should I come?
+bakery	contains	en	What all is inside the fudge brownies, any nuts?
+bakery	newprice	en	Price for butterscotch cake 1 kg?
+bakery	newprice	hi	Pineapple cake kitne ka padega?
+bakery	lead_time	hi	Kitne din pehle batana padta hai cake ke liye?
+bakery	payment_methods	hi	Google pay se de sakte hain kya?
+bakery	eggless	hi	Anda toh nahi hota na cake mein?
+bakery	timings	te	Monday teesukovacha, open untara?
+bakery	choices	te	Cake meeda em rayamani cheppanu nenu?
+bakery	balance	te	Cake teesukunetappudu inka entha ivvali?
+bakery	seller	en	My daughter gets hives from milk, will this be ok for her?
+bakery	seller	en	The cream had gone sour when we cut it
+bakery	seller	hi	Naam galat likha hai cake par
+bakery	seller	hi	Party ek din aage badh gayi, cake Sunday ko chahiye
+bakery	seller	te	Cake lo sugar takkuva veyandi
+bakery	seller	en	Can you make a three layer cake shaped like a car?
+salon	ready	en	What time am I booked for?
+salon	travel	en	Can the makeup artist come to our wedding hall?
+salon	products	en	Which makeup company do you use on brides?
+salon	lasts	en	How many weeks will gel nails stay on?
+salon	lead_time	en	How long will I be sitting for the lash extensions?
+salon	newprice	en	Charges for party makeup?
+salon	care	en	Anything I should avoid after getting my nails done?
+salon	newprice	hi	Mehendi dono haath ka kitna lagega?
+salon	booking	hi	Slot kaise lena hota hai?
+salon	area	hi	Parlour kidhar padta hai aapka?
+salon	details	hi	Pedicure mein kya kya karte ho?
+salon	timings	te	Tuesday open untunda parlour?
+salon	trial	te	Pelli mundu makeup oka sari chesi chupistara?
+salon	balance	te	Studio ki vachaka entha ivvali inka?
+salon	seller	en	My eyes are red and watering since the lash session
+salon	seller	en	Two of the nails came off the next day
+salon	seller	hi	Mera time 5 baje kar do please
+salon	seller	hi	Main aaj nahi aa paungi
+salon	seller	te	Naaku skin problem undi, parledha?
+salon	seller	en	My sister also wants makeup on the same day, can you take her too?
+services	ready	en	How far along is the logo?
+services	revisions	en	If I want edits, how many times can I ask?
+services	files	en	Will I get the logo in PNG and vector?
+services	details	en	What exactly do I get in the Instagram brand kit?
+services	newprice	en	What do you charge for editing one reel?
+services	lead_time	en	How many days does the menu card design take?
+services	delivery	en	How do I receive the finished designs?
+services	travel	en	Would you come to our cafe to take the photos?
+services	balance	hi	Final file lene se pehle kitna dena hoga?
+services	booking	hi	Kaam shuru karwane ke liye kya karna hoga?
+services	newprice	hi	Logo banwane ka kitna lete ho?
+services	services	hi	Aap kya kya kaam karte ho?
+services	timings	te	Weekend lo reply istara?
+services	paid	te	Nenu pampina payment andinda meeku?
+services	seller	en	This is not what I asked for, please start again
+services	seller	en	Make the font thicker and use green
+services	seller	hi	Design pasand nahi aaya mujhe
+services	seller	en	Could you also build our website?
+services	seller	te	Naaku repu lopu kavali design
+services	seller	en	Can I use the raw files to sell on other sites?
+electronics	warranty	en	If it stops working in six months, am I covered?
+electronics	works_with	en	Will the smart watch pair with my iPhone 13?
+electronics	details	en	Does the laptop come with a charger in the box?
+electronics	condition	en	Is the 14 inch laptop brand new or used?
+electronics	stock	en	Do you have the power bank right now?
+electronics	battery_life	en	How long does the battery go on the wireless earbuds?
+electronics	water_resistance	en	Is the smart watch okay in water?
+electronics	newprice	en	How much for the 65 W charger?
+electronics	delivery	hi	Vizag tak bhejoge kya, kitna charge?
+electronics	bill	hi	GST wala bill milega na?
+electronics	colours	hi	Earbuds aur kis colour mein hai?
+electronics	repairs	te	Naa phone paadayindi, meeru baagu chestara?
+electronics	setup	te	Laptop konte anni install chesi istara?
+electronics	warranty	te	Smart watch ki guarantee enni nelalu?
+electronics	seller	en	One side of the earbuds has no sound at all
+electronics	seller	en	Got the wrong colour in the parcel
+electronics	seller	hi	Laptop garam ho raha hai bahut aur band ho jata hai
+electronics	seller	hi	Do piece lunga to kuch kam karoge?
+electronics	seller	te	Naaku idi vaddu, venakki teesukondi
+electronics	seller	en	Do you sell drones?
+general	material	en	What is the clay vase made out of?
+general	delivery	en	Can you ship the candles to Mumbai?
+general	custom	en	Could you write our family name on something?
+general	care	en	How do I clean the brass lamps?
+general	stock	en	Is the macrame wall hanging available?
+general	sizes	en	How big is the wooden name plate?
+general	microwave_safe	en	Can I put the dinner set in the microwave?
+general	burn_time	en	How many hours does one candle burn?
+general	gift_wrapping	en	Do you do gift wrapping?
+general	newprice	hi	Diya ki jodi kitne ki hai?
+general	colours	hi	Vase kaun kaun se rang mein milta hai?
+general	payment_methods	hi	Cash on delivery hai kya?
+general	lead_time	te	Name plate cheyadaniki entha time padutundi?
+general	ready	te	Naa vase eppudu ready avutundi?
+general	seller	en	Two of the cups were cracked when I opened it
+general	seller	en	Please paint it in purple instead of blue
+general	seller	hi	Mujhe paise wapas chahiye
+general	seller	hi	Pachaas piece loon to kya rate doge?
+general	seller	te	Pampina vasthuvu bagaledu, chala nirasha ga undi
+general	seller	en	Do you teach pottery classes?

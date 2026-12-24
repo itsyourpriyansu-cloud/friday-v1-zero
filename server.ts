@@ -4,12 +4,18 @@ import type { AddressInfo } from 'node:net'
 import { ask, decide, openAssistant } from './src/modules/assistant/index.ts'
 import { AppError, listen, log, pool, requireWall, withStore } from './src/db.ts'
 import { deleteAnswer, latestDraft, missingDetails, reportDraft, requestDraft, saveAnswer, saveItemDetail, sendReady } from './src/modules/ai/index.ts'
-import { proveAddress, whatsappNews } from './src/modules/notify/index.ts'
+import { isUuid } from './src/modules/chat/index.ts'
+import { Cookie, File_, findRoute } from './src/routes.ts'
+import { SHOP_TYPES } from './src/shop-types.ts'
+import { PRETEND_FILE, proveAddress, whatsappNews } from './src/modules/notify/index.ts'
 import { type Access, buyerAccess, inbox, messagesAfter, sellerAccess, sellerMember, sellerStore, send } from './src/modules/chat/index.ts'
 
 const DEMO = process.env.DEMO === '1' && process.env.NODE_ENV !== 'production'
-const FROM_DATABASE: Record<string, number> = { CHAT_NOT_FOUND: 404, DRAFT_OUT_OF_DATE: 409 }
+/** Rules the database itself refuses to break, and what the screen is told. */
+const FROM_DATABASE: Record<string, number> = { CHAT_NOT_FOUND: 404, DRAFT_OUT_OF_DATE: 409, CAPACITY_FULL: 409, OUT_OF_STOCK: 409, MEASUREMENTS_NOT_CONFIRMED: 409, FABRIC_NOT_RECEIVED: 409, BAD_ORDER_STEP: 409, PRICE_CHANGE_CLOSED: 409, QUOTE_FROZEN: 409 }
 
+/** Who is calling, for the limits. shortcut: trusts the last address added by our own front door, so set BEHIND_PROXY only on AWS. */
+const address = (req: IncomingMessage) => (process.env.BEHIND_PROXY === '1' ? String(req.headers['x-forwarded-for'] ?? '').split(',').at(-1)!.trim() : '') || req.socket.remoteAddress || 'unknown'
 const cookie = (req: IncomingMessage) => /(?:^|;\s*)session=([^;]+)/.exec(req.headers.cookie ?? '')?.[1]
 const HEADERS = { 'cache-control': 'no-store', 'referrer-policy': 'no-referrer', 'x-content-type-options': 'nosniff' }
 
@@ -136,6 +142,17 @@ async function route(req: IncomingMessage, res: ServerResponse) {
     }
   }
 
+  const found = findRoute(req.method ?? '', path)
+  if (found) {
+    let words: string[]
+    try { words = found.given.map(decodeURIComponent) } catch { throw new AppError('NOT_FOUND', 404) }
+    const word = (n: number) => words[n]!, id = (n: number) => { if (!isUuid(words[n])) throw new AppError('NOT_FOUND', 404); return words[n]!.toLowerCase() }
+    const out = await found.run({ url, req, session: cookie(req), ip: address(req), word, id, json: () => readJson(req), bytes: most => readBody(req, most) })
+    if (out instanceof File_) return void res.writeHead(200, { ...HEADERS, 'content-type': out.type, 'cache-control': out.cache, ...(out.name ? { 'content-disposition': `attachment; filename="${out.name}"` } : {}) }).end(out.body)
+    if (out instanceof Cookie) { res.setHeader('set-cookie', `session=${out.session}; HttpOnly; SameSite=Lax; Path=/; Max-Age=${out.session ? 2_592_000 : 0}${DEMO || process.env.NODE_ENV !== 'production' ? '' : '; Secure'}`); return reply(res, 200, { ok: true }) }
+    return reply(res, 200, out ?? { ok: true })
+  }
+
   if (DEMO && req.method === 'GET' && url.pathname === '/demo') {
     const demo = JSON.parse(readFileSync('.local/demo.json', 'utf8')), seller = demo.sellers[Number(url.searchParams.get('shop') ?? 0)]
     if (!seller) throw new AppError('NOT_FOUND', 404)
@@ -143,7 +160,12 @@ async function route(req: IncomingMessage, res: ServerResponse) {
     res.writeHead(200, { ...HEADERS, 'content-type': 'text/html; charset=utf-8', 'set-cookie': `session=${seller.session}; HttpOnly; SameSite=Lax; Path=/` })
     return void res.end(readFileSync('test/playground.html', 'utf8').replace('/*DATA*/{}', () => JSON.stringify({ chats, shops: demo.sellers.map((s: { name: string; type: string }) => `${s.name} (${s.type})`), shop: demo.sellers.indexOf(seller) }).replaceAll('<', '\\u003c')))
   }
-  if (DEMO && req.method === 'GET' && url.pathname === '/demo/whatsapp') return reply(res, 200, existsSync('.local/whatsapp.jsonl') ? readFileSync('.local/whatsapp.jsonl', 'utf8').trim().split('\n').slice(-8).reverse().map(l => JSON.parse(l)) : [])
+  // One page to try every part by hand. WhatsApp links open the same page.
+  if (DEMO && req.method === 'GET' && (url.pathname === '/try' || (path.length === 2 && ['o', 'q', 'studio'].includes(path[0]!)))) {
+    const shops = JSON.parse(readFileSync('.local/demo.json', 'utf8')).sellers.map((s: { name: string; handle: string; type: string }, i: number) => ({ phone: `900000000${i + 1}`, handle: s.handle, name: `${s.name} (${SHOP_TYPES[s.type]!.name})` }))
+    return void res.writeHead(200, { ...HEADERS, 'content-type': 'text/html; charset=utf-8' }).end(readFileSync('test/try.html', 'utf8').replace('/*DATA*/{}', () => JSON.stringify({ types: SHOP_TYPES, demo: [...shops, { phone: '9999999999', name: 'You, the admin' }] }).replaceAll('<', '\\u003c')))
+  }
+  if (DEMO && req.method === 'GET' && url.pathname === '/demo/whatsapp') return reply(res, 200, existsSync(PRETEND_FILE) ? readFileSync(PRETEND_FILE, 'utf8').trim().split('\n').slice(-8).reverse().map(l => JSON.parse(l)) : [])
   if (DEMO && req.method === 'GET' && path[0] === 'c' && path.length === 2) return void res.writeHead(200, { ...HEADERS, 'content-type': 'text/html; charset=utf-8' }).end(readFileSync('test/buyer.html'))
   throw new AppError('NOT_FOUND', 404)
 }
@@ -153,11 +175,11 @@ export async function start(port: number) {
   const stopListening = await listen('chat', id => { for (const pump of watching.get(id) ?? []) pump() }, wakeAll)
   const server = createServer((req, res) => {
     route(req, res).catch(err => {
-      const status = err instanceof AppError ? err.status : FROM_DATABASE[err?.message]
-      if (!status) log('server_error', { code: err?.code, name: err?.name })
+      const code = err instanceof AppError ? err.message : String(err?.message).split(' ')[0]!, status = err instanceof AppError ? err.status : FROM_DATABASE[code]
+      if (!status) log('server_error', { code: err?.code, name: err?.name, ...(DEMO ? { message: err?.message, where: String(err?.stack).split('\n').find(l => /pv2|src/.test(l))?.trim() } : {}) })
       if (res.headersSent) return void res.end()
       if (!req.complete) res.setHeader('connection', 'close')
-      reply(res, status ?? 500, { code: status ? err.message : 'SOMETHING_BROKE' })
+      reply(res, status ?? 500, { ...(err instanceof AppError ? err.data : {}), code: status ? code : 'SOMETHING_BROKE' })
     })
   })
   // shortcut: only this PC can connect. AWS will put CloudFront in front.
