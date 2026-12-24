@@ -174,7 +174,7 @@ test('a screen that lost its connection catches up', async () => {
 
 test('live updates recover when the database line drops', async () => {
   const c = orderChat('ready'), s = watch(`/api/chat/${c.token}/events?after=1000000`), all = watch(`/api/chat/${c.token}/events`)
-  await all.ready; await until('history', () => all.messages.length > 0)
+  await Promise.all([s.ready, all.ready]); await until('history', () => all.messages.length > 0)
   await owner.query(`select pg_terminate_backend(pid) from pg_stat_activity where query = 'listen chat' and datname = 'thezeroapp_test'`)
   await sellerSays(c, 'sent while the line was down')
   await until('message after reconnecting', () => all.messages.some(m => m.body === 'sent while the line was down'), 5_000)

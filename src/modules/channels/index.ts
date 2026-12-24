@@ -231,6 +231,7 @@ export const numbers = (who: Member) => withStore(who.storeId, async db => {
       where topic !~ '^(hello|thanks|chat|info)$' group by topic order by n desc limit 8`),
     posts: await rows(`select c.post_title "post", count(distinct c.id)::int "comments", count(distinct o.id)::int "orders", coalesce(sum(distinct o.paid_paise), 0)::float8 "paidPaise" from comments c left join orders o on o.person_id = c.person_id and o.paid_paise > 0 and o.created_at > c.created_at
       where c.created_at > ${since} group by c.post_id, c.post_title order by 4 desc, 2 desc limit 5`),
+    replies: (await rows(`select count(*) filter (where outcome = 'sent')::int "asWritten", count(*) filter (where outcome = 'edited')::int "edited", count(*) filter (where status in ('needs_seller','blocked','failed') and outcome is null)::int "yours" from ai_drafts where created_at > ${since}`))[0],
     // Each line opens the chats behind it.
     readyToBuy: await rows(`select q.id "quoteId", chat_of(null, q.id) "chatId", coalesce(u.name, p.name, p.handle) "buyer", q.brief->>'item' "item", q.total_paise::float8 "totalPaise", q.expires_at "openUntil" from quotes q left join customers u on u.id = q.customer_id left join channel_people p on p.id = q.person_id
       where q.status = 'sent' and q.expires_at > now() order by q.expires_at limit 20`),

@@ -1,5 +1,6 @@
 // What every screen shares: making elements, calling the server, wording, photos, sheets and live updates.
 // Text from people always becomes plain text here, never HTML, so nobody can put a script into a name or a message.
+import { note } from './usage.js'
 
 /** h('p', { class: 'soft' }, 'words', otherElement) */
 export function h(tag, props, ...kids) {
@@ -61,6 +62,10 @@ const SAY = {
   QUOTE_EXPIRED: 'This price was open for 48 hours and has ended.', QUOTE_CLOSED: 'This request is already closed.', QUOTE_FROZEN: 'This price was already sent.', TOO_LATE_TO_CANCEL: 'It is too late to cancel here. Please message the shop.', NO_COURIER: 'This one cannot be sent by courier.', ALREADY_REVIEWED: 'You have already left a review. Thank you.', PROVE_PHONE: 'Please confirm your phone number first.', NO_PHONE_YET: 'Add your number when you say yes to the price.', NOT_A_PHOTO: 'Please choose a photo.', TOO_BIG: 'That file is too big.', PHOTO_NOT_FOUND: 'That photo is gone. Please add it again.',
   ANSWER_CHANGED: 'A price changed since you opened this. Please read the new answer.', ALREADY_ANSWERED: 'This one is already answered.', COMMENT_TOO_OLD: 'After 7 days a private answer is not allowed. You can still answer in public.', REPLY_TIME_OVER: 'More than 24 hours passed, so we cannot send it from here. Answer in the app itself, or wait until they write again.', CHANNEL_OFF: 'This account is not connected right now.', TOO_LONG_FOR_INSTAGRAM: 'Instagram allows shorter messages only. Please cut it down.', DRAFT_OUT_OF_DATE: 'Something changed since this was written. Please read the new one.', NOTHING_TO_DECIDE: 'This is already done.', CHANGED: 'Something changed since this was written. A new one is being prepared.',
   MEASUREMENTS_NOT_CONFIRMED: 'Confirm the sizes first.', FABRIC_NOT_RECEIVED: 'Mark the fabric as received first.', FILES_NEEDED: 'Add the finished files first.', NOT_PAID: 'The balance is not paid yet.', BAD_ORDER_STEP: 'This order has moved on. The screen shows the newest state now.', SIMPLE_MUST_COST_LESS: 'The simpler version must cost less.', HANDLE_TAKEN: 'That name is taken. Try another one.', PRICE_NEEDED: 'Add a price before showing it to buyers.', MINUTES_NEEDED: 'Add how long it takes, so nobody is booked twice.', NOT_READY: 'A few things are still missing.', BAD_MESSAGE: 'Please write a message.', CODE_LOCKED: 'Five wrong codes. Please contact TheZeroApp to unlock it.', PAYMENT_UNDERWAY: 'A buyer is paying right now. Try again in a while.',
+  ALREADY_PAID: 'This is already paid. Nothing more is taken.', FULLY_PAID: 'This order is already fully paid.', NOTHING_TO_PAY_YET: 'There is nothing to pay right now.', PAYMENT_BEING_CHECKED: 'A payment is being checked. Please answer that first.', BALANCE_DUE: 'The balance is not paid yet.', MORE_THAN_LEFT: 'That is more than what is still to come.', SAME_PRICE: 'That is the same as the price now.', BELOW_PAID: 'The new price cannot be less than what they already paid.', BANK_NOT_CONNECTED: 'This way of paying is not ready yet.', TOO_MANY_UNPAID: 'You have two orders waiting for payment here. Pay or cancel one first.',
+  CLOSED_THAT_DAY: 'The shop is closed that day. Please pick another one.', OUTSIDE_HOURS: 'The shop is not open at that time. Please pick another one.', TOO_EARLY: 'You can close it 15 days after it was ready.', NOT_NEEDED: 'This order does not need that step.', NOT_FINISHED_YET: 'You can do this when the order is finished.', NO_CHANGES_NOW: 'Changes are not possible at this step.', CHANGE_ALREADY_OPEN: 'One change is still open. Finish that one first.', PRICE_CHANGE_CLOSED: 'This new price was already answered.', TOO_MANY_FILES: 'This order has 50 files, which is the most.',
+  ALREADY_LIVE: 'Your shop is already open.', NOT_LIVE_YET: 'Your shop is not open yet.', TOO_MANY_TASKS: 'Your list has 200 open tasks. Tick some off first.', TOO_MANY_SHOPS: 'You have the most shops one number can have.', TOO_MANY_ITEMS: 'Your shop has the most items it can hold.', TOO_MANY_HELPERS: 'You have the most helpers a shop can have.', CHANNEL_NOT_READY: 'This app cannot be connected yet.', WHATSAPP_NOT_CONNECTED: 'WhatsApp is not connected yet.',
+  DRAFT_NOT_FOUND: 'This reply is gone. A new one may be on its way.', BAD_ANSWER: 'Please write a shorter answer, without curly brackets.', ACTION_CLOSED: 'This was already answered.', ACTION_NOT_FOUND: 'This was already answered.', CANNOT_UNDO: 'This one cannot be changed back.', TOO_OLD: 'This is too old to use now. Please ask again.',
 }
 const FIELD = { link: 'the web address. It starts with https, or type it like youtube.com/yourname', linkTitle: 'the words on the button', name: 'your name', phone: 'a 10-digit phone number', date: 'a day', time: 'a time', item: 'what it is for', address: 'the full address', wantedOn: 'the day', readyOn: 'the ready day', totalPaise: 'the price', included: 'what is included', title: 'a name', body: 'your message', handle: 'a shop name with small letters, numbers or _', upi: 'your UPI ID, like name@bank', instagram: 'your Instagram name', whatsapp: 'a 10-digit WhatsApp number', fssai: 'your 14-digit FSSAI number', reference: 'the 12-digit UPI reference', reason: 'a reason', minutes: 'the minutes', closes: 'a closing time after opening', pincode: 'a 6-digit PIN code', area: 'the area', city: 'the city', 'sizes.pricePaise': 'a price' }
 export const say = err => err.code === 'BAD_INPUT' ? `Please check ${FIELD[err.data?.field] ?? words(String(err.data?.field ?? 'this').split('.').at(-1)).toLowerCase()}.` : err.code === 'TOO_MANY_TRIES' && err.data?.waitMinutes ? `Too many tries. Please wait ${count(err.data.waitMinutes, 'minute')}.` : SAY[err.code] ?? 'That did not work. Please try again.'
@@ -70,14 +75,17 @@ export async function api(method, path, body) {
   let res
   try { res = await fetch(path, { method, headers: body === undefined ? {} : { 'content-type': isPhoto ? body.type : 'application/json' }, body: body === undefined ? undefined : isPhoto ? body : JSON.stringify(body) }) } catch { throw Object.assign(new Error('OFFLINE'), { code: 'OFFLINE' }) }
   const data = await res.json().catch(() => ({}))
+  if (!res.ok && method !== 'GET' && path !== '/api/usage') note('error', 1, data.code === 'BAD_INPUT' && /^[A-Za-z.]{1,40}$/.test(data.field ?? '') ? `BAD_INPUT.${data.field}` : /^[A-Z_]{2,40}$/.test(data.code ?? '') ? data.code : 'SOMETHING_BROKE')
   if (!res.ok) throw Object.assign(new Error(data.code), { code: data.code ?? 'SOMETHING_BROKE', status: res.status, data })
   return data
 }
 export const newId = () => crypto.randomUUID()
 
 // ───────── pages ─────────
-let render = () => {}, turn = 0
+let render = () => {}, turn = 0, quiet = false
 export const start = draw => { render = draw; addEventListener('popstate', () => draw()); return draw() }
+/** Draws the same screen again with fresh facts. The person stays where they were reading. */
+export async function again() { const y = scrollY, here = location.href; quiet = true; const done = render(); quiet = false; await done; if (location.href === here) scrollTo(0, y) }
 export const go = (path, replace) => { history[replace ? 'replaceState' : 'pushState']({}, '', path); scrollTo(0, 0); return render() }
 /** Goes back inside our app, or to a sensible page when this one was opened from a link. */
 export const back = to => h('button', { class: 'round', 'aria-label': 'Back', onclick: () => history.state && history.length > 1 ? history.back() : go(to, true) }, icon('back'))
@@ -89,15 +97,16 @@ export const onLeave = f => { stops.push(f) }
 /** Shows a page. When the person has already moved on, the late answer is dropped. */
 export async function show(make, frame = x => x) {
   for (const f of stops.splice(0)) f()
-  const mine = ++turn, wait = setTimeout(() => mine === turn && fill(root(), frame(h('main', { class: 'page' }, h('div', { class: 'wait', role: 'status', 'aria-label': 'Loading' })))), 180)
+  // Grey shapes only when it is slow, and never while a screen refreshes itself.
+  const mine = ++turn, still = quiet, wait = still ? 0 : setTimeout(() => mine === turn && fill(root(), frame(h('main', { class: 'page', role: 'status', 'aria-label': 'Loading' }, h('div', { class: 'skel low' }), h('div', { class: 'skel' }), h('div', { class: 'skel tall' })))), 180)
   let page
   try { page = await make() } catch (err) { if (mine === turn && !err.code) console.error(err); page = mine === turn ? trouble(err) : null }
   clearTimeout(wait)
-  if (mine === turn && page) { fill(root(), frame(page)); const head = page.querySelector?.('h1'); if (head) { head.tabIndex = -1; head.style.outline = 'none'; document.title = `${head.textContent} · TheZeroApp`; head.focus({ preventScroll: true }) } }
+  if (mine === turn && page) { fill(root(), frame(page)); const head = page.querySelector?.('h1'); if (head) { head.tabIndex = -1; head.style.outline = 'none'; document.title = `${head.textContent} · TheZeroApp`; if (!still) head.focus({ preventScroll: true }) } }
 }
-export const trouble = err => h('main', { class: 'page' }, h('div', { class: 'empty' }, h('span', { class: 'ic' }, icon('warning')), h('h1', {}, err.code === 'OFFLINE' ? 'You are offline' : /NOT_FOUND/.test(err.code) ? 'Not here' : 'That did not work'), h('p', {}, say(err)), h('button', { class: 'btn quiet auto', onclick: () => render() }, 'Try again'), link(/^\/(@[^/]+|studio|admin)?/.exec(location.pathname)[0], { class: 'text' }, 'Go back to the start')))
+export const trouble = err => h('main', { class: 'page' }, h('div', { class: 'empty' }, h('span', { class: 'ic' }, icon('warning')), h('h1', {}, err.code === 'OFFLINE' ? 'You are offline' : /NOT_FOUND/.test(err.code) ? 'Not here' : 'That did not work'), h('p', {}, say(err)), h('button', { class: 'btn quiet auto', onclick: () => render() }, 'Try again'), err.code === 'LINK_NOT_FOUND' && link('/orders', { class: 'btn auto' }, 'Find my order'), link(/^\/(@[^/]+|studio|admin)?/.exec(location.pathname)[0], { class: 'text' }, 'Go back to the start')))
 export const empty = (ic, title, text, ...more) => h('div', { class: 'empty' }, h('span', { class: 'ic' }, icon(ic)), h('h2', {}, title), h('p', {}, text), ...more)
-export const top = (to, title, ...more) => h('header', { class: 'top' }, to && back(to), h('h1', { class: 'grow cut', style: { fontSize: '19px' } }, title), ...more)
+export const top = (to, title, ...more) => h('header', { class: 'top' }, to && back(to), h('h1', { class: 'grow cut t3' }, title), ...more)
 
 export function toast(text) {
   document.querySelector('.toast')?.remove()
@@ -151,28 +160,38 @@ async function smaller(file) {
   const c = h('canvas', { width: Math.round(img.width * k), height: Math.round(img.height * k) }), x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); x.drawImage(img, 0, 0, c.width, c.height)
   return new Promise(ok => c.toBlob(ok, 'image/jpeg', 0.8))
 }
-export function pickPhoto(to, done, many = false) {
+/** `busy` hears true while photos are on their way, so nobody taps twice or leaves too early. */
+export function pickPhoto(to, done, many = false, busy = on => on && toast('Adding your photo')) {
   const el = h('input', { type: 'file', accept: 'image/*', multiple: many, style: { display: 'none' }, onchange: async () => {
+    if (el.files.length) busy(true)
     for (const f of el.files) { try { const small = await smaller(f), { id } = await api('POST', to, small); done({ id, src: URL.createObjectURL(small) }) } catch (err) { toast(say(err)) } }
-    el.remove()
+    busy(false); el.remove()
   } })
   document.body.append(el); el.click()
 }
 /** A row of photos with an add button. `list` is changed in place: [{ id, src }]. */
 export function photoBox(list, to, most = 6, label = 'Add photo') {
+  let busy = false
   const box = h('div', { class: 'photos' }), draw = () => fill(box, list.map((p, i) => h('div', { class: 'photo' }, pic(p.src, '', `Photo ${i + 1}`), h('button', { type: 'button', class: 'x', 'aria-label': `Remove photo ${i + 1}`, onclick: () => { list.splice(i, 1); draw() } }, icon('close')))),
-    list.length < most && h('button', { type: 'button', class: 'add', onclick: () => pickPhoto(to, p => { if (list.length < most) { list.push(p); draw() } }, true) }, icon('plus'), label))
+    list.length < most && h('button', { type: 'button', class: 'add', disabled: busy, 'aria-busy': String(busy), onclick: () => pickPhoto(to, p => { if (list.length < most) { list.push(p); draw() } }, true, on => { busy = on; draw() }) }, busy ? h('span', { class: 'wait' }) : icon('plus'), busy ? 'Adding' : label))
   draw()
   return box
 }
-export const bigPhoto = src => sheet('Photo', () => h('img', { src, alt: 'Photo', style: { borderRadius: '18px', width: '100%' } }))
+export const bigPhoto = src => sheet('Photo', () => h('img', { src, alt: 'Photo', style: { borderRadius: 'var(--r-md)', width: '100%' } }))
 
 // ───────── chat, used by both sides ─────────
+/** One calm line at the top while there is no internet. It leaves by itself. */
+let line
+export function connected(yes) { if (yes) { line?.remove(); line = undefined } else if (!line) document.body.append(line = h('div', { class: 'offline', role: 'status' }, 'No internet. We keep trying.')) }
+addEventListener('offline', () => connected(false)); addEventListener('online', () => connected(true))
 /** Keeps one live line open. The browser reconnects by itself and carries on from the last message. */
 export function live(url, on) {
   const s = new EventSource(url)
   for (const [name, f] of Object.entries(on)) s.addEventListener(name, e => f(e.data === undefined ? undefined : JSON.parse(e.data)))
-  onLeave(() => s.close())
+  // A short break is normal, so nothing is said for the first 3 seconds.
+  let slow; const well = () => { clearTimeout(slow); slow = undefined; connected(true) }
+  s.onopen = well; s.onerror = () => { slow ??= setTimeout(() => connected(false), 3000) }
+  onLeave(() => { s.close(); clearTimeout(slow); if (navigator.onLine) connected(true) })
   return s
 }
 /** Only our own links open inside the app. Other links open in a new tab, and never learn where the person came from. */

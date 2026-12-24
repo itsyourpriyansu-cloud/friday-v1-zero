@@ -38,6 +38,7 @@ You earn a monthly subscription. You never touch the buyer's money.
 | [22-creator-tools.md](22-creator-tools.md) | Which creator tools to build, skip or leave for later, and for whom |
 | [23-linktree-and-free-plan.md](23-linktree-and-free-plan.md) | **Linktree and the Indian rivals**, their customers, our free plan, and how to win |
 | [24-voice-assistant.md](24-voice-assistant.md) | Is a voice assistant needed, Amazon or open source, and the cost |
+| [25-screen-check-and-numbers.md](25-screen-check-and-numbers.md) | Your screen plan checked: what was true, what was wrong, and what we measure |
 | [21-one-inbox-and-order-engine.md](21-one-inbox-and-order-engine.md) | **The flow from photo to pickup, and all screens.** Built with pretend channels: Instagram, Facebook and WhatsApp messages and comments in one inbox, with rules, costs and free projects to learn from |
 | [schema.sql](../db/schema.sql) and [schema.check.sql](../db/schema.check.sql) | The database, and the test that proves its rules |
 

@@ -58,6 +58,10 @@ Write ✅ or ❌ in the last column.
 | 11 | Sign in with a new number and open a new shop. Then approve it at `/admin` | The shop is open | |
 | 12 | As Kavya, open **More, Links**. Add your YouTube. Then try an address starting with `http://` | The button is on Kavya's page and opens in a new tab. The `http://` one is refused, with a reason | |
 | 13 | Do test 6 again on a **phone-sized** window, then a wide one | Nothing is cut off or hard to find | |
+| 14 | Buy a cake at Crumb Studio. On the payment page press **Try a slow bank**, then the Back arrow | "Checking with your bank", with no Pay button. Back shows your order and **Check again before you pay**. About 8 seconds later you are booked | |
+| 15 | On Crumb Studio's page, search "choco", then "zzz" | Two items, then "Nothing matches that" with **Ask for it** | |
+| 16 | As Kavya, turn off the Wi-Fi with the app open, wait, then turn it on | A black line on top says there is no internet, then leaves | |
+| 17 | Sign in as the admin and press the small chart | The numbers page. Most lines say "Nothing yet" until you have used the app | |
 
 ## Test the AI in every type
 

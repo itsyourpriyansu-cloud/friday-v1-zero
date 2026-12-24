@@ -19,7 +19,7 @@ async function lock(db: PoolClient, id: string, states: string[]) {
   if (!states.includes(o.state)) throw new AppError('BAD_ORDER_STEP', 409, { state: o.state })
   return o
 }
-const OPEN = ['confirmed', 'in_progress', 'ready']
+const OPEN = ['confirmed', 'in_progress', 'ready'], UNCOLLECTED = 15 * 86_400_000
 
 const GROUPS = { open: OPEN, unpaid: ['pending_payment'], done: ['handed_over', 'completed'], ended: ['cancelled', 'expired'] }
 export const orderList = (who: Member, url: URL) => withStore(who.storeId, async db => {
@@ -41,7 +41,7 @@ export const orderDetail = (who: Member, id: string) => withStore(who.storeId, a
     leftPaise: o.left_paise, money: owner ? { totalPaise: Number(o.total_paise), advancePaise: Number(o.advance_paise), paidPaise: Number(o.paid_paise), cashPaise: Number(o.cash_paise) } : null,
     payments: owner ? await rows(`select p.id, p.purpose, p.amount_paise::float8 "amountPaise", p.status, p.mode "how", p.buyer_utr "reference", p.captured_at "at", (select jsonb_build_object('id', r.id, 'status', r.status) from refunds r where r.payment_id = p.id) "refund" from payments p where p.order_id = $1 order by p.created_at`) : null,
     measurements: o.sizes, needs: { measurements: o.needs_measurements && !o.sizes?.confirmed, fabric: o.needs_fabric && !o.fabric_received_at, trial: o.needs_trial && !o.trial_done_at },
-    codeLocked: o.pin_attempts >= 5, priceChange: (await rows(`select id, new_total_paise::float8 "newTotalPaise", reason, status from price_changes where order_id = $1 order by created_at desc limit 1`))[0] ?? null,
+    codeLocked: o.pin_attempts >= 5, closeFrom: o.state === 'ready' && o.left_paise > 0 ? new Date(o.state_at.getTime() + UNCOLLECTED) : null, priceChange: (await rows(`select id, new_total_paise::float8 "newTotalPaise", reason, status from price_changes where order_id = $1 order by created_at desc limit 1`))[0] ?? null,
     changes: { included: o.revisions_included, asked: await rows(`select round, request, is_paid_extra "extra", status from revisions where order_id = $1 order by round`) },
     files: await rows(`select id, media_id "photo", link, is_preview "preview" from deliverables where order_id = $1 order by created_at`),
     review: (await rows(`select rating "stars", body "words", creator_reply "reply" from reviews where order_id = $1`))[0] ?? null,
@@ -128,7 +128,7 @@ export const sellerCancels = (who: Member, id: string, b: Body) => withStore(who
 export const closeUncollected = (who: Member, id: string) => withStore(who.storeId, async db => {
   const o = await lock(db, id, ['ready'])
   if (o.left_paise === 0) throw new AppError('FULLY_PAID', 409)
-  if (Date.now() - o.state_at.getTime() < 15 * 86_400_000) throw new AppError('TOO_EARLY', 409, { from: new Date(o.state_at.getTime() + 15 * 86_400_000) })
+  if (Date.now() - o.state_at.getTime() < UNCOLLECTED) throw new AppError('TOO_EARLY', 409, { from: new Date(o.state_at.getTime() + UNCOLLECTED) })
   await actAs(db, 'creator')
   return cancelAndRefund(db, who.storeId, id, 'not_collected', true)
 })

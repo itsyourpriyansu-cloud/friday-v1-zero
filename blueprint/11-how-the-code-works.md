@@ -115,6 +115,8 @@ For how the AI is doing in every type of shop, run:
 npm run ai:report
 ```
 
+For how fast the screens are and where people get stuck, run `npm run ux:report`. What it counts is in [25](25-screen-check-and-numbers.md#what-we-now-measure).
+
 ## Words you will hear
 
 | Word | Meaning |

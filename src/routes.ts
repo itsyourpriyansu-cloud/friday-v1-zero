@@ -5,6 +5,7 @@ import { AppError, pool } from './db.ts'
 import { type Body, int, uuid } from './input.ts'
 import { limit } from './limit.ts'
 import * as admin from './modules/admin/index.ts'
+import * as usage from './modules/usage/index.ts'
 import * as chat from './modules/chat/index.ts'
 import { sellerMember } from './modules/chat/index.ts'
 import * as channels from './modules/channels/index.ts'
@@ -147,6 +148,8 @@ seller('GET photos/:id', 'see_orders', async (who, c) => photo(await shop.openPh
 const founder = (where: string, run: (you: string, c: Call) => unknown) => on(where.replace(' ', ' /api/admin/'), async c => run(await identity.admin(c.session), c))
 founder('GET needs-you', () => admin.needsYou())
 founder('GET shops', () => admin.shops())
+founder('GET numbers', () => usage.report())
+on('POST /api/usage', async c => { limit(`usage:${c.ip}`, 300, 10); await usage.keep(await c.json()) })
 founder('POST shops/:id/decide', async (you, c) => shop.decideShop(you, c.id(0), await c.json()))
 founder('GET orders/:ref', (_, c) => admin.order(c.word(0)))
 founder('POST orders/:ref/unlock', async (you, c) => admin.unlock(you, c.word(0), await c.json()))

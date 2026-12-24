@@ -12,7 +12,7 @@ const parts: Record<string, string[]> = {
   'seller assistant': ['--test', 'test/assistant.test.ts'],
   'database rules': ['test/rules.ts'],
   types: ['node_modules/typescript/bin/tsc'],
-  'rules and wording': ['--test', 'test/checks.test.ts', 'test/topics.test.ts'],
+  'rules and wording': ['--test', 'test/checks.test.ts', 'test/topics.test.ts', 'test/screens.test.ts'],
   'live chat under load': ['--test', `--test-name-pattern=${LOAD}`, 'test/backend.test.ts'],
 }
 // Four at a time, longest first: more than that and they slow each other down. The speed test runs last, alone, or it would measure the other tests.

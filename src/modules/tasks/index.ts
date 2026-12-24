@@ -64,8 +64,9 @@ export const home = (who: Member) => withStore(who.storeId, async db => {
   // An empty saved answer is worth a task only when buyers keep asking.
   if (owner) for (const m of await rows(`select note, count(*)::int n from ai_drafts d where status = 'needs_seller' and reason = 'UNKNOWN_FACT' and note <> '' and created_at > now() - interval '30 days' and not exists (select from store_answers a where a.topic = d.note) group by note having count(*) >= 2 order by n desc limit 2`))
     add(`teach:${m.note}`, 'idea', 'next', `Save your answer about ${m.note.replaceAll('_', ' ')}`, `Buyers asked ${m.n} times. Then replies write themselves`, 'more/answers')
+  const chatsWaiting = chats.ready + chats.needs + comments.n
   const rank = { now: 0, today: 1, next: 2 }
-  return { shop: shop.name, name: shop.person, live: shop.status, tasks: out.map((t, i) => ({ t, i })).sort((a, b) => rank[a.t.when] - rank[b.t.when] || a.i - b.i).map(x => x.t), own, done }
+  return { shop: shop.name, name: shop.person, live: shop.status, chatsWaiting, tasks: out.map((t, i) => ({ t, i })).sort((a, b) => rank[a.t.when] - rank[b.t.when] || a.i - b.i).map(x => x.t), own, done }
 }, true)
 
 export const addTask = (who: Member, b: Body) => withStore(who.storeId, async db => {

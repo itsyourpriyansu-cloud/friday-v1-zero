@@ -1357,6 +1357,7 @@ begin
   delete from phone_codes where expires_at < now();
   delete from webhook_events where received_at < now() - interval '60 days';
   delete from tasks where done_at < now() - interval '90 days';
+  delete from ux_events where at < now() - interval '90 days';
   delete from comments where created_at < now() - interval '30 days';
   delete from channel_people p where customer_id is null and created_at < now() - interval '1 day' and not exists (select from chats where person_id = p.id)
      and not exists (select from comments where person_id = p.id) and not exists (select from quotes where person_id = p.id) and not exists (select from orders where person_id = p.id);
@@ -1370,6 +1371,27 @@ begin
   return query delete from media m where m.delete_after < now()
      and not exists (select from order_events e where e.media_id = m.id) and not exists (select from deliverables d where d.media_id = m.id) returning m.s3_key;
 end $$;
+
+-- How the screens feel to people. It has no store_id on purpose: nothing here can be tied to a shop or a person.
+create table ux_events (
+  id bigint generated always as identity primary key,
+  at timestamptz not null default now(),
+  event text not null check (event ~ '^[a-z_]{1,20}$'),
+  screen text not null check (screen ~ '^[a-z_]{1,20}$'),
+  place text not null check (place in ('instagram','facebook','whatsapp','installed','browser')),
+  wide boolean not null,                                     -- a laptop or a tablet
+  value int not null,
+  detail text check (detail ~ '^[A-Z_]{2,40}(\.[A-Za-z.]{1,40})?$')
+);
+create index on ux_events (at);
+
+-- How the written replies do in each kind of shop. Counts only, never a message or a shop's name.
+create function ai_health(p_days int) returns table (type text, questions int, prepared int, "sentAsWritten" int, edited int, "leftForSeller" int, reported int)
+language sql stable security definer set search_path = public, pg_temp as $$
+  select s.vertical, count(*)::int, count(*) filter (where d.status = 'ready' or d.outcome is not null)::int, count(*) filter (where d.outcome = 'sent')::int, count(*) filter (where d.outcome = 'edited')::int,
+    count(*) filter (where d.status in ('needs_seller','blocked','failed'))::int, count(*) filter (where d.report is not null)::int
+  from ai_drafts d join stores s on s.id = d.store_id where d.created_at > now() - make_interval(days => p_days) and d.status not in ('waiting','working','no_reply','stale') group by 1 order by 1
+$$;
 
 -- What you, the founder, must look at. References only, no names or phones.
 create function needs_admin() returns table (kind text, store text, ref text, since timestamptz)
@@ -1395,7 +1417,7 @@ create function whatsapp_status(p_id text, p_status text) returns void language 
     and array_position(array['queued','sent','failed','delivered','read'], status) < array_position(array['queued','sent','failed','delivered','read'], p_status);
 $$;
 revoke execute on function whatsapp_stop(text), whatsapp_status(text, text), find_store(text, text), pickup_address_for_buyer(text), address_for_member(uuid, uuid),
-  claim_draft(interval), queue_auto_drafts(), delete_old_chats(), release_all_holds(), expire_unpaid_orders(), run_timers(), payments_to_ask(), delete_old_data(), needs_admin(), unsend_message(uuid, uuid) from public;
+  claim_draft(interval), queue_auto_drafts(), delete_old_chats(), release_all_holds(), expire_unpaid_orders(), run_timers(), payments_to_ask(), delete_old_data(), needs_admin(), ai_health(int), unsend_message(uuid, uuid) from public;
 
 -- ═════════ Store isolation: a request can touch only the store set in app.store_id ═════════
 grant usage on schema public to app_user;
