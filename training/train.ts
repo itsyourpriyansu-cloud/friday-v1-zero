@@ -1,10 +1,11 @@
 // Trains our own small models on this PC in about a minute, with no download.
 //   node training/train.ts            what buyers ask, from training/examples.txt
 //   node training/train.ts commands   what a seller tells the assistant, from training/commands.txt
+//   HOLD=0 node training/train.ts     hides every fifth example (0 to 4), tests on those, and saves nothing. SEED=8 tries another shuffle
 // Any line that is also a test question is thrown out first.
 import { readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { fold } from '../src/modules/ai/text.ts'
-import { features, LANGUAGES, SIZE } from '../src/modules/ai/topics.ts'
+import { classify, features, LANGUAGES, LIMITS, SIZE } from '../src/modules/ai/topics.ts'
 import { readable } from '../src/modules/assistant/understand.ts'
 
 const commands = process.argv[2] === 'commands'
@@ -23,9 +24,11 @@ for (const block of readFileSync(`training/${commands ? 'commands' : 'examples'}
   }
 }
 const topics = [...new Set(examples.map(e => e.topic))]
+const held = process.env.HOLD === undefined ? [] : examples.filter((_, i) => i % 5 === Number(process.env.HOLD))
+if (held.length) examples.splice(0, Infinity, ...examples.filter(e => !held.includes(e)))
 const chat = Object.groupBy(examples.filter(e => e.topic === 'chat'), e => e.language)
 
-let seed = 7
+let seed = Number(process.env.SEED ?? 7)
 const random = () => { seed = Math.imul(seed ^ (seed >>> 15), 2246822519) + 0x9e3779b9 | 0; return ((seed ^ (seed >>> 13)) >>> 0) / 2 ** 32 }
 const pick = <T>(list: T[]) => list[Math.floor(random() * list.length)]!
 const BEFORE: Record<string, string[]> = { en: ['Hi', 'Hello', 'Hi mam', 'please tell me', 'Actually'], hi: ['Hi', 'Namaste', 'didi', 'suniye', 'mam'], te: ['Hi andi', 'Namaskaram', 'akka', 'mam', 'andi'] }
@@ -80,5 +83,24 @@ for (let pass = 0; pass < PASSES; pass++) {
 }
 const scale = weights.reduce((m, w) => Math.max(m, Math.abs(w)), 0) / 127
 const small = Int8Array.from(weights, w => Math.round(w / scale))
+if (held.length) {
+  const read = held.map(e => { const text = fill(e.text); return { ...e, ...classify(commands ? readable(text) : text, { topics, scale, bias, weights: small }), want: e.topic, text } })
+  const share = (name: string, of: typeof read, ok: (r: typeof read[0]) => boolean) => console.log(`${name.padEnd(34)}${of.filter(ok).length} of ${of.length}`)
+  share('Right topic', read, r => r.topic === r.want)
+  for (const l of LANGUAGES) share(`   ${l}`, read.filter((_, i) => held[i]!.language === l), r => r.topic === r.want)
+  share('Right language', read, r => r.language === held[read.indexOf(r)]!.language)
+  share('Seller-only seen as seller-only', read.filter(r => r.want.startsWith('s_')), r => r.topic.startsWith('s_'))
+  // One sentence through the same limits as the app. Small talk is left out, because it gets no answer from a fact.
+  const talk = ['chat', 'thanks', 'hello', 'info'], would = read.filter(r => !r.topic.startsWith('s_') && !talk.includes(r.topic) && r.chance > LIMITS.least && r.seller <= LIMITS.seller && r.chance / (r.chance + r.seller) >= LIMITS.sure)
+  if (!commands) {
+    share('Answerable that would be answered', read.filter(r => !r.want.startsWith('s_') && !talk.includes(r.want)), r => would.includes(r))
+    share('   and with the right topic', would.filter(r => !r.want.startsWith('s_') && !talk.includes(r.want)), r => r.topic === r.want)
+    share('Seller-only answered by mistake', read.filter(r => r.want.startsWith('s_')), r => would.includes(r))
+  }
+  for (const from of [0, 0.3, 0.5, 0.7, 0.9]) share(`Right when ${from * 100}%+ sure`, read.filter(r => r.chance >= from && r.chance < ({ 0: 0.3, 0.3: 0.5, 0.5: 0.7, 0.7: 0.9 }[from] ?? 2)), r => r.topic === r.want)
+  const mixed = Object.entries(Object.groupBy(read.filter(r => r.topic !== r.want), r => `${r.want} read as ${r.topic}`)).sort((a, b) => b[1]!.length - a[1]!.length)
+  console.log('Most mixed up: ' + mixed.slice(0, 8).map(([k, v]) => `${k} (${v!.length})`).join(', '))
+  process.exit()
+}
 writeFileSync(commands ? 'src/modules/assistant/commands.json' : 'src/modules/ai/topics.json', JSON.stringify({ topics, scale, bias, weights: Buffer.from(small.buffer).toString('base64') }))
 console.log(`Learned ${topics.length} topics from ${examples.length} examples. ${removed} removed because they are test questions.`)

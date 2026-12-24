@@ -400,8 +400,9 @@ test('a chat is deleted 14 days after its order ends', async () => {
   const c = orderChat('completed')
   await owner.query(`update chats set delete_after = delete_after - interval '14 days 1 minute' where id = $1`, [c.chatId])
   const w = await worker()                                       // cleans up when it starts
-  await sleep(300)
-  assert.equal((await owner.query('select from messages where chat_id = $1', [c.chatId])).rowCount, 0)
+  const left = async () => (await owner.query('select from messages where chat_id = $1', [c.chatId])).rowCount
+  for (let i = 0; i < 100 && await left(); i++) await sleep(100)
+  assert.equal(await left(), 0)
   assert.equal((await buyerSays(c, 'hello')).status, 404)
   await w.kill()
 })

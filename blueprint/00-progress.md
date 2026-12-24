@@ -81,6 +81,7 @@ Checked against the code on 24 December 2026. **Yes, ready for you to test on th
 | 24 Dec | Linktree, its customers, Indian rivals and our free plan | [23](23-linktree-and-free-plan.md) |
 | 24 Dec | Voice assistant: needed or not, Amazon or open source, and the cost | [24](24-voice-assistant.md) |
 | 24 Dec | Your screen plan checked, real bugs fixed, and private numbers on how the screens feel | [25](25-screen-check-and-numbers.md) |
+| 24 Dec | A review file for an ML engineer. New check: on hidden practice messages the model is right 76 in 100, not 90 | [26](26-ml-review.md#6-results) |
 | 24 Dec | The font of the design system, Manrope, and text size 17 on every screen | [25](25-screen-check-and-numbers.md#the-design-system) |
 | 24 Dec | Second screen plan checked: honest refund words, no double orders after a crash, choosing a person at a salon | [25](25-screen-check-and-numbers.md#the-second-plan-v20) |
 | 24 Dec | Honest check of rivals, moat and business risks | [02](02-market-moat-money.md#moat-the-honest-version) |
@@ -88,6 +89,7 @@ Checked against the code on 24 December 2026. **Yes, ready for you to test on th
 
 ## Waiting for you
 
+- [ ] Send [26](26-ml-review.md) to your ML engineer friend, and bring me what she finds
 - [ ] Say yes or no to keeping cleaned questions for 12 months, for learning only ([15](15-how-the-ai-learns.md#3-what-to-save-from-each-real-chat))
 - [ ] Decide: only our own model for version 1, or a small paid helper for messages it does not understand ([18, section 10](18-architecture-and-audit.md#10-what-it-costs))
 - [x] Decide: add ordinary links to the shop page next, so a seller can leave Linktree: yes, built ([23](23-linktree-and-free-plan.md#how-to-win-step-by-step))
