@@ -262,7 +262,8 @@ test('a script that floods the assistant is stopped', async () => {
 // ───────── WhatsApp ─────────
 const alerts: any[] = []
 let sent = 0
-const send = async (a: any) => { alerts.push(a); return { result: 'ok' as const, id: `wamid.${++sent}` } }
+// Only the buyer's alerts are counted. The seller gets one every half hour, and a test can run across that moment.
+const send = async (a: any) => { if (!a.template.startsWith('seller.')) alerts.push(a); return { result: 'ok' as const, id: `wamid.${++sent}` } }
 const due = () => owner.query('update outbox set run_at = now() where done_at is null')
 const drain = async (how: any = send) => { await due(); while (await alertOne(how)); }
 const chatOf = (n: number) => demo.chats.filter(c => c.storeId === store(BAKERY).storeId)[n]!

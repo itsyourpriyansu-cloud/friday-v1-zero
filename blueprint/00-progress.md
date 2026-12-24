@@ -39,7 +39,7 @@ Checked against the code on 24 December 2026. **Yes, ready for you to test on th
 | Real Cashfree, real WhatsApp | **Missing.** Waits for your Udyam certificate and Meta account |
 | AWS, backups, alarms, outside security check | **Missing** |
 | The real screens for buyer, seller and you | Done in English ([list](21-one-inbox-and-order-engine.md#the-screens)) |
-| Instagram, Facebook and WhatsApp in one inbox | Done with pretend channels. The real ones wait for Meta's approval |
+| Instagram, Facebook and WhatsApp in one inbox | Done with pretend channels. Your own real accounts can connect when you have the keys ([steps](../sops/08-test-with-real-accounts.md)). Other sellers' accounts wait for Meta's approval |
 | Ordinary links on the shop page, such as YouTube | Built on 24 December 2026: up to 10 links, under More, Links. https only |
 
 ## Finished
@@ -90,6 +90,7 @@ Checked against the code on 24 December 2026. **Yes, ready for you to test on th
 | 24 Dec | Second screen plan checked: honest refund words, no double orders after a crash, choosing a person at a salon | [25](25-screen-check-and-numbers.md#the-second-plan-v20) |
 | 24 Dec | Honest check of rivals, moat and business risks | [02](02-market-moat-money.md#moat-the-honest-version) |
 | 24 Dec | Repo management & SOP system: `AGENTS.md`, `CLAUDE.md`, `MODEL_CARD.md`, 7 SOPs (dev, AI, design files, ops, GitHub), 5 ADRs, quarantined `docs/archive/`, and GitHub CI | [sops/](../sops/README.md) |
+| 24 Dec | Your own WhatsApp, Facebook and Instagram can connect. Tested with a stand-in for Meta, not yet with a real account | [SOP-08](../sops/08-test-with-real-accounts.md) |
 | 23 Dec | AI version 2: understands chatty messages | [15, section 6](15-how-the-ai-learns.md#what-we-did-about-it-version-2) |
 
 ## Waiting for you
